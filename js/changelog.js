@@ -12,6 +12,15 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-04.1', img: 'img/news/2026-12-04-1.webp',
+      da: { t: 'Fra bane til bane – med bjerge og rigtigt vejr', p: [
+          '<b>Flyv med flyet</b> starter nu på en rigtig bane i afgangslufthavnen og lander på en bane i destinationen – op mod vinden. Hjul og flaps går ud og ind, og der er call-outs som "V1", "Rotate" og "Touchdown".',
+          'Ægte 3D-terræn: bjerge og dale under flyet. Skyerne følger vejret (lave, mellemhøje og høje skyer), og man flyver igennem dem.',
+          'Knapperne <b>Start</b> og <b>Landing</b> springer direkte til start eller indflyvning.'] },
+      en: { t: 'Runway to runway – with mountains and real weather', p: [
+          '<b>Fly along</b> now takes off from a real runway at the departure airport and lands on a runway at the destination – into the wind. Gear and flaps go up and down, with call-outs like "V1", "Rotate" and "Touchdown".',
+          'Real 3D terrain: mountains and valleys below the aircraft. The clouds follow the weather (low, mid and high cloud), and you fly through them.',
+          'The <b>Take-off</b> and <b>Landing</b> buttons jump straight to the take-off or the approach.'] } },
     { id: '2026-12-03.1', img: 'img/news/2026-12-03-1.webp',
       da: { t: 'Flyv med flyet', p: [
           'Vælg et fly og tryk <b>Flyv med flyet</b>: som i en flysimulator kommer kameraet ned lige bag flyet – en 3D-model af flytypen, der krænger i sving, med positionslys og kondensstriber, over satellitbilleder og skyer.',

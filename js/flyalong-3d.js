@@ -40,21 +40,22 @@ const FA3D = (() => {
     };
 
     // Parts (used by the shader to colour the model)
-    const P_BODY = 0, P_WING = 1, P_FIN = 2, P_ENG = 3, P_DARK = 4, P_STAB = 5, P_METAL = 6;
+    const P_BODY = 0, P_WING = 1, P_FIN = 2, P_ENG = 3, P_DARK = 4, P_STAB = 5, P_METAL = 6, P_STRUT = 7, P_FLAP = 8, P_WHEEL = 9;
+    // landing gear per category: [gear height below the fuselage (m), wheel radius, main legs: [x, extra y offset], bogie (4 wheels)]
 
     function buildMesh(cat) {
         const S = SHAPES[cat] || SHAPES.narrow, pos = [], nrm = [], aux = [], idx = [];
         // Loft a list of closed rings (each the same number of points) into a smooth surface; caps close the ends.
         function loft(rings, part, auxOf, capStart, capEnd) {
             const base = pos.length / 3, n = rings[0].length, startIdx = idx.length;
-            rings.forEach((ring, ri) => ring.forEach((p, k) => { pos.push(p[0], p[1], p[2]); nrm.push(0, 0, 0); const a = auxOf ? auxOf(ri, k, p) : [0, 0]; aux.push(part, a[0], a[1]); }));
+            rings.forEach((ring, ri) => ring.forEach((p, k) => { pos.push(p[0], p[1], p[2]); nrm.push(0, 0, 0); const a = auxOf ? auxOf(ri, k, p) : [0, 0]; aux.push(a.length === 3 ? a[0] : part, a[a.length - 2], a[a.length - 1]); }));
             for (let r = 0; r < rings.length - 1; r++) for (let k = 0; k < n; k++) {
                 const a = base + r * n + k, b = base + r * n + (k + 1) % n, c = base + (r + 1) * n + k, d = base + (r + 1) * n + (k + 1) % n;
                 idx.push(a, c, b, b, c, d);
             }
             const cap = (ring, ri, flip) => {
                 const ctr = [0, 0, 0]; ring.forEach(p => { ctr[0] += p[0] / n; ctr[1] += p[1] / n; ctr[2] += p[2] / n; });
-                const ci = pos.length / 3; pos.push(...ctr); nrm.push(0, 0, 0); const a = auxOf ? auxOf(ri, -1, ctr) : [0, 0]; aux.push(part, a[0], a[1]);
+                const ci = pos.length / 3; pos.push(...ctr); nrm.push(0, 0, 0); const a = auxOf ? auxOf(ri, -1, ctr) : [0, 0]; aux.push(a.length === 3 ? a[0] : part, a[a.length - 2], a[a.length - 1]);
                 for (let k = 0; k < n; k++) { const u = base + ri * n + k, v = base + ri * n + (k + 1) % n; if (flip) idx.push(ci, v, u); else idx.push(ci, u, v); }
             };
             if (capStart) cap(rings[0], 0, false);
@@ -145,21 +146,57 @@ const FA3D = (() => {
                 if (S.prop) loft([ring(cx, cy + 0.7, cz, 0.05, 0.05, 14), ring(cx, cy + 0.25, cz, S.er * 0.42, S.er * 0.42, 14), ring(cx, cy, cz, S.er * 0.55, S.er * 0.55, 14)], P_METAL, null, true, false);
             }));
         }
+        // --- flaps: plates hinged at the trailing edge; the shader slides them out (Fowler) and turns them down ---
+        [1, -1].forEach(side => {
+            const rings = [], meta = [], s0 = S.prop ? 0.1 : 0.08, s1 = S.prop ? 0.78 : 0.62;
+            for (let i = 0; i <= 4; i++) {
+                const w = wingSec(s0 + (s1 - s0) * i / 4), fc = w.c * 0.3, hy = w.le - w.c * 0.96, hz = w.z - 0.02;
+                rings.push(foil([side * w.x, hy, hz], fc, 0.07, [0, 0, 1])); meta.push([P_FLAP + fc * 0.01, hy, hz]);
+            }
+            loft(rings, P_FLAP, ri => meta[ri], true, true);
+        });
+        // --- landing gear (drawn last so it can be left out when retracted); the shader folds it up towards its top ---
+        const gearIdx = idx.length;
+        const G = { narrow: [1.55, 0.58], wide: [2.1, 0.66], quad: [2.4, 0.66], rj: [1.15, 0.48], biz: [0.95, 0.4], prop: [0.95, 0.45] }[cat] || [1.5, 0.55];
+        const groundZ = -R - G[0], wr = G[1];
+        const ringZ = (cx, cy, cz, r, n) => Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2; return [cx + Math.sin(a) * r, cy + Math.cos(a) * r, cz]; });
+        const ringX = (cx, cy, cz, r, n) => Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2; return [cx, cy + Math.sin(a) * r, cz + Math.cos(a) * r]; });
+        const wheel = (x, y, r, w, top) => loft([ringX(x - w / 2, y, groundZ + r, r, 16), ringX(x + w / 2, y, groundZ + r, r, 16)], P_WHEEL, () => [P_WHEEL, top, 0], true, true);
+        const leg = (x, y, top, r, twinGap, bogie) => {
+            loft([ringZ(x, y, top, 0.13, 8), ringZ(x, y, groundZ + r, 0.11, 8)], P_STRUT, () => [P_STRUT, top, 0], false, false);
+            (bogie ? [-1.15, 1.15] : [0]).forEach(dy => [-1, 1].forEach(dx => wheel(x + dx * twinGap, y + dy * r, r, r * 0.55, top)));
+        };
+        const mainY = yRootLE - S.root * (S.prop ? 0.55 : 0.68), noseT = 0.84, nb = bodyAt(noseT);
+        const mains = S.prop ? [[R * 0.95, -R * 0.55]] : cat === 'quad' ? [[R * 0.55, -R * 0.8], [R + 2.4, wz]] : cat === 'wide' ? [[R + 2.0, wz]] : [[R * 0.95 + (S.span > 30 ? 0.9 : 0.4), wz]];
+        const mainWheels = [];
+        mains.forEach(([x, top], li) => [1, -1].forEach(side => { leg(side * x, mainY - li * 2.5, top, wr, wr * 0.62, cat === 'wide' || cat === 'quad'); mainWheels.push([side * x, mainY - li * 2.5, groundZ]); }));
+        leg(0, -L / 2 + noseT * L, nb.zc - nb.r * 0.6, wr * 0.75, wr * 0.48, false);
         // normalise normals
         for (let i = 0; i < nrm.length; i += 3) { const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1; nrm[i] /= l; nrm[i + 1] /= l; nrm[i + 2] /= l; }
         const w = wingSec(1);
         return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), aux: new Float32Array(aux), idx: new Uint16Array(idx), S,
             engines, props: S.prop ? engines.map(e => [e[0], e[1] + S.el + 0.25, e[2]]) : [],
             tips: { r: [w.x + 0.3, w.le - w.c * 0.5, w.z + (S.winglet || 0)], l: [-(w.x + 0.3), w.le - w.c * 0.5, w.z + (S.winglet || 0)] },
-            tail: [0, -L / 2 + 0.2, bodyAt(0).zc], top: [0, L * 0.05, R * 1.04], belly: [0, L * 0.02, -R * 1.04] };
+            tail: [0, -L / 2 + 0.2, bodyAt(0).zc], top: [0, L * 0.05, R * 1.04], belly: [0, L * 0.02, -R * 1.04],
+            gearIdx, gearDrop: -groundZ, mainWheels, lights: [[R * 1.4, yRootLE + 0.3, wz], [-R * 1.4, yRootLE + 0.3, wz], [0, -L / 2 + noseT * L + 0.3, nb.zc - nb.r * 0.75]] };
     }
 
     // ---------- shaders ----------
     const VS_MESH = `
 attribute vec3 aPos; attribute vec3 aNrm; attribute vec3 aAux;
-uniform mat4 uMVP; uniform mat4 uModel;
+uniform mat4 uMVP; uniform mat4 uModel; uniform float uGear; uniform float uFlap; uniform float uFlapExt;
 varying vec3 vN; varying vec3 vAux; varying vec3 vP; varying vec3 vW;
-void main() { vN = mat3(uModel) * aNrm; vAux = aAux; vP = aPos; vW = (uModel * vec4(aPos, 1.0)).xyz; gl_Position = uMVP * vec4(aPos, 1.0); }`;
+void main() {
+  vec3 p = aPos; vec3 n = aNrm;
+  if ((aAux.x > 6.5 && aAux.x < 7.5) || aAux.x > 8.5) p.z = aAux.y + (p.z - aAux.y) * uGear;   // gear folds up
+  else if (aAux.x > 7.5 && aAux.x < 8.5) {                                                       // flap slides out, turns down
+    float fc = (aAux.x - 8.0) * 100.0; vec2 d = p.yz - aAux.yz; d.x += fc * (1.0 - uFlapExt);
+    float c = cos(uFlap), s = sin(uFlap);
+    p.yz = aAux.yz + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+    n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+  }
+  vN = mat3(uModel) * n; vAux = aAux; vP = p; vW = (uModel * vec4(p, 1.0)).xyz; gl_Position = uMVP * vec4(p, 1.0);
+}`;
     const FS_MESH = `
 precision mediump float;
 varying vec3 vN; varying vec3 vAux; varying vec3 vP; varying vec3 vW;
@@ -181,6 +218,9 @@ void main() {
   else if (part == 4) { base = vec3(0.07, 0.08, 0.10); spec = 0.2; }
   else if (part == 5) { base = vec3(0.82, 0.84, 0.87); spec = 0.5; }
   else if (part == 6) { base = vec3(0.55, 0.57, 0.60); spec = 0.8; }
+  else if (part == 7) { base = vec3(0.62, 0.64, 0.66); spec = 0.9; }
+  else if (part == 8) { base = vec3(0.76, 0.78, 0.81); spec = 0.5; }
+  else if (part == 9) { base = vec3(0.09, 0.09, 0.10); spec = 0.15; }
   vec3 n = normalize(vN); vec3 v = normalize(uEye - vW);
   if (dot(n, v) < 0.0) n = -n;
   float dif = max(dot(n, uSun), 0.0);
@@ -268,22 +308,32 @@ void main() {
         return { D, H, down: 2.6 };
     }
 
-    // ---------- clouds: a fixed field anchored to the ground, generated from the position (same clouds every time) ----------
-    const cloudCache = new Map(), CELL = 0.06;
+    // ---------- clouds: three layers anchored to the ground, generated from the position (same clouds every time) ----------
+    // How cloudy each layer is comes from the weather (cloud cover low/mid/high, 0–100 %) when known, otherwise simulated.
+    // Heights are metres above the ground: low cumulus, mid-level banks, high thin cirrus.
+    const LAYERS = [
+        { k: 'low', cell: 0.06, range: 8, base: [650, 1600], size: [320, 720], n: [4, 9], vs: 0.9, alpha: 0.92, sim: (i, j) => 0.12 + 0.55 * hash(Math.floor(i / 9), Math.floor(j / 9), 3) },
+        { k: 'mid', cell: 0.12, range: 5, base: [3300, 5200], size: [800, 1500], n: [5, 9], vs: 0.3, alpha: 0.72, sim: (i, j) => 0.1 * hash(Math.floor(i / 5), Math.floor(j / 5), 8) },
+        { k: 'high', cell: 0.2, range: 3, base: [8400, 10400], size: [2000, 3800], n: [3, 6], vs: 0.08, alpha: 0.3, sim: (i, j) => 0.3 * hash(Math.floor(i / 3), Math.floor(j / 3), 9) }
+    ];
+    const cloudCache = new Map(); let cloudVer = null;
     function hash(i, j, k) { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
-    function cellClouds(i, j) {
-        const key = i + ',' + j; let c = cloudCache.get(key); if (c) return c;
+    function cellClouds(L, li, i, j, wx) {
+        const key = li + ':' + i + ',' + j; let c = cloudCache.get(key); if (c) return c;
         c = [];
-        const cover = 0.18 + 0.5 * hash(Math.floor(i / 9), Math.floor(j / 9), 3);   // large areas are cloudier than others
-        if (hash(i, j, 1) < cover) {
-            const lat = (j + hash(i, j, 2)) * CELL, lon = (i + hash(i, j, 4)) * CELL / Math.max(0.3, Math.cos(lat * Math.PI / 180));
-            const base = 650 + hash(i, j, 5) * 700, size = 320 + hash(i, j, 6) * 380, n = 4 + Math.floor(hash(i, j, 7) * 6);
+        const latc = (j + 0.5) * L.cell, lonc = (i + 0.5) * L.cell / Math.max(0.3, Math.cos(latc * Math.PI / 180));
+        const w = wx ? wx(latc, lonc) : null, cover = w ? Math.max(0, Math.min(1, w[L.k] / 100)) : L.sim(i, j);
+        if (hash(i, j, 1 + li * 97) < Math.pow(cover, 0.85)) {
+            const h = k => hash(i, j, k + li * 131);
+            const lat = (j + h(2)) * L.cell, lon = (i + h(4)) * L.cell / Math.max(0.3, Math.cos(lat * Math.PI / 180));
+            const base = L.base[0] + h(5) * (L.base[1] - L.base[0]), size = L.size[0] + h(6) * (L.size[1] - L.size[0]);
+            const n = Math.round((L.n[0] + h(7) * (L.n[1] - L.n[0])) * (0.6 + cover * 0.8));
             for (let k = 0; k < n; k++) {
-                const a = hash(i, j, 10 + k) * Math.PI * 2, d = hash(i, j, 30 + k) * size * 1.6, up = hash(i, j, 50 + k);
-                c.push({ lat, lon, ox: Math.cos(a) * d, oy: Math.sin(a) * d, z: base + up * size * 0.9, s: size * (0.75 + 0.5 * hash(i, j, 70 + k)) * (1 - up * 0.3) });
+                const a = h(10 + k) * Math.PI * 2, d = h(30 + k) * size * (1.4 + cover), up = h(50 + k);
+                c.push({ lat, lon, ox: Math.cos(a) * d, oy: Math.sin(a) * d, z: base + up * size * L.vs, s: size * (0.75 + 0.5 * h(70 + k)) * (1 - up * 0.3), a: L.alpha, hi: li === 2 });
             }
         }
-        if (cloudCache.size > 4000) cloudCache.clear();
+        if (cloudCache.size > 6000) cloudCache.clear();
         cloudCache.set(key, c); return c;
     }
 
@@ -295,7 +345,7 @@ void main() {
         if (!w || !h) return;
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        if (st.opacity <= 0) return;
+        if (st.opacity <= 0) return { mist: 0 };
         const m = mesh(st.cat), fovy = st.fovy, asp = w / h, fr = framing(st.cat, asp, fovy), dn = fr.down * Math.PI / 180;
         const eye = st.eye || [0, -fr.D, fr.H], proj = M4.persp(fovy, asp, 2, 90000);
         const view = M4.lookAt(eye, st.look || [0, -fr.D + Math.cos(dn) * 100, fr.H - Math.sin(dn) * 100], [0, 0, 1]), vp = M4.mul(proj, view);
@@ -313,25 +363,33 @@ void main() {
         gl.uniformMatrix4fv(progM.loc('uMVP'), false, M4.mul(vp, model)); gl.uniformMatrix4fv(progM.loc('uModel'), false, model);
         gl.uniform3fv(progM.loc('uSun'), sun); gl.uniform3fv(progM.loc('uEye'), eye); gl.uniform3fv(progM.loc('uSky'), skyC); gl.uniform3fv(progM.loc('uGround'), gndC);
         gl.uniform1f(progM.loc('uL'), m.S.L); gl.uniform1f(progM.loc('uR'), m.S.R); gl.uniform3fv(progM.loc('uTail'), livery); gl.uniform1f(progM.loc('uDim'), dim);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_SHORT, 0);
+        const gear = st.gear === undefined ? 0 : st.gear;
+        gl.uniform1f(progM.loc('uGear'), gear); gl.uniform1f(progM.loc('uFlap'), st.flap || 0); gl.uniform1f(progM.loc('uFlapExt'), st.flapExt || 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.drawElements(gl.TRIANGLES, gear > 0.03 ? m.idx.length : m.gearIdx, gl.UNSIGNED_SHORT, 0);
         ['aPos', 'aNrm', 'aAux'].forEach(n => { const l = progM.loc(n); if (l >= 0) gl.disableVertexAttribArray(l); });
 
         // sprites: clouds (world), contrails + lights + propellers (aircraft)
         const spr = [];   // [x,y,z,size,r,g,b,a,tex,dist]
         const cb = st.camBrg * Math.PI / 180, cosL = Math.cos(st.lat * Math.PI / 180);
-        const ci = Math.floor(st.lon * cosL / CELL), cj = Math.floor(st.lat / CELL), RANGE = 8;
         const fogC = dk ? [0.16, 0.2, 0.28] : [0.87, 0.9, 0.94], cloudC = dk ? [0.42, 0.46, 0.54] : [1, 1, 1];
-        for (let i = ci - RANGE; i <= ci + RANGE; i++) for (let j = cj - RANGE; j <= cj + RANGE; j++) {
-            for (const c of cellClouds(i, j)) {
-                const ex = (c.lon - st.lon) * 111320 * cosL + c.ox, ny = (c.lat - st.lat) * 110540 + c.oy, z = c.z - st.visAlt;
-                const fx = ex * Math.cos(cb) - ny * Math.sin(cb), fy = ex * Math.sin(cb) + ny * Math.cos(cb);
-                const dx = fx - eye[0], dy = fy - eye[1], dz = z - eye[2], dist = Math.hypot(dx, dy, dz);
-                if (dist > 52000 || fy < eye[1] - c.s) continue;
-                const far = Math.min(1, Math.max(0, (dist - 18000) / 30000)), near = Math.min(1, Math.max(0, (dist - c.s * 0.6) / (c.s * 1.2)));
-                const col = cloudC.map((v, k) => v * (1 - far * 0.7) + fogC[k] * far * 0.7);
-                spr.push([fx, fy, z, c.s, ...col, 0.9 * (1 - far) * near, 0, dist]);
+        if (cloudVer !== st.wxVer) { cloudCache.clear(); cloudVer = st.wxVer; }
+        let mist = 0;
+        const ground = st.groundM || 0, toVis = st.toVis || (z => z);
+        LAYERS.forEach((Ly, li) => {
+            const ci = Math.floor(st.lon * cosL / Ly.cell), cj = Math.floor(st.lat / Ly.cell), R = Ly.range;
+            for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
+                for (const c of cellClouds(Ly, li, i, j, st.wx)) {
+                    const ex = (c.lon - st.lon) * 111320 * cosL + c.ox, ny = (c.lat - st.lat) * 110540 + c.oy, z = toVis(ground + c.z) - st.visAlt;
+                    const fx = ex * Math.cos(cb) - ny * Math.sin(cb), fy = ex * Math.sin(cb) + ny * Math.cos(cb);
+                    const dx = fx - eye[0], dy = fy - eye[1], dz = z - eye[2], dist = Math.hypot(dx, dy, dz);
+                    if (c.a > 0.5) mist = Math.max(mist, 1 - dist / (c.s * 0.85));
+                    if (dist > 60000 || fy < eye[1] - c.s) continue;
+                    const far = Math.min(1, Math.max(0, (dist - 18000) / 36000)), near = Math.min(1, Math.max(0, (dist - c.s * 0.6) / (c.s * 1.2)));
+                    const col = (c.hi ? [0.93, 0.96, 1] : cloudC).map((v, k) => v * (1 - far * 0.7) + fogC[k] * far * 0.7);
+                    spr.push([fx, fy, z, c.s, ...col, c.a * (1 - far) * near, 0, dist]);
+                }
             }
-        }
+        });
         const local = p => M4.apply(model, p), sd = p => Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
         if (st.altFt > 26000) m.engines.forEach(e => {
             const n = 60, len = Math.min(fr.D * 0.4, 70);
@@ -346,8 +404,17 @@ void main() {
         L(m.tips.r, 1.6, [0.2, 1, 0.35], 1); L(m.tips.l, 1.6, [1, 0.15, 0.12], 1); L(m.tail, 1.3, [1, 1, 1], 0.9);
         if (blink(1.2, 0.08, 0)) { L(m.tips.r, 4.2, [1, 1, 1], 1); L(m.tips.l, 4.2, [1, 1, 1], 1); }
         if (blink(1.0, 0.15, 0.5)) { L(m.top, 2.6, [1, 0.12, 0.08], 1); L(m.belly, 2.6, [1, 0.12, 0.08], 1); }
-        if (!spr.length) return;
+        if (st.lights) m.lights.forEach(p => L(p, 1.5, [1, 0.97, 0.9], 0.9));                    // landing lights
+        if (st.touch >= 0 && st.touch < 2.5) m.mainWheels.forEach(wp => {                         // tyre smoke at touchdown, left behind on the runway
+            for (let k = 0; k < 8; k++) {
+                const age = st.touch - k * 0.1; if (age <= 0) continue;
+                const p = local([wp[0], wp[1] - age * (st.gsMs || 65), wp[2] + 0.4 + age * 0.6]);
+                spr.push([p[0], p[1], p[2], 0.8 + age * 3.2, 0.85, 0.85, 0.86, 0.55 * (1 - age / 2.5), 0, sd(p)]);
+            }
+        });
+        if (!spr.length) return { mist };
         spr.sort((a, b) => b[9] - a[9]);
+        if (spr.length > 15000) spr.splice(0, spr.length - 15000);   // keep the nearest (index buffer is 16-bit)
         const N = spr.length, data = new Float32Array(N * 4 * 11), ind = new Uint16Array(N * 6), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
         spr.forEach((s, i) => {
             corners.forEach((c, k) => { data.set([s[0], s[1], s[2], c[0], c[1], s[3], s[4], s[5], s[6], s[7], s[8]], (i * 4 + k) * 11); });
@@ -362,11 +429,12 @@ void main() {
         gl.uniformMatrix4fv(progS.loc('uVP'), false, vp);
         gl.uniform3fv(progS.loc('uRight'), [view[0], view[4], view[8]]); gl.uniform3fv(progS.loc('uUp'), [view[1], view[5], view[9]]);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(progS.loc('uTex'), 0);
-        // N can exceed 16k quads only in theory (Uint16 index limit is 65535 vertices); cap it
-        gl.drawElements(gl.TRIANGLES, Math.min(N, 16000) * 6, gl.UNSIGNED_SHORT, 0);
+        gl.drawElements(gl.TRIANGLES, N * 6, gl.UNSIGNED_SHORT, 0);
         ['aC', 'aCorner', 'aSize', 'aCol', 'aTex'].forEach(n => gl.disableVertexAttribArray(progS.loc(n)));
         gl.depthMask(true); gl.disable(gl.BLEND);
+        return { mist };
     }
     function clear() { if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
-    return { init, render, clear, framing, SHAPES, get canvas() { return canvas; }, get ok() { return !!gl; } };
+    function gearDrop(cat) { return gl ? mesh(cat).gearDrop : 2.5; }
+    return { init, render, clear, framing, gearDrop, SHAPES, get canvas() { return canvas; }, get ok() { return !!gl; } };
 })();

@@ -44,6 +44,19 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-04.1': async (b) => {
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 50); await sleep(1500);
+    await pg.evaluate(() => { const eu = a => a.lon > -10 && a.lon < 25 && a.lat > 40 && a.lat < 60;
+      const score = q => (eu(q.destAirport) ? 2 : 0) + (q.ac.cat === 'narrow' ? 1 : 0);
+      const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 150).sort((a, b) => score(b) - score(a))[0];
+      p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(5000);
+    await pg.evaluate(() => { flyAlongJump('landing'); setFlyAlongSpeed(16); });
+    await pg.waitForFunction(() => faState(flyAlong.s).dT < 4.6, null, { timeout: 180000 });
+    await pg.evaluate(() => setFlyAlongSpeed(1)); await sleep(26000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-03.1': async (b) => {
     const { ctx, pg } = await open(b, DESK);
     await start(pg); await draw(pg, 40); await sleep(1500);

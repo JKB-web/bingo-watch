@@ -9,7 +9,8 @@
     "test:live": "NET=live node tests/run.js",
     "record": "node tests/record.js",
     "news-shots": "node tools/news-shots.js",
-    "airspace": "node tools/airspace-build.js"
+    "airspace": "node tools/airspace-build.js",
+    "runways": "node tools/runways-build.js"
   },
   "devDependencies": {
     "maplibre-gl": "5.0.0",

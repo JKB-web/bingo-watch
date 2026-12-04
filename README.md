@@ -33,7 +33,8 @@ js/                 almindelige scripts, indlæst i denne rækkefølge fra index
   flights.js          flytyper, flydata, flypanel, højdeprofil, animation, træk/fortryd
   airport-card.js     lufthavnskortet: trafik, assistance ved landing, egne kontakter
   flyalong.js         "Flyv med flyet": flysimulator-visning (kamera, eget ur, instrumenter)
-  flyalong-3d.js      3D-flymodeller, skyer, kondensstriber og lys (WebGL)
+  flyalong-3d.js      3D-flymodeller med hjul og flaps, skyer, kondensstriber og lys (WebGL)
+  runways-data.js     banerne i lufthavnene (GENERERET af tools/runways-build.js)
   divert.js           omdirigering til ALT1/ALT2 via ACARS (ny rute, ETA og nedstigning)
   payload.js          kabine (sæder, klasser, passagerer) og last for fragtfly (paller, vægt, tyngdepunkt)
   game.js             gem/gendan, runder, seneste tal, storskærm
@@ -48,9 +49,10 @@ tools/build-single.js   samler alt til dist/bingo-watch.html
 tools/news-shots.js     tager billederne til nyhederne (img/news/)
 tools/airspace-build.js bygger js/airspace-data.js fra EASA's konfliktzone-advarsler
 tools/airspace-sources.json  hvilken EASA-advarsel der dækker hvilket luftrum (lukket/advarsel)
+tools/runways-build.js  bygger js/runways-data.js fra OurAirports (offentlige data); kør igen når der kommer nye lufthavne
 .github/workflows/airspace.yml  tjekker EASA hver dag og laver en pull request ved ændringer
 img/news/               billeder til nyhederne
-tests/run.js            95 automatiske tests i en rigtig browser
+tests/run.js            100 automatiske tests i en rigtig browser
 tests/net.js            styrer netværket i testene (gemte svar / live / offline)
 tests/record.js         henter rigtige svar fra vejrtjenesterne og gemmer dem
 tests/fixtures/         de gemte svar (network.json)
@@ -97,7 +99,7 @@ Luftrumsgrænserne (FIR) kommer fra [VATSIM vatspy-data-project](https://github.
 ```bash
 npm install
 npx playwright install chromium   # første gang
-npm test                          # kører de 95 tests mod index.html – uden internet
+npm test                          # kører de 100 tests mod index.html – uden internet
 npm run build                     # laver dist/bingo-watch.html
 npm run test:single               # bygger og tester den samlede fil
 npm run record                    # henter manglende svar fra vejrtjenesterne (sjældent)

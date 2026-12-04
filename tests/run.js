@@ -204,17 +204,42 @@ let browser;
     p.flownDistNm = Math.min(p.route.total * 0.3, p.route.total - 150); selectFlightFromLog(p.num); await w(1500);
     document.querySelector('#flight-focus .ff-flyalong').click();
     for (let i = 0; i < 40 && (!isFlyingAlong() || flyAlong.entering); i++) await w(150);
-    const nm0 = flyAlong.nm; for (let i = 0; i < 30 && flyAlong.fade < 1; i++) await w(100);
+    const s0 = flyAlong.s; for (let i = 0; i < 100 && !(flyAlong.fade >= 1 && +getComputedStyle(document.getElementById('fly-3d')).opacity > 0.5); i++) await w(100);
     const cv = document.getElementById('fly-3d');
     const on = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.querySelector('#fly-hud .fh-alt .fh-box'), sat: !!map.getLayer('flyalong-sat'), panelHidden: getComputedStyle(document.getElementById('flight-focus')).display === 'none',
-      model: FA3D.ok && !!cv && +getComputedStyle(cv).opacity > 0.5, realTime: flyAlong.nm - nm0 < 1 };
+      model: FA3D.ok && !!cv && +getComputedStyle(cv).opacity > 0.5, realTime: flyAlong.s - s0 < 1, terrain: !!map.terrain, simClouds: /simuleret/.test(document.querySelector('#fly-hud .fh-note').textContent) };
+    // runway to runway: the path starts on a runway of the departure airport and ends on one at the destination
+    const P = flyAlong.path, ends = ap => faRunwayEnds(ap).map(e => e.id), near = (a, b) => gHav(a[0], a[1], b[0], b[1]) < 0.05;
+    const rw = { dep: ends(p.depAirport).includes(P.depR.id), arr: ends(p.destAirport).includes(P.arrR.id), start: near([P.pts[0].lat, P.pts[0].lon], P.depR.thr),
+      end: gHav(P.pts[P.pts.length - 1].lat, P.pts[P.pts.length - 1].lon, P.arrR.thr[0], P.arrR.thr[1]) < 1.5 };
+    flyAlongJump('takeoff'); await w(400);
+    let st = faState(flyAlong.s);
+    const tko = { ph: st.ph, onRunwayElev: Math.abs(st.altFt - P.depR.elevFt) < 1, gear: flyAlong.gear, phase: document.querySelector('#fly-hud .fh-phase').textContent };
+    flyAlong.s = P.sTouch - 0.25; flyAlong.calls = {}; flyAlong.touchAt = -1; setFlyAlongSpeed(16);
+    for (let i = 0; i < 60 && flyAlong.touchAt < 0; i++) await w(100);
+    st = faState(flyAlong.s);
+    const ldg = { ph: st.ph, gear: +flyAlong.gear.toFixed(2), flap: +flyAlong.flap.toFixed(2), call: (document.querySelector('#fly-hud .fh-call') || {}).textContent, onElev: Math.abs(st.altFt - P.arrR.elevFt) < 1 };
+    setFlyAlongSpeed(1);
+    // weather (stubbed answers, no internet): cloud cover around the aircraft and wind at the airports
+    const realFetch = fetchTimeout;
+    fetchTimeout = async url => new Response(JSON.stringify(/wind_/.test(url) ? [{ current: { wind_speed_10m: 15, wind_direction_10m: 200 } }, { current: { wind_speed_10m: 18, wind_direction_10m: 90 } }]
+      : Array.from({ length: 25 }, () => ({ current: { cloud_cover_low: 80, cloud_cover_mid: 20, cloud_cover_high: 50 } }))), { status: 200 });
+    flyAlong.wxTried = 0; flyAlong.s = P.sJ1 + 5;
+    try { await faFetchWx(p.lat, p.lon); await faFetchWind(p, p.num); } finally { fetchTimeout = realFetch; }
+    renderFlyHud(p, false);
+    const wx = { cover: flyAlong.wx ? faCloudCover(p.lat, p.lon).low : null, wind: flyAlong.wind && flyAlong.wind.dest.dir, note: document.querySelector('#fly-hud .fh-note').textContent };
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    for (let i = 0; i < 40 && map.getPitch() > 1; i++) await w(150);
-    const off = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat') };
+    for (let i = 0; i < 80 && (map.getPitch() > 0.01 || map.isMoving()); i++) await w(150);
+    const off = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat'), terrain: !!map.terrain, elev: map.transform.elevation };
     clearFlightSelection(); await w(300);
-    return { on, off, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
+    return { on, off, rw, tko, ldg, wx, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
   check('Fly along', 'Kameraet kommer ned bag flyet: 3D-fly, instrumenter, satellit, virkelig tid', fa.on.flying && fa.on.pitch > 80 && fa.on.hud && fa.on.sat && fa.on.panelHidden && fa.on.model && fa.on.realTime, JSON.stringify(fa));
-  check('Fly along', 'Esc bringer det normale kort tilbage', !fa.off.flying && fa.off.pitch === 0 && !fa.off.hud && !fa.off.sat, JSON.stringify(fa));
+  check('Fly along', '3D-terræn er slået til, og uden vejrdata er skyerne mærket "simuleret"', fa.on.terrain && fa.on.simClouds, JSON.stringify(fa.on));
+  check('Fly along', 'Turen går fra en bane i afgangslufthavnen til en bane i destinationen', fa.rw.dep && fa.rw.arr && fa.rw.start && fa.rw.end, JSON.stringify(fa.rw));
+  check('Fly along', '"Start" sætter flyet på banen med hjulene nede', fa.tko.ph === 'roll' && fa.tko.onRunwayElev && fa.tko.gear === 1 && /bane|runway/i.test(fa.tko.phase), JSON.stringify(fa.tko));
+  check('Fly along', 'Landing: touchdown på banen med hjul og flaps ude', fa.ldg.ph === 'rollout' && fa.ldg.gear === 1 && fa.ldg.flap > 0.3 && fa.ldg.onElev && /Touchdown/.test(fa.ldg.call || ''), JSON.stringify(fa.ldg));
+  check('Fly along', 'Skyer og vind fra vejrdata (gemte svar) vises i instrumenterne', fa.wx.cover > 70 && fa.wx.wind === 90 && /vejrdata|weather/.test(fa.wx.note) && /200°\/15 kt/.test(fa.wx.note), JSON.stringify(fa.wx));
+  check('Fly along', 'Esc bringer det normale kort tilbage (uden terræn, i jordhøjde)', !fa.off.flying && fa.off.pitch === 0 && !fa.off.hud && !fa.off.sat && !fa.off.terrain && fa.off.elev === 0, JSON.stringify(fa.off));
   check('Opsætning', 'Attract mode er fjernet', fa.attractGone);
   check('Fly', 'Fravælg lukker og zoomer ud', fl.closed && fl.zoom === '4.5', fl.zoom);
   const planeBox = await pg.evaluate(() => { const p = Object.values(activePlaneMarkers)[0]; map.jumpTo({ center: [p.lon, p.lat], zoom: 4 }); return p.num; });
