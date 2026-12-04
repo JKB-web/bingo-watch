@@ -124,14 +124,6 @@
                 
                 <div id="tab-general" class="tab-content active">
                     <div class="setting-row"><span class="setting-label" data-lang="gadssLabel">GADSS simulation</span><label class="switch"><input type="checkbox" class="gadss-toggle" checked onchange="setGadssEnabled(this.checked)"><span class="slider"></span></label></div>
-                    <div class="setting-row"><span class="setting-label" data-lang="attractLabel">Attract mode</span>
-                        <div style="display:flex; gap:6px; align-items:center;">
-                            <select class="select-input" id="attractSelect" onchange="setAttractDelay(+this.value)">
-                                <option value="0" data-lang="attractOff">Off</option><option value="2" data-lang="attract2">After 2 min</option>
-                                <option value="5" data-lang="attract5">After 5 min</option><option value="10" data-lang="attract10">After 10 min</option>
-                            </select>
-                            <button type="button" class="tool-btn attract-now" onclick="startAttract(); closeWindow('panel-settings');" data-lang="attractNow">Start</button>
-                        </div></div>
                     <div class="setting-row">
                         <span class="setting-label" data-lang="language">Sprog / Language</span>
                         <select class="select-input" onchange="setLanguage(this.value)">
@@ -437,10 +429,6 @@
     </div>
     <div id="season-menu" role="menu"></div>
     <div id="caller-reconnect"><button type="button" onclick="openCallerWindow()"><span class="material-icons-outlined">dvr</span><span>Reconnect caller screen</span></button><button type="button" class="x" onclick="this.parentNode.classList.remove('show'); try { localStorage.removeItem('bingoCallerOpen'); } catch (e) {}">✕</button></div>
-    <div id="attract-caption" aria-live="polite">
-        <div class="ac-brand"><span class="material-icons-outlined">flight</span> BINGO WATCH</div>
-        <div class="ac-main"><span class="ac-num" id="acNum">--</span><div><b id="acTitle"></b><span id="acSub"></span></div></div>
-    </div>
     <div id="season-pill" aria-live="polite"><span class="sp-icon" id="ssIcon"></span><div class="sp-text"><b id="ssWhere"></b><span id="ssSub"></span></div></div>
     <div id="santa-pill" aria-live="polite">
         <span class="sp-icon">🎅</span>
@@ -537,9 +525,10 @@
     <script src="js/flights.js"></script>
     <script src="js/airport-card.js"></script>
     <script src="js/divert.js"></script>
+    <script src="js/flyalong-3d.js"></script>
+    <script src="js/flyalong.js"></script>
     <script src="js/game.js"></script>
     <script src="js/seasons.js"></script>
-    <script src="js/attract.js"></script>
     <script src="js/caller.js"></script>
     <script src="js/changelog.js"></script>
     <script src="js/manual.js"></script>

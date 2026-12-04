@@ -408,6 +408,7 @@ function openFlightFocus(num) {
                 </div>
             </div>
         </div>
+        ${p.landed ? '' : `<button type="button" class="ff-btn ff-flyalong" onclick="event.stopPropagation(); startFlyAlong(${p.num})"><span class="material-icons-outlined">flight_takeoff</span>${L('Flyv med flyet', 'Fly along')}</button>`}
         <div class="ff-actions">
             <button class="ff-btn ff-more" onclick="toggleFlightFocusExpand()"><span class="material-icons-outlined">expand_less</span><span>${L('Detaljer', 'Details')}</span></button>
             <button class="ff-btn" onclick="clearFlightSelection()">${L('Luk', 'Close')}</button>
@@ -680,6 +681,7 @@ function endFollowCamera() {
 }
 function releaseTracking(silent, keepCard) {
     if (trackedFlightNum === null) return;
+    if (typeof isFlyingAlong === 'function' && isFlyingAlong()) stopFlyAlong(true);
     endFollowCamera();
     const p = activePlaneMarkers[trackedFlightNum];
     if (p && p.el) p.el.classList.remove('selected-plane');
@@ -737,7 +739,8 @@ function animateActivePlanes(now) {
     }
 
     // Camera follow: lock the map centre to the tracked aircraft until the user clicks away
-    if (trackedFlightNum !== null && map) {
+    if (map && typeof isFlyingAlong === 'function' && isFlyingAlong()) flyAlongFrame(now);   // flight-simulator view behind the aircraft (own clock)
+    else if (trackedFlightNum !== null && map) {
         const tp = activePlaneMarkers[trackedFlightNum];
         if (!tp) releaseTracking(true);
         else followCamera(tp.lon, tp.lat);   // draws the map in the SAME frame as the aircraft -> no wobble
@@ -818,7 +821,6 @@ function finalize(presetNum) {
         addRadarPlane(flight);
         updateLog(flight);
         playSound(drawSoundName());
-        noteActivity(true);
         saveGame();
     } finally {
         isSpinning = false;
@@ -836,6 +838,7 @@ function removeNumber(removedNum) {
     drawnNumbers.splice(idx, 1);
     const cell = document.getElementById('cell-' + removedNum); if (cell) cell.classList.remove('active', 'latest');
     if (trackedFlightNum === removedNum) releaseTracking(true);
+    if (typeof isFlyingAlong === 'function' && isFlyingAlong() && flyAlong.num === removedNum) stopFlyAlong(true);
     if (focusedFlightNum === removedNum) clearFlightSelection();
     if (activePlaneMarkers[removedNum] && activePlaneMarkers[removedNum].gadss) activePlaneMarkers[removedNum].gadss = null;
     if (activePlaneMarkers[removedNum]) {

@@ -12,6 +12,17 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-03.1', img: 'img/news/2026-12-03-1.webp',
+      da: { t: 'Flyv med flyet', p: [
+          'Vælg et fly og tryk <b>Flyv med flyet</b>: som i en flysimulator kommer kameraet ned lige bag flyet – en 3D-model af flytypen, der krænger i sving, med positionslys og kondensstriber, over satellitbilleder og skyer.',
+          'Instrumenter som i cockpittet: fart, højde, stigning og kurs. Turen flyver i virkelig tid (eller 4×/16×). Stop med Afslut eller Esc.',
+          'METAR hentes nu direkte fra MET Norway, så vejret virker, selv når de gratis mellemled er nede.',
+          'Attract mode er fjernet.'] },
+      en: { t: 'Fly along', p: [
+          'Select an aircraft and tap <b>Fly along</b>: like a flight simulator, the camera drops down just behind the aircraft – a 3D model of its type that banks in turns, with navigation lights and contrails, over satellite imagery and clouds.',
+          'Cockpit-style instruments: speed, altitude, vertical speed and heading. The flight runs in real time (or 4×/16×). Stop with Exit or Esc.',
+          'METARs now come straight from MET Norway, so the weather works even when the free proxies are down.',
+          'Attract mode has been removed.'] } },
     { id: '2026-11-27.4', date: '2026-11-26', img: 'img/news/2026-11-27-4.webp',
       da: { t: 'Kabine og last', p: [
           'Vælg et fly: passagerfly viser kabinen set oppefra med klasser og optagne sæder, antal passagerer og besætning.',

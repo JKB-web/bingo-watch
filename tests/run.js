@@ -198,6 +198,24 @@ let browser;
   check('Last', 'Ca. hvert femte store fly er et fragtfly, kun store fly', pl.share > 0.1 && pl.share < 0.32 && !pl.smallFreighter, JSON.stringify(pl));
   check('Last', 'Passagerer, besætning, last og tyngdepunkt er fornuftige', pl.bad === 0, JSON.stringify(pl));
   check('Last', 'Kabine/last vises i flypanelet og kan vises stort', pl.card && pl.bigView, JSON.stringify(pl));
+  // fly along: chase view behind the aircraft; Esc brings back the normal map; attract mode is gone
+  const fa = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+    const p = Object.values(activePlaneMarkers).find(q => !q.landed && q.route.total > 300) || Object.values(activePlaneMarkers).find(q => !q.landed);
+    p.flownDistNm = Math.min(p.route.total * 0.3, p.route.total - 150); selectFlightFromLog(p.num); await w(1500);
+    document.querySelector('#flight-focus .ff-flyalong').click();
+    for (let i = 0; i < 40 && (!isFlyingAlong() || flyAlong.entering); i++) await w(150);
+    const nm0 = flyAlong.nm; for (let i = 0; i < 30 && flyAlong.fade < 1; i++) await w(100);
+    const cv = document.getElementById('fly-3d');
+    const on = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.querySelector('#fly-hud .fh-alt .fh-box'), sat: !!map.getLayer('flyalong-sat'), panelHidden: getComputedStyle(document.getElementById('flight-focus')).display === 'none',
+      model: FA3D.ok && !!cv && +getComputedStyle(cv).opacity > 0.5, realTime: flyAlong.nm - nm0 < 1 };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    for (let i = 0; i < 40 && map.getPitch() > 1; i++) await w(150);
+    const off = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat') };
+    clearFlightSelection(); await w(300);
+    return { on, off, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
+  check('Fly along', 'Kameraet kommer ned bag flyet: 3D-fly, instrumenter, satellit, virkelig tid', fa.on.flying && fa.on.pitch > 80 && fa.on.hud && fa.on.sat && fa.on.panelHidden && fa.on.model && fa.on.realTime, JSON.stringify(fa));
+  check('Fly along', 'Esc bringer det normale kort tilbage', !fa.off.flying && fa.off.pitch === 0 && !fa.off.hud && !fa.off.sat, JSON.stringify(fa));
+  check('Opsætning', 'Attract mode er fjernet', fa.attractGone);
   check('Fly', 'Fravælg lukker og zoomer ud', fl.closed && fl.zoom === '4.5', fl.zoom);
   const planeBox = await pg.evaluate(() => { const p = Object.values(activePlaneMarkers)[0]; map.jumpTo({ center: [p.lon, p.lat], zoom: 4 }); return p.num; });
   await pg.evaluate(() => document.querySelectorAll('.content-wrapper > .window').forEach(w => w.style.display = 'none')); await sleep(800);
@@ -244,6 +262,10 @@ let browser;
     check('Vejrdata', 'RainViewer-radar lag oprettet', radar);
     const metar = await pg.evaluate(async () => { await fetchWeatherData('EKCH'); return document.getElementById('metarRawText').innerText; });
     check('Vejrdata', 'METAR for EKCH hentes og vises', /EKCH \d{6}Z/.test(metar), metar.slice(0, 80));
+    // METAR must not depend on the free CORS proxies (they come and go): MET Norway is called directly
+    const metarNoProxy = await pg.evaluate(async () => { const keep = fetchWithFallback; fetchWithFallback = () => Promise.reject(new Error('proxies down'));
+      try { await fetchWeatherData('EGLL'); return document.getElementById('metarRawText').innerText; } finally { fetchWithFallback = keep; } });
+    check('Vejrdata', 'METAR virker uden CORS-mellemled (MET Norway direkte)', /EGLL \d{6}Z/.test(metarNoProxy), metarNoProxy.slice(0, 80));
     const tc = await pg.evaluate(async () => { await loadCyclones(true); return wxCyclones.data && { failed: !!wxCyclones.data.failed, n: wxCyclones.data.centers.length }; });
     check('Vejrdata', 'Tropiske cykloner fra GDACS indlæst', tc && !tc.failed, JSON.stringify(tc));
     if (tc && tc.n) {

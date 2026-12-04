@@ -181,6 +181,7 @@ const MANUAL = [
           <li><b>Live</b>: fase (stiger, marchhøjde, daler, landet), afgang, landing, højde, vertikal hastighed, kurs, hastighed, anslået brændstof, squawk, sim-tid, distance tilbage og position.</li>
           <li><b>Højdeprofilen</b>: den stiplede kurve er planen, den farvede er det fløjne. Hold musen over grafen for tid, højde og distance.</li>
           <li><b>Følg fly</b> får kameraet til at følge flyet. Træk i kortet for at slippe det.</li>
+          <li><b>Flyv med flyet</b>: som i en flysimulator – kameraet kommer ned lige bag flyet, der vises som en 3D-model af flytypen (krænger i sving, positionslys, kondensstriber i marchhøjde) over satellitbilleder og skyer. Instrumenterne viser fart, højde, stigning og kurs. Turen flyver i virkelig tid fra flyets position (kan sættes til 4× eller 16×). Stop med <b>Afslut</b>, ${K('Esc')} eller ved at trække i kortet.</li>
           <li><b>Luk</b>, et klik på flyet igen, eller et klik et tomt sted fravælger flyet og zoomer ud igen.</li>
         </ul>
         <p class="note">Flyene er fiktive: registrering, squawk, højdeprofil og brændstof er simuleret.</p>` },
@@ -193,6 +194,7 @@ const MANUAL = [
           <li><b>Live</b>: phase (climbing, cruise, descending, landed), takeoff, landing, altitude, vertical speed, track, speed, estimated fuel, squawk, sim time, distance remaining and position.</li>
           <li><b>Vertical profile</b>: the dashed curve is the plan, the coloured one is what has been flown. Hover the chart for time, altitude and distance.</li>
           <li><b>Follow aircraft</b> makes the camera follow it. Drag the map to let go.</li>
+          <li><b>Fly along</b>: like a flight simulator – the camera drops down just behind the aircraft, shown as a 3D model of its type (banking in turns, navigation lights, contrails at cruise) over satellite imagery and clouds. The instruments show speed, altitude, vertical speed and heading. The flight runs in real time from the aircraft's position (can be set to 4× or 16×). Stop with <b>Exit</b>, ${K('Esc')} or by dragging the map.</li>
           <li><b>Close</b>, clicking the aircraft again, or clicking an empty spot deselects it and zooms back out.</li>
         </ul>
         <p class="note">The aircraft are fictional: registration, squawk, profile and fuel are simulated.</p>` } },
@@ -288,7 +290,7 @@ const MANUAL = [
           <li>Fortryd (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) og runde.</li>
           <li><b>Talgitter</b>: klik på et tal for at markere det (til fysiske kugler) – klik igen for at fjerne det.</li>
           <li><b>Tjek plade</b> direkte i vinduet, og <b>Vis på storskærm</b> for at vise tjekket for salen.</li>
-          <li>Knapper til <b>Storskærm</b> (${K('P')}) og <b>Attract mode</b>.</li>
+          <li>Knap til <b>Storskærm</b> (${K('P')}).</li>
         </ul>
         <p class="note">Åbner du Bingo Watch fra GitHub, fortsætter opråber-skærmen af sig selv, hvis hovedskærmen genindlæses. Åbner du filen lokalt, vises knappen <b>Genforbind opråber-skærm</b> – ét klik åbner et nyt vindue. Tillad pop op-vinduer, hvis browseren blokerer dem.</p>` },
       en: { t: 'Caller screen', h: `
@@ -298,28 +300,16 @@ const MANUAL = [
           <li>Undo (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) and the round.</li>
           <li><b>Number grid</b>: click a number to mark it (for physical balls) – click again to remove it.</li>
           <li><b>Verify a card</b> right in the window, and <b>Show on big screen</b> to show the check to the room.</li>
-          <li>Buttons for the <b>big screen</b> (${K('P')}) and <b>attract mode</b>.</li>
+          <li>Button for the <b>big screen</b> (${K('P')}).</li>
         </ul>
         <p class="note">When Bingo Watch is opened from GitHub, the caller screen carries on by itself if the main screen is reloaded. When the file is opened locally, a <b>Reconnect caller screen</b> button appears – one click opens a new window. Allow pop-ups if the browser blocks them.</p>` } },
     { id: 'stage', icon: 'tv',
-      da: { t: 'Storskærm og attract mode', h: `
+      da: { t: 'Storskærm', h: `
         <h4>Storskærm</h4>
-        <p>${K('P')} eller ${I('tv')} viser en ren visning til projektor/TV i fuld skærm: et kæmpe tal, kaldenavnet, de seneste tal, hele talgitteret, runden og antal trukne. ${K('Mellemrum')} trækker stadig, ${K('Esc')} lukker.</p>
-        <h4>Attract mode</h4>
-        <p>Når der ikke sker noget, tager kameraet en rundtur: hele verden, fly i luften, lufthavne og (i juletilstand) julemanden – med en lille infoboks nederst. Vinduerne toner ud, så kun kortet ses.</p>
-        <ul>
-          <li>Vælg under Indstillinger → Generelt: <i>Fra / efter 2 / 5 / 10 min</i>, eller tryk <b>Start nu</b>.</li>
-          <li>Den stopper ved musebevægelse, klik, tast eller når et nyt tal trækkes – også fra opråber-skærmen.</li>
-        </ul>` },
-      en: { t: 'Big screen and attract mode', h: `
+        <p>${K('P')} eller ${I('tv')} viser en ren visning til projektor/TV i fuld skærm: et kæmpe tal, kaldenavnet, de seneste tal, hele talgitteret, runden og antal trukne. ${K('Mellemrum')} trækker stadig, ${K('Esc')} lukker.</p>` },
+      en: { t: 'Big screen', h: `
         <h4>Big screen</h4>
-        <p>${K('P')} or ${I('tv')} shows a clean full-screen view for a projector/TV: a huge number, its nickname, the last numbers, the whole grid, the round and the count. ${K('Space')} still draws, ${K('Esc')} closes.</p>
-        <h4>Attract mode</h4>
-        <p>When nothing is happening, the camera takes a tour: the whole world, aircraft in flight, airports and (in Christmas mode) Santa – with a small caption at the bottom. The windows fade out so only the map shows.</p>
-        <ul>
-          <li>Set it under Settings → General: <i>Off / after 2 / 5 / 10 min</i>, or press <b>Start now</b>.</li>
-          <li>It stops on mouse movement, a click, a key or when a new number is drawn – also from the caller screen.</li>
-        </ul>` } },
+        <p>${K('P')} or ${I('tv')} shows a clean full-screen view for a projector/TV: a huge number, its nickname, the last numbers, the whole grid, the round and the count. ${K('Space')} still draws, ${K('Esc')} closes.</p>` } },
     { id: 'seasons', icon: 'celebration',
       da: { t: 'Sæsontilstande', h: `
         <p>Vælg i sæson-menuen i topbjælken eller under Indstillinger → Udseende. <b>Automatisk</b> vælger efter datoen.</p>
@@ -344,7 +334,7 @@ const MANUAL = [
     { id: 'settings', icon: 'settings',
       da: { t: 'Indstillinger', h: `
         <ul>
-          <li><b>Generelt</b>: attract mode, sprog, manuel tilstand, autopilot-interval og <b>Nulstil vindueslayout</b> (${K('L')}).</li>
+          <li><b>Generelt</b>: GADSS-simulering, sprog, manuel tilstand, autopilot-interval og <b>Nulstil vindueslayout</b> (${K('L')}).</li>
           <li><b>Lyd</b>: lydstyrke og til/fra for kliklyd, ding-dong og fanfare. ${I('volume_up')} / ${K('M')} slår al lyd fra.</li>
           <li><b>Udseende</b>: sæson, bannertekst, tema (lys, nat, matrix), primær- og accentfarve.</li>
           <li><b>Genveje</b>: oversigt over tasterne.</li>
@@ -352,7 +342,7 @@ const MANUAL = [
         <p>${I('dark_mode')} i topbjælken skifter hurtigt mellem lyst og mørkt. Vinduerne kan flyttes i titellinjen og gøres større i hjørnet nederst til højre – de lægger sig pænt på et usynligt gitter.</p>` },
       en: { t: 'Settings', h: `
         <ul>
-          <li><b>General</b>: attract mode, language, manual mode, autopilot interval and <b>Reset window layout</b> (${K('L')}).</li>
+          <li><b>General</b>: GADSS simulation, language, manual mode, autopilot interval and <b>Reset window layout</b> (${K('L')}).</li>
           <li><b>Audio</b>: volume and on/off for click, chime and fanfare. ${I('volume_up')} / ${K('M')} mutes everything.</li>
           <li><b>Visuals</b>: season, banner text, theme (light, night, matrix), primary and accent colour.</li>
           <li><b>Shortcuts</b>: list of the keys.</li>

@@ -93,8 +93,23 @@ async function fetchWeatherData(icao) {
 
     let metarLoaded = false;
 
-    // Strategy 1: AviationWeather.gov JSON API (via CORS proxies)
+    // Strategy 0: MET Norway's TAF/METAR API – worldwide METARs, free, and it allows browser requests (CORS),
+    // so no proxy is needed. The answer lists the recent reports; the last one is the newest.
     try {
+        const res = await fetchTimeout(`https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao=${icao}`, {}, 6000);
+        if (stale()) return;
+        if (res.ok) {
+            const lines = (await res.text()).split('\n').map(l => l.trim().replace(/=$/, '')).filter(l => l.startsWith(icao + ' ') && /\b\d{6}Z\b/.test(l));
+            if (stale()) return;
+            if (lines.length) { parseAndDisplayMetarString(lines[lines.length - 1]); metarLoaded = true; }
+        }
+    } catch (e) {
+        console.warn('MET Norway METAR failed:', e);
+    }
+    if (stale()) return;
+
+    // Strategy 1: AviationWeather.gov JSON API (via CORS proxies)
+    if (!metarLoaded) try {
         const data = await fetchWithFallback(`https://aviationweather.gov/api/data/metar?ids=${icao}&format=json`, true);
         if (stale()) return;
         if (Array.isArray(data) && data.length > 0 && data[0].rawOb) {

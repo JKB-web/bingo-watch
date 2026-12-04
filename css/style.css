@@ -1494,7 +1494,7 @@
         @keyframes dustFall { 0% { transform: translateY(0) scale(1); opacity: 0.95; } 100% { transform: translateY(12px) scale(0.3); opacity: 0; } }
 
         /* =====================================================================
-           SEASONS (shared) + ATTRACT MODE
+           SEASONS (shared)
            ===================================================================== */
         #season-menu { position: fixed; top: calc(var(--header-height) + 8px); right: 70px; width: 250px; z-index: 3600; padding: 8px; display: none; border-radius: var(--r-lg);
             background: var(--solid-surface); border: 1px solid var(--glass-border); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); color: var(--text-main); }
@@ -1566,22 +1566,6 @@
         .stage-party { display: none; text-align: center; font-size: clamp(18px, 2.6vw, 40px); font-weight: 700; color: #ffd6ef; }
         body.season-party .stage-party.show { display: block; }
 
-        /* attract mode: the OCC map alone, with a caption */
-        body.attract .content-wrapper > .window, body.attract .sidebar-dock, body.attract .ops-right-toolbar, body.attract .fab-container, body.attract .coord-pill,
-        body.attract #hud-stats, body.attract #track-pill, body.attract #santa-pill, body.attract #season-pill, body.attract .carto-osm-badge { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.8s; }
-        .content-wrapper > .window, .sidebar-dock, .ops-right-toolbar, .fab-container, #hud-stats { transition: opacity 0.5s; }
-        body.attract .content-wrapper, body.attract.sidebar-is-open .content-wrapper { left: 0 !important; width: 100% !important; }
-        #attract-caption { position: fixed; left: 28px; bottom: 28px; z-index: 2400; display: none; flex-direction: column; gap: 10px; padding: 16px 22px 18px; max-width: min(620px, calc(100vw - 56px));
-            border-radius: var(--r-lg); background: var(--glass-fill); border: 1px solid var(--glass-border); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow); }
-        body.attract #attract-caption { display: flex; animation: fadeIn 0.6s; }
-        #attract-caption.swap .ac-main > div { animation: fadeIn 0.6s; }
-        .ac-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 0.06em; font-size: 13px; color: var(--text-muted); }
-        .ac-brand .material-icons-outlined { font-size: 18px; transform: rotate(90deg); overflow: hidden; width: 18px; }
-        .ac-main { display: flex; align-items: center; gap: 18px; }
-        .ac-num { font-size: 64px; font-weight: 300; line-height: 1; letter-spacing: -0.04em; color: var(--accent-orange); font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: center; }
-        .ac-main b { display: block; font-size: 18px; font-weight: 600; color: var(--text-main); }
-        .ac-main > div span { display: block; font-size: 13px; color: var(--text-muted); }
-        .attract-now { color: var(--text-main) !important; height: 30px; }
         @media (max-width: 768px), (max-height: 520px) and (max-width: 1100px) { #season-pill { bottom: calc(var(--m-nav-h) + 72px); max-width: calc(100% - 16px); } body.m-sheet-open #season-pill { opacity: 0; } #season-menu { right: 8px; } }
         @media (prefers-reduced-motion: reduce) { .egg-marker, .ghost-marker, body.season-on header::after { animation: none; } }
 
@@ -1794,7 +1778,6 @@
         .lg-ticks span { position: absolute; top: 1px; transform: translateX(-50%); }
         .lg-ticks span:first-child { transform: none; } .lg-ticks span:last-child { transform: translateX(-100%); }
         body.flight-focus-open #wx-legend { bottom: 206px; }
-        body.attract #wx-legend { opacity: 0; }
         @media (max-width: 768px), (max-height: 520px) and (max-width: 1100px) {
             #wx-legend { left: 8px; bottom: calc(var(--m-nav-h) + 26px); width: 200px; padding: 6px 10px 8px; }
             body.m-sheet-open #wx-legend, body.flight-focus-open #wx-legend { display: none; }
@@ -1838,7 +1821,7 @@
         .gb-ack { border: none; border-left: 1px solid rgba(var(--gc), 0.4); background: transparent; color: var(--text-main); font-size: 14px; font-weight: 700; padding: 0 12px; }
         .gb-ack:hover { background: rgba(var(--gc), 0.2); }
         body.flight-focus-open #gadss-bar { left: calc((100vw - 322px) / 2); }
-        body.attract #gadss-bar, body.stage-open #gadss-bar { display: none; }
+        body.stage-open #gadss-bar { display: none; }
         .flight-table tbody tr.flight-row.gadss-caution td:first-child { border-left-color: #f5be28 !important; }
         .flight-table tbody tr.flight-row.gadss-warning td:first-child { border-left-color: #e83c3c !important; }
         .flight-table tbody tr.flight-row.gadss-caution { background: rgba(245,190,40,0.12); }

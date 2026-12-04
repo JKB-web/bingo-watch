@@ -112,8 +112,7 @@ async function fetchWithFallback(targetUrl, asJson = false) {
     if (WX_PROXY_WORKER) proxies.push((u) => WX_PROXY_WORKER + encodeURIComponent(u));
     proxies.push(
         (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-        (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-        (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+        (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`   // corsproxy.io now needs a key (403)
     );
     return Promise.any(proxies.map(async (build) => {
         const res = await fetchTimeout(build(targetUrl), {}, 5000);

@@ -1,0 +1,372 @@
+// Bingo Watch – flyalong-3d.js
+// Plain script (not a module): all files share one global scope and are loaded in order from index.html.
+
+// =====================================================================
+// FLY ALONG 3D: a small WebGL renderer drawn on its own transparent canvas on top of the map while flying along.
+// It draws the aircraft as a real 3D model (built here from simple shapes, one shape per aircraft category),
+// the clouds around it, contrails at cruise and the navigation lights. The map underneath is MapLibre, with the
+// camera placed exactly where this renderer's camera is, so the two line up.
+//
+// Frame used everywhere below: metres, origin in the aircraft's centre, x = right, y = forward (the camera's
+// heading), z = up. The aircraft's own yaw/pitch/bank are applied on top of that frame.
+// =====================================================================
+const FA3D = (() => {
+    // ---------- tiny matrix helpers (column-major, like WebGL) ----------
+    const M4 = {
+        mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+        persp(fovy, asp, n, f) { const t = 1 / Math.tan(fovy / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; },
+        lookAt(e, c, u) {
+            let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2]; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+            let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx; l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+            const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+            return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0, -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+        },
+        rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+        rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+        rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+        apply(m, p) { return [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]]; }
+    };
+
+    // ---------- aircraft shapes per category (metres; roughly the real types) ----------
+    // L length, R fuselage radius, span, wing root/tip chord, sweep (deg), dihedral (deg), wing height (fraction of R, + = high wing),
+    // engines: list of [spanFraction] under the wing, or 'rear' for engines on the tail; T-tail; fin height; winglets
+    const SHAPES = {
+        narrow: { L: 38, R: 2.0, span: 35, root: 6.4, tip: 1.6, sweep: 26, dih: 5, wz: -0.55, eng: [0.34], er: 1.05, el: 4.6, fin: 6.2, stab: 12.4, tt: false, winglet: 1.8 },
+        wide:   { L: 62, R: 2.95, span: 60, root: 11, tip: 2.4, sweep: 31, dih: 6, wz: -0.55, eng: [0.32], er: 1.75, el: 7.2, fin: 9.6, stab: 20, tt: false, winglet: 0, raked: true },
+        quad:   { L: 70, R: 3.3, span: 66, root: 13, tip: 3.2, sweep: 33, dih: 5, wz: -0.55, eng: [0.3, 0.6], er: 1.45, el: 6.6, fin: 11, stab: 22, tt: false, winglet: 2.6 },
+        rj:     { L: 34, R: 1.55, span: 27, root: 4.8, tip: 1.3, sweep: 26, dih: 4, wz: -0.6, eng: 'rear', er: 0.85, el: 4.4, fin: 5.2, stab: 9, tt: true, winglet: 1.4 },
+        biz:    { L: 29, R: 1.3, span: 28, root: 4.6, tip: 1.2, sweep: 30, dih: 3, wz: -0.6, eng: 'rear', er: 0.75, el: 4.2, fin: 4.6, stab: 9, tt: true, winglet: 1.6 },
+        prop:   { L: 27, R: 1.4, span: 27, root: 2.6, tip: 1.5, sweep: 2, dih: 1, wz: 0.95, eng: [0.3], er: 0.62, el: 5.2, fin: 5.4, stab: 7.4, tt: true, winglet: 0, prop: true }
+    };
+
+    // Parts (used by the shader to colour the model)
+    const P_BODY = 0, P_WING = 1, P_FIN = 2, P_ENG = 3, P_DARK = 4, P_STAB = 5, P_METAL = 6;
+
+    function buildMesh(cat) {
+        const S = SHAPES[cat] || SHAPES.narrow, pos = [], nrm = [], aux = [], idx = [];
+        // Loft a list of closed rings (each the same number of points) into a smooth surface; caps close the ends.
+        function loft(rings, part, auxOf, capStart, capEnd) {
+            const base = pos.length / 3, n = rings[0].length, startIdx = idx.length;
+            rings.forEach((ring, ri) => ring.forEach((p, k) => { pos.push(p[0], p[1], p[2]); nrm.push(0, 0, 0); const a = auxOf ? auxOf(ri, k, p) : [0, 0]; aux.push(part, a[0], a[1]); }));
+            for (let r = 0; r < rings.length - 1; r++) for (let k = 0; k < n; k++) {
+                const a = base + r * n + k, b = base + r * n + (k + 1) % n, c = base + (r + 1) * n + k, d = base + (r + 1) * n + (k + 1) % n;
+                idx.push(a, c, b, b, c, d);
+            }
+            const cap = (ring, ri, flip) => {
+                const ctr = [0, 0, 0]; ring.forEach(p => { ctr[0] += p[0] / n; ctr[1] += p[1] / n; ctr[2] += p[2] / n; });
+                const ci = pos.length / 3; pos.push(...ctr); nrm.push(0, 0, 0); const a = auxOf ? auxOf(ri, -1, ctr) : [0, 0]; aux.push(part, a[0], a[1]);
+                for (let k = 0; k < n; k++) { const u = base + ri * n + k, v = base + ri * n + (k + 1) % n; if (flip) idx.push(ci, v, u); else idx.push(ci, u, v); }
+            };
+            if (capStart) cap(rings[0], 0, false);
+            if (capEnd) cap(rings[rings.length - 1], rings.length - 1, true);
+            // smooth normals for this part only
+            for (let i = startIdx; i < idx.length; i += 3) {
+                const ia = idx[i] * 3, ib = idx[i + 1] * 3, ic = idx[i + 2] * 3;
+                const ux = pos[ib] - pos[ia], uy = pos[ib + 1] - pos[ia + 1], uz = pos[ib + 2] - pos[ia + 2];
+                const vx = pos[ic] - pos[ia], vy = pos[ic + 1] - pos[ia + 1], vz = pos[ic + 2] - pos[ia + 2];
+                const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                [ia, ib, ic].forEach(j => { nrm[j] += nx; nrm[j + 1] += ny; nrm[j + 2] += nz; });
+            }
+        }
+        const ring = (cx, cy, cz, rx, rz, n, from) => Array.from({ length: n }, (_, k) => { const a = (from || 0) + k / n * Math.PI * 2; return [cx + Math.sin(a) * rx, cy, cz + Math.cos(a) * rz]; });
+
+        // --- fuselage: tail cone rises, rounded nose ---
+        const L = S.L, R = S.R, NR = 28, fus = [], ts = [];
+        for (let i = 0; i <= 34; i++) { const u = i / 34; ts.push(u < 0.5 ? 0.5 * Math.pow(u * 2, 1.25) : 1 - 0.5 * Math.pow((1 - u) * 2, 1.6)); }
+        const bodyAt = t => {               // t: 0 = tail, 1 = nose
+            let r = R, zc = 0;
+            if (t < 0.24) { const s = t / 0.24, e = s * s * (3 - 2 * s); r = R * (0.16 + 0.84 * e); zc = R * 0.62 * (1 - e); }
+            if (t > 0.86) { const s = (t - 0.86) / 0.14; r = R * Math.sqrt(Math.max(0, 1 - Math.pow(s, 2.2))); zc = -R * 0.18 * s * s; }
+            return { r: Math.max(r, 0.02), zc };
+        };
+        ts.forEach(t => { const b = bodyAt(t); fus.push(ring(0, -L / 2 + t * L, b.zc, b.r, b.r * 1.04, NR)); });
+        loft(fus, P_BODY, (ri, k, p) => [p[1], k < 0 ? 0 : (() => { let a = k / NR * Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; return a; })()], true, true);
+
+        // --- airfoil helper: a closed ring around a chord, thickness along dir ---
+        const NA = 18;
+        const foil = (le, chord, tc, thickDir, spanDir) => {
+            const pts = [];
+            for (let k = 0; k < NA; k++) {
+                const th = k / NA * Math.PI * 2, u = (1 - Math.cos(th)) / 2, upper = th <= Math.PI;
+                const t = 5 * tc * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4) * chord * (upper ? 1 : 0.7);
+                const s = upper ? 1 : -1;
+                pts.push([le[0] + thickDir[0] * t * s, le[1] - u * chord, le[2] + thickDir[2] * t * s]);
+            }
+            return pts;
+        };
+        // --- wings (both sides), with winglets ---
+        const half = S.span / 2, wz = R * S.wz, x0 = R * 0.7, tanS = Math.tan(S.sweep * Math.PI / 180), tanD = Math.tan(S.dih * Math.PI / 180);
+        const yRootLE = L * (S.prop ? 0.1 : 0.06) + S.root * 0.5;
+        const wingSec = s => { const x = x0 + s * (half - x0); return { x, le: yRootLE - (x - x0) * tanS, z: wz + (x - x0) * tanD, c: S.root + (S.tip - S.root) * Math.pow(s, 0.85), tc: 0.13 - 0.04 * s }; };
+        [1, -1].forEach(side => {
+            const rings = [];
+            for (let i = 0; i <= 8; i++) { const w = wingSec(i / 8); rings.push(foil([side * w.x, w.le, w.z], w.c, w.tc, [0, 0, 1])); }
+            if (S.winglet) {
+                const w = wingSec(1);
+                [0.35, 1].forEach(f => rings.push(foil([side * (w.x + 0.25 * f), w.le - w.c * 0.35 * f - 0.4, w.z + S.winglet * f], w.c * (0.7 - 0.25 * f), 0.08, [1, 0, 0])));
+            }
+            loft(rings, P_WING, null, true, true);
+        });
+        // --- horizontal stabiliser and fin ---
+        const tailY = -L / 2 + L * 0.08;
+        const finRoot = bodyAt(0.1), finZ0 = finRoot.zc + finRoot.r * 0.85, finC = S.fin * 1.05, finSweep = Math.tan(38 * Math.PI / 180);
+        const finRings = [];
+        for (let i = 0; i <= 4; i++) { const f = i / 4, z = finZ0 + f * S.fin; finRings.push(foil([0, tailY + finC - f * S.fin * finSweep * 0.5 + 0.4, z], finC * (1 - 0.55 * f), 0.11, [1, 0, 0])); }
+        loft(finRings, P_FIN, null, true, true);
+        const stabZ = S.tt ? finZ0 + S.fin * 0.98 : finRoot.zc + 0.1, stabY = S.tt ? tailY + finC - S.fin * finSweep * 0.5 - 0.1 : tailY + finC * 0.7;
+        [1, -1].forEach(side => {
+            const rings = [];
+            for (let i = 0; i <= 3; i++) { const f = i / 3, x = (S.tt ? 0.1 : finRoot.r * 0.6) + f * (S.stab / 2); rings.push(foil([side * x, stabY - f * S.stab * 0.32, stabZ + f * 0.4], S.root * 0.42 * (1 - 0.5 * f), 0.1, [0, 0, 1])); }
+            loft(rings, P_STAB, null, true, true);
+        });
+        // --- engines ---
+        const nacelle = (cx, cy, cz, r, l, withPylon) => {
+            const prof = [[0, 0.82], [0.04, 0.97], [0.18, 1], [0.6, 0.93], [0.9, 0.72], [1, 0.6]];
+            const rings = prof.map(([f, k]) => ring(cx, cy - f * l, cz, r * k, r * k, 20));
+            loft(rings, P_ENG, null, false, false);
+            loft([ring(cx, cy + 0.02, cz, r * 0.8, r * 0.8, 20), ring(cx, cy - 0.6, cz, r * 0.62, r * 0.62, 20), ring(cx, cy - 0.7, cz, 0.05, 0.05, 20)], P_DARK, null, true, false);   // intake
+            loft([ring(cx, cy - l, cz, r * 0.5, r * 0.5, 16), ring(cx, cy - l - r * 0.9, cz, 0.05, 0.05, 16)], P_METAL, null, false, false);       // exhaust cone
+            if (withPylon && withPylon.v) {          // vertical pylon up to the wing
+                loft([cz + r * 0.6, withPylon.v].map(z => foil([cx, cy - l * 0.1, z], l * 0.72, 0.18, [1, 0, 0])), P_METAL, null, true, true);
+            } else if (withPylon && withPylon.h) {   // horizontal pylon in to the fuselage
+                loft([cx - Math.sign(cx) * r * 0.6, withPylon.h].map(x => foil([x, cy - l * 0.2, cz], l * 0.6, 0.2, [0, 0, 1])), P_METAL, null, true, true);
+            }
+        };
+        const engines = [];
+        if (S.eng === 'rear') {
+            const t = 0.2, b = bodyAt(t), y = -L / 2 + L * 0.27;
+            [1, -1].forEach(side => { const cx = side * (b.r + S.er * 1.35), cz = b.zc + b.r * 0.35; nacelle(cx, y, cz, S.er, S.el, { h: side * b.r * 0.6 }); engines.push([cx, y - S.el, cz]); });
+        } else {
+            S.eng.forEach(f => [1, -1].forEach(side => {
+                const w = wingSec(f), cx = side * w.x, high = S.wz > 0;
+                const cz = high ? w.z - S.er * 0.15 : w.z - S.er * 1.25, cy = w.le + (high ? S.el * 0.55 : S.el * 0.62);
+                nacelle(cx, cy, cz, S.er, S.el, high ? null : { v: w.z });
+                engines.push([cx, cy - S.el, cz]);
+                if (S.prop) loft([ring(cx, cy + 0.7, cz, 0.05, 0.05, 14), ring(cx, cy + 0.25, cz, S.er * 0.42, S.er * 0.42, 14), ring(cx, cy, cz, S.er * 0.55, S.er * 0.55, 14)], P_METAL, null, true, false);
+            }));
+        }
+        // normalise normals
+        for (let i = 0; i < nrm.length; i += 3) { const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1; nrm[i] /= l; nrm[i + 1] /= l; nrm[i + 2] /= l; }
+        const w = wingSec(1);
+        return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), aux: new Float32Array(aux), idx: new Uint16Array(idx), S,
+            engines, props: S.prop ? engines.map(e => [e[0], e[1] + S.el + 0.25, e[2]]) : [],
+            tips: { r: [w.x + 0.3, w.le - w.c * 0.5, w.z + (S.winglet || 0)], l: [-(w.x + 0.3), w.le - w.c * 0.5, w.z + (S.winglet || 0)] },
+            tail: [0, -L / 2 + 0.2, bodyAt(0).zc], top: [0, L * 0.05, R * 1.04], belly: [0, L * 0.02, -R * 1.04] };
+    }
+
+    // ---------- shaders ----------
+    const VS_MESH = `
+attribute vec3 aPos; attribute vec3 aNrm; attribute vec3 aAux;
+uniform mat4 uMVP; uniform mat4 uModel;
+varying vec3 vN; varying vec3 vAux; varying vec3 vP; varying vec3 vW;
+void main() { vN = mat3(uModel) * aNrm; vAux = aAux; vP = aPos; vW = (uModel * vec4(aPos, 1.0)).xyz; gl_Position = uMVP * vec4(aPos, 1.0); }`;
+    const FS_MESH = `
+precision mediump float;
+varying vec3 vN; varying vec3 vAux; varying vec3 vP; varying vec3 vW;
+uniform vec3 uSun; uniform vec3 uEye; uniform vec3 uSky; uniform vec3 uGround; uniform float uL; uniform float uR; uniform vec3 uTail; uniform float uDim;
+void main() {
+  int part = int(vAux.x + 0.5);
+  vec3 base = vec3(0.93, 0.94, 0.95); float spec = 0.35;
+  if (part == 0) {                                   // fuselage: white top, grey belly, windows, cockpit
+    float a = vAux.z; float y = vAux.y;
+    if (abs(a) > 2.05) base = vec3(0.70, 0.73, 0.77);
+    float side = abs(abs(a) - 1.28);
+    if (side < 0.075 && y > -uL * 0.33 && y < uL * 0.36 && fract(y / 0.53) < 0.52) { base = vec3(0.06, 0.08, 0.11); spec = 0.9; }
+    if (y > uL * 0.434 && y < uL * 0.456 && abs(a) > 0.6 && abs(a) < 1.1) { base = vec3(0.04, 0.05, 0.07); spec = 1.0; }
+    if (abs(a) > 1.33 && abs(a) < 1.40 && y > -uL * 0.36 && y < uL * 0.4) base = uTail * 1.15;   // cheat line
+    if (y < -uL * 0.4 && vP.z > uR * 0.2) base = uTail;                                                  // tail cone in livery colour
+  } else if (part == 1) { base = vec3(0.80, 0.82, 0.85); spec = 0.55; }
+  else if (part == 2) { base = uTail; if (vP.z > uR * 1.5 && fract(vP.z * 0.18) < 0.12) base = vec3(0.92, 0.70, 0.28); spec = 0.4; }
+  else if (part == 3) { base = uTail * 1.05; spec = 0.6; }
+  else if (part == 4) { base = vec3(0.07, 0.08, 0.10); spec = 0.2; }
+  else if (part == 5) { base = vec3(0.82, 0.84, 0.87); spec = 0.5; }
+  else if (part == 6) { base = vec3(0.55, 0.57, 0.60); spec = 0.8; }
+  vec3 n = normalize(vN); vec3 v = normalize(uEye - vW);
+  if (dot(n, v) < 0.0) n = -n;
+  float dif = max(dot(n, uSun), 0.0);
+  vec3 amb = mix(uGround, uSky, n.z * 0.5 + 0.5);
+  vec3 h = normalize(uSun + v); float sp = pow(max(dot(n, h), 0.0), 48.0) * spec;
+  float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.18;
+  vec3 col = base * (amb * 0.62 + dif * vec3(1.0, 0.97, 0.92) * 0.78) + vec3(sp) + uSky * rim;
+  gl_FragColor = vec4(col * uDim, 1.0);
+}`;
+    const VS_SPR = `
+attribute vec3 aC; attribute vec2 aCorner; attribute float aSize; attribute vec4 aCol; attribute float aTex;
+uniform mat4 uVP; uniform vec3 uRight; uniform vec3 uUp;
+varying vec2 vUV; varying vec4 vCol; varying float vTex;
+void main() { vUV = aCorner * 0.5 + 0.5; vCol = aCol; vTex = aTex;
+  vec3 p = aC + (uRight * aCorner.x + uUp * aCorner.y) * aSize; gl_Position = uVP * vec4(p, 1.0); }`;
+    const FS_SPR = `
+precision mediump float;
+varying vec2 vUV; varying vec4 vCol; varying float vTex; uniform sampler2D uTex;
+void main() {
+  vec2 uv = vec2((vUV.x + floor(vTex + 0.5)) / 3.0, vUV.y);
+  float a = texture2D(uTex, uv).a;
+  int t = int(vTex + 0.5);
+  vec3 c = vCol.rgb;
+  if (t == 0) c *= mix(0.74, 1.04, vUV.y);           // clouds: darker underneath
+  gl_FragColor = vec4(c * a * vCol.a, a * vCol.a * (t == 1 ? 0.0 : 1.0));   // glows are additive
+}`;
+
+    // Texture atlas: [cloud puff | glow | propeller blur]
+    function atlas() {
+        const N = 128, cv = document.createElement('canvas'); cv.width = N * 3; cv.height = N;
+        const g = cv.getContext('2d'), img = g.createImageData(N * 3, N), rnd = typeof mulberry32 === 'function' ? mulberry32(7) : Math.random;
+        const grid = Array.from({ length: 17 * 17 }, () => rnd()), vn = (x, y) => {
+            const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, s = t => t * t * (3 - 2 * t);
+            const at = (i, j) => grid[((j % 16) + 16) % 16 * 17 + ((i % 16) + 16) % 16];
+            return (at(xi, yi) * (1 - s(xf)) + at(xi + 1, yi) * s(xf)) * (1 - s(yf)) + (at(xi, yi + 1) * (1 - s(xf)) + at(xi + 1, yi + 1) * s(xf)) * s(yf);
+        };
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+            const dx = (x - N / 2) / (N / 2), dy = (y - N / 2) / (N / 2), d = Math.hypot(dx, dy);
+            const n = vn(x / 16, y / 16) * 0.55 + vn(x / 8, y / 8) * 0.3 + vn(x / 4, y / 4) * 0.15;
+            const cloud = Math.max(0, Math.min(1, (1 - d * (0.82 + n * 0.5)) * 2.2)) * (0.75 + n * 0.25);
+            const glow = Math.max(0, 1 - d); const prop = d < 1 ? (0.18 + 0.12 * Math.cos(Math.atan2(dy, dx) * 6)) * (d > 0.15 ? 1 : 0) * (1 - Math.pow(d, 8)) : 0;
+            [cloud, glow * glow * glow, prop].forEach((v, k) => { const i = (y * N * 3 + x + k * N) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(v * 255); });
+        }
+        g.putImageData(img, 0, 0);
+        return cv;
+    }
+
+    let canvas = null, gl = null, progM = null, progS = null, tex = null, sprBuf = null, sprIdx = null;
+    const meshes = {};
+    function compile(vs, fs) {
+        const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+        const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        p.loc = n => (p['_' + n] !== undefined ? p['_' + n] : (p['_' + n] = n[0] === 'a' ? gl.getAttribLocation(p, n) : gl.getUniformLocation(p, n)));
+        return p;
+    }
+    function init(parent) {
+        if (canvas) { if (canvas.parentNode !== parent) parent.appendChild(canvas); return !!gl; }
+        canvas = document.createElement('canvas'); canvas.id = 'fly-3d'; canvas.setAttribute('aria-hidden', 'true');
+        parent.appendChild(canvas);
+        try {
+            gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true });
+            if (!gl) return false;
+            progM = compile(VS_MESH, FS_MESH); progS = compile(VS_SPR, FS_SPR);
+            tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas());
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            sprBuf = gl.createBuffer(); sprIdx = gl.createBuffer();
+        } catch (e) { console.warn('Fly-along 3D unavailable', e); gl = null; }
+        return !!gl;
+    }
+    function mesh(cat) {
+        if (meshes[cat]) return meshes[cat];
+        const m = buildMesh(cat), b = k => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, m[k], gl.STATIC_DRAW); return buf; };
+        m.bPos = b('pos'); m.bNrm = b('nrm'); m.bAux = b('aux');
+        m.bIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+        return (meshes[cat] = m);
+    }
+
+    // Camera framing for the aircraft (distance behind and height above it), so it fills about 40 % of the width.
+    function framing(cat, aspect, fovy) {
+        const S = SHAPES[cat] || SHAPES.narrow, tanH = Math.tan(fovy / 2) * Math.min(aspect, 1.8);
+        const D = Math.max(S.span, S.L * 0.8) / ((aspect < 1 ? 0.7 : 0.46) * tanH * 2), H = D * Math.tan((5.5 + 2.6) * Math.PI / 180);
+        return { D, H, down: 2.6 };
+    }
+
+    // ---------- clouds: a fixed field anchored to the ground, generated from the position (same clouds every time) ----------
+    const cloudCache = new Map(), CELL = 0.06;
+    function hash(i, j, k) { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+    function cellClouds(i, j) {
+        const key = i + ',' + j; let c = cloudCache.get(key); if (c) return c;
+        c = [];
+        const cover = 0.18 + 0.5 * hash(Math.floor(i / 9), Math.floor(j / 9), 3);   // large areas are cloudier than others
+        if (hash(i, j, 1) < cover) {
+            const lat = (j + hash(i, j, 2)) * CELL, lon = (i + hash(i, j, 4)) * CELL / Math.max(0.3, Math.cos(lat * Math.PI / 180));
+            const base = 650 + hash(i, j, 5) * 700, size = 320 + hash(i, j, 6) * 380, n = 4 + Math.floor(hash(i, j, 7) * 6);
+            for (let k = 0; k < n; k++) {
+                const a = hash(i, j, 10 + k) * Math.PI * 2, d = hash(i, j, 30 + k) * size * 1.6, up = hash(i, j, 50 + k);
+                c.push({ lat, lon, ox: Math.cos(a) * d, oy: Math.sin(a) * d, z: base + up * size * 0.9, s: size * (0.75 + 0.5 * hash(i, j, 70 + k)) * (1 - up * 0.3) });
+            }
+        }
+        if (cloudCache.size > 4000) cloudCache.clear();
+        cloudCache.set(key, c); return c;
+    }
+
+    // ---------- one frame ----------
+    // st: { cat, lat, lon, visAlt (m), altFt, camBrg, relYaw, pitch, bank (radians), dark, t (s), opacity }
+    function render(st) {
+        if (!gl) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+        if (!w || !h) return;
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        if (st.opacity <= 0) return;
+        const m = mesh(st.cat), fovy = st.fovy, asp = w / h, fr = framing(st.cat, asp, fovy), dn = fr.down * Math.PI / 180;
+        const eye = st.eye || [0, -fr.D, fr.H], proj = M4.persp(fovy, asp, 2, 90000);
+        const view = M4.lookAt(eye, st.look || [0, -fr.D + Math.cos(dn) * 100, fr.H - Math.sin(dn) * 100], [0, 0, 1]), vp = M4.mul(proj, view);
+        const model = M4.mul(M4.rotZ(-st.relYaw), M4.mul(M4.rotX(st.pitch), M4.rotY(st.bank)));
+        const dk = st.dark, dim = dk ? 0.55 : 1;
+        const sun = (() => { const v = [-0.45, 0.55, 0.7], l = Math.hypot(...v); return v.map(x => x / l); })();
+        const skyC = dk ? [0.25, 0.32, 0.45] : [0.62, 0.74, 0.9], gndC = dk ? [0.08, 0.09, 0.1] : [0.36, 0.38, 0.36];
+        const livery = [0.118, 0.227, 0.431];     // Bingo Watch navy
+
+        // aircraft
+        gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.disable(gl.CULL_FACE);
+        gl.useProgram(progM);
+        const attr = (p, n, buf, size) => { const l = p.loc(n); if (l < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); };
+        attr(progM, 'aPos', m.bPos, 3); attr(progM, 'aNrm', m.bNrm, 3); attr(progM, 'aAux', m.bAux, 3);
+        gl.uniformMatrix4fv(progM.loc('uMVP'), false, M4.mul(vp, model)); gl.uniformMatrix4fv(progM.loc('uModel'), false, model);
+        gl.uniform3fv(progM.loc('uSun'), sun); gl.uniform3fv(progM.loc('uEye'), eye); gl.uniform3fv(progM.loc('uSky'), skyC); gl.uniform3fv(progM.loc('uGround'), gndC);
+        gl.uniform1f(progM.loc('uL'), m.S.L); gl.uniform1f(progM.loc('uR'), m.S.R); gl.uniform3fv(progM.loc('uTail'), livery); gl.uniform1f(progM.loc('uDim'), dim);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_SHORT, 0);
+        ['aPos', 'aNrm', 'aAux'].forEach(n => { const l = progM.loc(n); if (l >= 0) gl.disableVertexAttribArray(l); });
+
+        // sprites: clouds (world), contrails + lights + propellers (aircraft)
+        const spr = [];   // [x,y,z,size,r,g,b,a,tex,dist]
+        const cb = st.camBrg * Math.PI / 180, cosL = Math.cos(st.lat * Math.PI / 180);
+        const ci = Math.floor(st.lon * cosL / CELL), cj = Math.floor(st.lat / CELL), RANGE = 8;
+        const fogC = dk ? [0.16, 0.2, 0.28] : [0.87, 0.9, 0.94], cloudC = dk ? [0.42, 0.46, 0.54] : [1, 1, 1];
+        for (let i = ci - RANGE; i <= ci + RANGE; i++) for (let j = cj - RANGE; j <= cj + RANGE; j++) {
+            for (const c of cellClouds(i, j)) {
+                const ex = (c.lon - st.lon) * 111320 * cosL + c.ox, ny = (c.lat - st.lat) * 110540 + c.oy, z = c.z - st.visAlt;
+                const fx = ex * Math.cos(cb) - ny * Math.sin(cb), fy = ex * Math.sin(cb) + ny * Math.cos(cb);
+                const dx = fx - eye[0], dy = fy - eye[1], dz = z - eye[2], dist = Math.hypot(dx, dy, dz);
+                if (dist > 52000 || fy < eye[1] - c.s) continue;
+                const far = Math.min(1, Math.max(0, (dist - 18000) / 30000)), near = Math.min(1, Math.max(0, (dist - c.s * 0.6) / (c.s * 1.2)));
+                const col = cloudC.map((v, k) => v * (1 - far * 0.7) + fogC[k] * far * 0.7);
+                spr.push([fx, fy, z, c.s, ...col, 0.9 * (1 - far) * near, 0, dist]);
+            }
+        }
+        const local = p => M4.apply(model, p), sd = p => Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
+        if (st.altFt > 26000) m.engines.forEach(e => {
+            const n = 60, len = Math.min(fr.D * 0.4, 70);
+            for (let k = 0; k < n; k++) {
+                const f = k / n, d = 6 + f * len, p = local([e[0], e[1] - d, e[2]]);
+                spr.push([p[0], p[1], p[2], 0.3 + d * 0.007, 1, 1, 1, Math.min(1, k / 6) * 0.3 * Math.pow(1 - f, 1.5), 0, sd(p)]);
+            }
+        });
+        m.props.forEach(pp => { const p = local(pp); spr.push([p[0], p[1], p[2], m.S.er * 2.4, 0.15, 0.16, 0.18, 0.75, 2, sd(p)]); });
+        const blink = (period, on, ofs) => ((st.t + ofs) % period) < on;
+        const L = (p, size, c, a) => { const q = local(p); spr.push([q[0], q[1], q[2], size, ...c, a, 1, sd(q)]); };
+        L(m.tips.r, 1.6, [0.2, 1, 0.35], 1); L(m.tips.l, 1.6, [1, 0.15, 0.12], 1); L(m.tail, 1.3, [1, 1, 1], 0.9);
+        if (blink(1.2, 0.08, 0)) { L(m.tips.r, 4.2, [1, 1, 1], 1); L(m.tips.l, 4.2, [1, 1, 1], 1); }
+        if (blink(1.0, 0.15, 0.5)) { L(m.top, 2.6, [1, 0.12, 0.08], 1); L(m.belly, 2.6, [1, 0.12, 0.08], 1); }
+        if (!spr.length) return;
+        spr.sort((a, b) => b[9] - a[9]);
+        const N = spr.length, data = new Float32Array(N * 4 * 11), ind = new Uint16Array(N * 6), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        spr.forEach((s, i) => {
+            corners.forEach((c, k) => { data.set([s[0], s[1], s[2], c[0], c[1], s[3], s[4], s[5], s[6], s[7], s[8]], (i * 4 + k) * 11); });
+            ind.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+        });
+        gl.useProgram(progS); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        gl.bindBuffer(gl.ARRAY_BUFFER, sprBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sprIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ind, gl.DYNAMIC_DRAW);
+        const F = 4, a = (n, size, off) => { const l = progS.loc(n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 11 * F, off * F); };
+        a('aC', 3, 0); a('aCorner', 2, 3); a('aSize', 1, 5); a('aCol', 4, 6); a('aTex', 1, 10);
+        // billboard axes = camera right / up
+        gl.uniformMatrix4fv(progS.loc('uVP'), false, vp);
+        gl.uniform3fv(progS.loc('uRight'), [view[0], view[4], view[8]]); gl.uniform3fv(progS.loc('uUp'), [view[1], view[5], view[9]]);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(progS.loc('uTex'), 0);
+        // N can exceed 16k quads only in theory (Uint16 index limit is 65535 vertices); cap it
+        gl.drawElements(gl.TRIANGLES, Math.min(N, 16000) * 6, gl.UNSIGNED_SHORT, 0);
+        ['aC', 'aCorner', 'aSize', 'aCol', 'aTex'].forEach(n => gl.disableVertexAttribArray(progS.loc(n)));
+        gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+    function clear() { if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
+    return { init, render, clear, framing, SHAPES, get canvas() { return canvas; }, get ok() { return !!gl; } };
+})();

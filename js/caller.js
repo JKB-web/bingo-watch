@@ -6,8 +6,7 @@
 // =====================================================================
 let callerWin = null;
 function callerState() {
-    return { drawn: drawnNumbers.slice(), spinning: isSpinning, auto: !!autopilotInterval, round: currentRound, lang: currentLang, stage: document.body.classList.contains('stage-open'),
-             attract: attract.on, last: drawnNumbers[drawnNumbers.length - 1] || null, lingo: drawnNumbers.length ? lingoFor(drawnNumbers[drawnNumbers.length - 1]) : '',
+    return { drawn: drawnNumbers.slice(), spinning: isSpinning, auto: !!autopilotInterval, round: currentRound, lang: currentLang, stage: document.body.classList.contains('stage-open'), last: drawnNumbers[drawnNumbers.length - 1] || null, lingo: drawnNumbers.length ? lingoFor(drawnNumbers[drawnNumbers.length - 1]) : '',
              cards: Object.keys(generatedCards || {}).length, dark: wxIsDark(), season };
 }
 setInterval(() => { if (callerWin && callerWin.closed) { callerWin = null; try { localStorage.removeItem('bingoCallerOpen'); } catch (e) {} } }, 2000);
@@ -71,7 +70,7 @@ function CALLER_HTML() {
     '<div class="seg" id="round"><button data-r="1" onclick="act(\'round\',1)"></button><button data-r="2" onclick="act(\'round\',2)"></button><button data-r="3" onclick="act(\'round\',3)"></button></div>' +
     '<div class="grid" id="grid"></div>' +
     '<div class="check"><input id="cid" autocomplete="off"><button id="cbtn" onclick="act(\'check\')"></button><button id="cshow" onclick="act(\'show\')"></button></div><div id="cres"></div>' +
-    '<div class="row small"><button id="stage" onclick="act(\'stage\')"></button><button id="attr" onclick="act(\'attract\')"></button></div>' +
+    '<div class="row small"><button id="stage" onclick="act(\'stage\')"></button></div>' +
     '</body></html>';
 }
 const CALLER_CSS = `
@@ -111,10 +110,10 @@ const CALLER_CSS = `
 const CALLER_JS = `
     const M = () => { try { return window.opener && !window.opener.closed && window.opener.callerState ? window.opener : null; } catch (e) { return null; } };
     const T = { da: { next:'NÆSTE NUMMER', undo:'↶ Fortryd', auto:'Autopilot', round:['1 række','2 rækker','Fuld plade'], check:'Tjek', show:'Vis på storskærm', ph:'Plade-ID',
-                      stage:'Storskærm', attr:'Attract mode', of:'af 90', lost:'Forbindelsen til hovedskærmen er tabt. Tryk på "Genforbind opråber-skærm" på hovedskærmen.',
+                      stage:'Storskærm', of:'af 90', lost:'Forbindelsen til hovedskærmen er tabt. Tryk på "Genforbind opråber-skærm" på hovedskærmen.',
                       remove:'Fjern tallet {n} fra spillet?', nf:'Plade {id} findes ikke', okTxt:'Gyldig gevinst – {r}', noTxt:'Ikke nok – {r}', rows:['0 rækker','1 række','2 rækker','fuld plade'], nocards:'Ingen plader genereret' },
                en: { next:'NEXT NUMBER', undo:'↶ Undo', auto:'Autopilot', round:['1 row','2 rows','Full card'], check:'Check', show:'Show on big screen', ph:'Card ID',
-                      stage:'Big screen', attr:'Attract mode', of:'of 90', lost:'Lost the connection to the main screen. Press "Reconnect caller screen" on the main screen.',
+                      stage:'Big screen', of:'of 90', lost:'Lost the connection to the main screen. Press "Reconnect caller screen" on the main screen.',
                       remove:'Remove number {n} from the game?', nf:'Card {id} not found', okTxt:'Valid win – {r}', noTxt:'Not enough – {r}', rows:['0 rows','1 row','2 rows','full card'], nocards:'No cards generated' } };
     let sig = '', lastNum = null;
     const grid = document.getElementById('grid');
@@ -128,7 +127,6 @@ const CALLER_JS = `
         if (a === 'banko') m.triggerConfetti();
         if (a === 'round') m.setRound(v);
         if (a === 'stage') m.toggleStage();
-        if (a === 'attract') { if (st.attract) m.stopAttract(); else m.startAttract(); }
         if (a === 'mark') { if (st.drawn.includes(v)) { if (confirm(t.remove.replace('{n}', v))) m.removeNumber(v); } else m.callerMark(v); }
         if (a === 'check' || a === 'show') {
             const id = document.getElementById('cid').value.trim(), out = document.getElementById('cres');
@@ -137,7 +135,6 @@ const CALLER_JS = `
             else { out.className = r.ok ? 'ok' : 'no'; out.textContent = (r.ok ? t.okTxt : t.noTxt).replace('{r}', t.rows[r.rows]) + ' · ' + r.hit + '/15'; }
             if (a === 'show' && r) m.callerShowCheck(id);
         }
-        if (a !== 'attract') m.noteActivity();
         setTimeout(render, 30);
     }
     document.addEventListener('keydown', e => {
@@ -166,6 +163,6 @@ const CALLER_JS = `
         document.getElementById('recent').innerHTML = s.drawn.slice(-6, -1).reverse().map(n => '<span>' + n + '</span>').join('');
         for (let i = 1; i <= 90; i++) { const b = document.getElementById('g' + i); b.className = (s.drawn.includes(i) ? 'on' : '') + (i === s.last ? ' last' : ''); }
         document.getElementById('cid').placeholder = t.ph; document.getElementById('cbtn').textContent = t.check; document.getElementById('cshow').textContent = t.show;
-        document.getElementById('stage').textContent = t.stage + (s.stage ? ' ✓' : ''); document.getElementById('attr').textContent = t.attr + (s.attract ? ' ✓' : '');
+        document.getElementById('stage').textContent = t.stage + (s.stage ? ' ✓' : '');
     }
     render(); setInterval(render, 250);`;
