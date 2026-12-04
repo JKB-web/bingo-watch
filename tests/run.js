@@ -198,6 +198,7 @@ let browser;
   check('Last', 'Ca. hvert femte store fly er et fragtfly, kun store fly', pl.share > 0.1 && pl.share < 0.32 && !pl.smallFreighter, JSON.stringify(pl));
   check('Last', 'Passagerer, besætning, last og tyngdepunkt er fornuftige', pl.bad === 0, JSON.stringify(pl));
   check('Last', 'Kabine/last vises i flypanelet og kan vises stort', pl.card && pl.bigView, JSON.stringify(pl));
+  const FA_OK = c => ['chase', 'cockpit', 'wing', 'side', 'free'].every(v => c[v] && c[v].view === v && c[v].dH < 4 && c[v].dZ < 4 && c[v].cockpit === (v === 'cockpit'));
   // fly along: chase view behind the aircraft; Esc brings back the normal map; attract mode is gone
   const fa = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
     const p = Object.values(activePlaneMarkers).find(q => !q.landed && q.route.total > 300) || Object.values(activePlaneMarkers).find(q => !q.landed);
@@ -215,6 +216,56 @@ let browser;
     flyAlongJump('takeoff'); await w(400);
     let st = faState(flyAlong.s);
     const tko = { ph: st.ph, onRunwayElev: Math.abs(st.altFt - P.depR.elevFt) < 1, gear: flyAlong.gear, phase: document.querySelector('#fly-hud .fh-phase').textContent };
+    // cameras (keys 1–5): the map's camera stands where the 3D renderer's camera is, for every view
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    const cams = {};
+    for (const [i, v] of FA_VIEWS.entries()) {
+      key(String(i + 1)); await frame(); await frame();
+      const cst = faState(flyAlong.s), V = faView(cst, flyAlong.camBrg), vis = faPlaneVis(cst), cb = flyAlong.camBrg * D2R;
+      const exp = faOffset(cst.lat, cst.lon, V.eye[0] * Math.cos(cb) + V.eye[1] * Math.sin(cb), -V.eye[0] * Math.sin(cb) + V.eye[1] * Math.cos(cb)), ll = map.transform.getCameraLngLat();
+      cams[v] = { view: flyAlong.view, label: document.querySelector('#fly-hud .fh-cam b').textContent, cockpit: document.body.classList.contains('fly-cockpit'),
+        dH: Math.round(gHav(exp[0], exp[1], ll.lat, ll.lng) * 1852 * 10) / 10, dZ: Math.round(Math.abs(map.transform.getCameraAltitude() - (vis + V.eye[2])) * 10) / 10 };
+    }
+    // dragging turns a free camera around the aircraft (and no longer ends the fly-along)
+    const cvc = map.getCanvasContainer(), rc = cvc.getBoundingClientRect(), pe = (type, x, y) => cvc.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: rc.left + x, clientY: rc.top + y, bubbles: true }));
+    key('1'); await frame();
+    pe('pointerdown', 300, 300); pe('pointermove', 360, 280); pe('pointermove', 420, 260); pe('pointerup', 420, 260); await frame();
+    const drag = { view: flyAlong.view, yaw: Math.round(flyAlong.orbit.yaw), el: Math.round(flyAlong.orbit.el), flying: isFlyingAlong() };
+    key('1'); await frame();
+    flyAlong.s = P.sJ1 + 10; faSnap(faState(flyAlong.s)); await frame();   // up and away (city lights fade out close to the ground)
+    // the real sun: a time when it stands at the wanted elevation over the aircraft (searched through the year)
+    const sunAt = async target => {
+      const cst = faState(flyAlong.s); let t = null;
+      for (let m = 0; m < 525600 && t === null; m += 20) { const tt = Date.now() + m * 60000; if (Math.abs(sunAltitude(cst.lat, cst.lon, sunPosition(new Date(tt))) - target) < 0.8) t = tt; }
+      flyAlong.timeOverride = t; await frame(); await frame(); renderFlyHud(p, false);
+      return { el: Math.round(flyAlong.day.el), day: +flyAlong.day.day.toFixed(2), night: +flyAlong.day.night.toFixed(2), lights: map.getPaintProperty('flyalong-night', 'raster-opacity'),
+        bright: +map.getPaintProperty('flyalong-sat', 'raster-brightness-max').toFixed(2), note: document.querySelector('#fly-hud .fh-note').textContent };
+    };
+    const sun = { day: await sunAt(35), dusk: await sunAt(2), night: await sunAt(-30) };
+    flyAlong.timeOverride = null;
+    // another aircraft of the game 3 NM ahead on the same route, a little higher: drawn with a tag, counted in the note
+    const q = Object.values(activePlaneMarkers).filter(x => x.num !== p.num && !x.landed).sort((a, b) => (b.route.total - b.flownDistNm) - (a.route.total - a.flownDistNm))[0];
+    const qSave = { route: q.route, spd: q.spd, fl: q.fl, totalDistNm: q.totalDistNm, divert: q.divert, _prof: q._prof, flownDistNm: q.flownDistNm, landed: q.landed };
+    Object.assign(q, { route: p.route, spd: p.spd, fl: p.fl + 15, totalDistNm: p.totalDistNm, divert: null }); delete q._prof;
+    flyAlong.traffic = { [q.num]: { nm0: faPathAt(P, flyAlong.s).nm + 3 - q.spd * flyAlong.clock / 3600 } };
+    for (let i = 0; i < 100 && !flyAlong.labels.includes(q.num); i++) await frame();
+    await frame(); renderFlyHud(p, false);
+    const tag = document.querySelector(`#fly-hud .fh-tfc [data-n="${q.num}"]`);
+    const tfc = { listed: flyAlong.labels.includes(q.num), tag: tag ? tag.textContent : null, note: document.querySelector('#fly-hud .fh-note').textContent };
+    if (!tfc.listed) { const cst = faState(flyAlong.s); tfc.dbg = { q: q.num, landed: q.landed, tr: JSON.stringify(flyAlong.traffic), clock: flyAlong.clock, entering: flyAlong.entering, landedAt: flyAlong.landedAt, flying: isFlyingAlong(), list: faTraffic(cst, faPlaneVis(cst)).map(t => [t.num, t.nm]) }; }
+    Object.assign(q, qSave); if (!qSave._prof) delete q._prof; faTrafficInit();   // the borrowed flight exactly as it was
+    // liveries: one per flight, freighters in cargo colours
+    const livs = new Set(Array.from({ length: 30 }, (_, i) => FA3D.livery(i + 1, false).name));
+    const liv = { kinds: livs.size, cargo: FA3D.livery(5, true).name, own: FA3D.livery(p.num, !!(p.ac && p.ac.cargo)).name };
+    // sound: engine sound runs while flying along and follows the app's mute button
+    const sIcon = () => document.querySelector('#fly-hud .fh-snd .material-icons-outlined').textContent;
+    const snd = { graph: !!faSnd.nodes, on: faSoundOn(), icon: sIcon() };
+    toggleMute(); renderFlyHud(p, false); snd.mutedOn = faSoundOn(); snd.mutedIcon = sIcon(); toggleMute(); renderFlyHud(p, false); snd.back = faSoundOn();
+    // the aircraft's own sound button turns it off (engine sound stopped, remembered) and on again
+    const sBtn = () => document.querySelector('#fly-hud .fh-snd');
+    sBtn().click(); snd.btnOff = !faSoundOn() && !faSnd.nodes && sBtn().textContent.includes('Lyd fra') && sBtn().getAttribute('aria-pressed') === 'false' && localStorage.getItem('bingoFlySound') === '0';
+    sBtn().click(); snd.btnOn = faSoundOn() && !!faSnd.nodes && sBtn().textContent.includes('Lyd til');
     flyAlong.s = P.sTouch - 0.25; flyAlong.calls = {}; flyAlong.touchAt = -1; setFlyAlongSpeed(16);
     for (let i = 0; i < 60 && flyAlong.touchAt < 0; i++) await w(100);
     st = faState(flyAlong.s);
@@ -232,13 +283,20 @@ let browser;
     for (let i = 0; i < 80 && (map.getPitch() > 0.01 || map.isMoving()); i++) await w(150);
     const off = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat'), terrain: !!map.terrain, elev: map.transform.elevation };
     clearFlightSelection(); await w(300);
-    return { on, off, rw, tko, ldg, wx, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
+    return { on, off, rw, tko, ldg, wx, cams, drag, sun, tfc, liv, snd, sndOff: !faSnd.nodes, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
   check('Fly along', 'Kameraet kommer ned bag flyet: 3D-fly, instrumenter, satellit, virkelig tid', fa.on.flying && fa.on.pitch > 80 && fa.on.hud && fa.on.sat && fa.on.panelHidden && fa.on.model && fa.on.realTime, JSON.stringify(fa));
   check('Fly along', '3D-terræn er slået til, og uden vejrdata er skyerne mærket "simuleret"', fa.on.terrain && fa.on.simClouds, JSON.stringify(fa.on));
   check('Fly along', 'Turen går fra en bane i afgangslufthavnen til en bane i destinationen', fa.rw.dep && fa.rw.arr && fa.rw.start && fa.rw.end, JSON.stringify(fa.rw));
   check('Fly along', '"Start" sætter flyet på banen med hjulene nede', fa.tko.ph === 'roll' && fa.tko.onRunwayElev && fa.tko.gear === 1 && /bane|runway/i.test(fa.tko.phase), JSON.stringify(fa.tko));
   check('Fly along', 'Landing: touchdown på banen med hjul og flaps ude', fa.ldg.ph === 'rollout' && fa.ldg.gear === 1 && fa.ldg.flap > 0.3 && fa.ldg.onElev && /Touchdown/.test(fa.ldg.call || ''), JSON.stringify(fa.ldg));
   check('Fly along', 'Skyer og vind fra vejrdata (gemte svar) vises i instrumenterne', fa.wx.cover > 70 && fa.wx.wind === 90 && /vejrdata|weather/.test(fa.wx.note) && /200°\/15 kt/.test(fa.wx.note), JSON.stringify(fa.wx));
+  check('Fly along', 'Fem kameraer (tast 1–5): kortets kamera står præcis hvor 3D-kameraet står', FA_OK(fa.cams), JSON.stringify(fa.cams));
+  check('Fly along', 'Træk med musen giver frit kamera rundt om flyet (afslutter ikke)', fa.drag.view === 'free' && fa.drag.yaw !== 0 && fa.drag.flying, JSON.stringify(fa.drag));
+  check('Fly along', 'Lyset følger den rigtige sol: dag, solnedgang og nat med bylys', fa.sun.day.day > 0.95 && fa.sun.day.night === 0 && fa.sun.day.lights === 0 && /dag \(sol 3[3-7]°\)/.test(fa.sun.day.note)
+    && /solnedgang/.test(fa.sun.dusk.note) && fa.sun.night.night === 1 && fa.sun.night.lights > 0.8 && fa.sun.night.bright < 0.3 && /nat/.test(fa.sun.night.note), JSON.stringify(fa.sun));
+  check('Fly along', 'Andre fly fra spillet inden for 50 NM vises med mærke og tælles', fa.tfc.listed && fa.tfc.tag && fa.tfc.tag.includes('3.0 NM') && /\+0\d\d$/.test(fa.tfc.tag) && /fly i nærheden/.test(fa.tfc.note), JSON.stringify(fa.tfc));
+  check('Fly along', 'Hver flyvning har sin egen bemaling; fragtfly i fragtfarver', fa.liv.kinds >= 6 && fa.liv.cargo === 'Cargo' && !!fa.liv.own, JSON.stringify(fa.liv));
+  check('Fly along', 'Motorlyd kører, kan slås fra på flyets lyd-knap og følger appens lyd-knap (stopper ved afslut)', fa.snd.graph && fa.snd.on && fa.snd.icon === 'volume_up' && !fa.snd.mutedOn && fa.snd.mutedIcon === 'volume_off' && fa.snd.back && fa.snd.btnOff && fa.snd.btnOn && fa.sndOff, JSON.stringify(fa.snd));
   check('Fly along', 'Esc bringer det normale kort tilbage (uden terræn, i jordhøjde)', !fa.off.flying && fa.off.pitch === 0 && !fa.off.hud && !fa.off.sat && !fa.off.terrain && fa.off.elev === 0, JSON.stringify(fa.off));
   check('Opsætning', 'Attract mode er fjernet', fa.attractGone);
   check('Fly', 'Fravælg lukker og zoomer ud', fl.closed && fl.zoom === '4.5', fl.zoom);

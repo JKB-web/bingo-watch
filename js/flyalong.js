@@ -13,11 +13,21 @@
 // Time: the map's aircraft move about 40 times faster than real aircraft. Flying along at that speed would be
 // a blur, so the fly-along runs on its own clock: real time by default (1×), or 4× / 16×. Leaving returns to
 // the map, where the aircraft is wherever the game has moved it to. "From take-off" and "To landing" jump.
-// Leave with the Exit button, Esc, or by dragging the map; it also ends a little after landing.
+// Leave with the Exit button or Esc; it also ends a little after landing.
+//
+// Cameras (keys 1–5 or the camera button): behind the aircraft, cockpit, window seat, from the side, and a free
+// camera you turn by dragging (zoom with the wheel or two fingers). Light, sky and ground follow the real sun at
+// the aircraft's position (day, sunset, night with city lights). Other aircraft of the game within 50 NM are shown
+// (moving at real speed from where they were when the fly-along started). Engine sound and cabin chimes follow the
+// app's mute button. Each flight has its own (fictional) livery.
 // =====================================================================
 const flyAlong = { num: null, p: null, saved: null, path: null, s: 0, speed: 1, camBrg: 0, bank: 0, pitch: 0, last: 0, hudAt: 0,
     entering: false, fade: 0, t0: 0, ground: null, gear: 0, flap: 0, flapExt: 0, touchAt: -1, landedAt: 0, calls: {},
-    wx: null, wxVer: 0, wxTried: 0, wxBusy: false, wind: null, hidden: null, bg: null, mist: 0 };
+    wx: null, wxVer: 0, wxTried: 0, wxBusy: false, wind: null, hidden: null, bg: null, mist: 0,
+    view: 'chase', orbit: { yaw: 0, el: 8, dist: 1 }, drag: null, handlers: null, clock: 0, timeOverride: null, day: null, dayKey: '',
+    traffic: null, sound: true, labels: [] };
+const FA_VIEWS = ['chase', 'cockpit', 'wing', 'side', 'free'];
+try { flyAlong.sound = localStorage.getItem('bingoFlySound') !== '0'; const v = localStorage.getItem('bingoFlyView'); if (FA_VIEWS.includes(v) && v !== 'free') flyAlong.view = v; } catch (e) { /* defaults */ }
 // [rotate speed, approach speed] in knots
 const FA_V = { prop: [110, 105], rj: [135, 128], biz: [125, 118], narrow: [145, 138], wide: [155, 145], quad: [160, 150] };
 const FA_GLIDE = 318;              // 3° glide path: feet per NM
@@ -159,13 +169,272 @@ function faPlaneVis(st) {
     return faVis(st.altFt * 0.3048) + corr + FA3D.gearDrop(faCat());
 }
 
-// MapLibre camera for the chase view: same position and direction as the 3D renderer's camera
-function faCamera(st, camBrg, visAlt) {
-    const cv = map.getCanvas(), fr = FA3D.framing(faCat(), cv.clientWidth / Math.max(1, cv.clientHeight), faFov());
-    const camAlt = visAlt + fr.H, c = gDest(st.lat, st.lon, camBrg + 180, fr.D / 1852);
+// ---------- cameras ----------
+function faViewName(v) {
+    const da = currentLang === 'da';
+    return { chase: da ? 'Bag flyet' : 'Chase', cockpit: 'Cockpit', wing: da ? 'Vinduesplads' : 'Window seat', side: da ? 'Fra siden' : 'Side view', free: da ? 'Frit kamera' : 'Free camera' }[v] || v;
+}
+// Camera in the renderer's frame (metres; x right, y along camBrg, z up; origin = the aircraft's centre):
+// { eye, look (a point it looks at), near (clip distance), noModel (inside the aircraft) }
+function faView(st, camBrg) {
+    const cv = map.getCanvas(), fr = FA3D.framing(faCat(), cv.clientWidth / Math.max(1, cv.clientHeight), faFov()), v = flyAlong.view;
+    const ry = faAngle(st.track - camBrg) * D2R, pi = flyAlong.pitch * D2R, bk = flyAlong.bank * D2R, cat = faCat();
+    const orbit = (yaw, el, dist) => {
+        const y = yaw * D2R, e = el * D2R, T = [0, 0, dist * 0.04];
+        return { eye: [T[0] + Math.sin(y) * Math.cos(e) * dist, T[1] - Math.cos(y) * Math.cos(e) * dist, T[2] + Math.sin(e) * dist], look: T, near: 2 };
+    };
+    if (v === 'cockpit') {
+        const eye = FA3D.bodyPoint(cat, 'cockpit', ry, pi, bk), d = FA3D.bodyPoint(cat, [0, Math.cos(4 * D2R), -Math.sin(4 * D2R)], ry, pi, 0);
+        return { eye, look: eye.map((x, i) => x + d[i] * 100), near: 1, noModel: true };
+    }
+    if (v === 'wing') return { eye: FA3D.bodyPoint(cat, 'window', ry, pi, bk), look: FA3D.bodyPoint(cat, 'windowLook', ry, pi, 0), near: 0.3 };
+    if (v === 'side') return orbit(78, 4, fr.D * (cv.clientWidth < cv.clientHeight ? 1.3 : 0.8));   // portrait: further out, the whole aircraft in view
+    if (v === 'free') return orbit(flyAlong.orbit.yaw, flyAlong.orbit.el, fr.D * flyAlong.orbit.dist);
+    const dn = fr.down * D2R;
+    return { eye: [0, -fr.D, fr.H], look: [0, -fr.D + Math.cos(dn) * 100, fr.H - Math.sin(dn) * 100], near: 2 };
+}
+function faOffset(lat, lon, east, north) { const d = Math.hypot(east, north); return d < 1e-3 ? [lat, lon] : gDest(lat, lon, Math.atan2(east, north) / D2R, d / 1852); }
+// MapLibre camera: same position and direction as the 3D renderer's camera
+function faCamera(st, camBrg, visAlt, V) {
+    V = V || faView(st, camBrg);
+    const cb = camBrg * D2R, E = V.eye, c = faOffset(st.lat, st.lon, E[0] * Math.cos(cb) + E[1] * Math.sin(cb), -E[0] * Math.sin(cb) + E[1] * Math.cos(cb));
+    const camAlt = visAlt + E[2], dx = V.look[0] - E[0], dy = V.look[1] - E[1], dz = V.look[2] - E[2];
+    const el = faClamp(Math.atan2(dz, Math.hypot(dx, dy)), -88 * D2R, 8 * D2R), brg = camBrg + Math.atan2(dx, dy) / D2R;
     // aim point: shorter near the ground (less clipping); high up further out, so MapLibre loads tiles matching the real distance to the ground
-    const agl = camAlt - (flyAlong.ground || 0), ahead = Math.max(faClamp(agl * 6, 600, 4000), agl * 2), t = gDest(c[0], c[1], camBrg, ahead / 1852);
-    return map.calculateCameraOptionsFromTo(new maplibregl.LngLat(c[1], c[0]), camAlt, new maplibregl.LngLat(t[1], t[0]), camAlt - ahead * Math.tan(fr.down * Math.PI / 180));
+    const agl = camAlt - (flyAlong.ground || 0);
+    let ahead = Math.max(faClamp(agl * 6, 600, 4000), agl * 2);
+    if (-el > 0.02) ahead = Math.min(ahead, Math.max(60, agl / Math.sin(-el)));
+    const t = gDest(c[0], c[1], brg, ahead * Math.cos(el) / 1852);
+    return map.calculateCameraOptionsFromTo(new maplibregl.LngLat(c[1], c[0]), camAlt, new maplibregl.LngLat(t[1], t[0]), camAlt + ahead * Math.sin(el));
+}
+function setFlyAlongView(v) {
+    if (!FA_VIEWS.includes(v)) return;
+    if (v === 'free' && flyAlong.view !== 'free') {   // start the free camera where the current one is
+        const cv = map.getCanvas(); flyAlong.orbit = flyAlong.view === 'side' ? { yaw: 78, el: 4, dist: cv.clientWidth < cv.clientHeight ? 1.3 : 0.8 } : { yaw: 0, el: 8, dist: 1 };
+    }
+    flyAlong.view = v;
+    try { if (v !== 'free') localStorage.setItem('bingoFlyView', v); } catch (e) { /* private mode */ }
+    document.body.classList.toggle('fly-cockpit', v === 'cockpit');
+    const b = document.querySelector('#fly-hud .fh-cam b'); if (b) b.textContent = faViewName(v);
+}
+function cycleFlyAlongView() { setFlyAlongView(FA_VIEWS[(FA_VIEWS.indexOf(flyAlong.view) + 1) % FA_VIEWS.length]); }
+
+// While flying along the map's own mouse/touch handling is off: dragging turns the free camera around the aircraft,
+// the wheel or a pinch moves it closer or further away.
+function faInput(on) {
+    if (!map) return;
+    const H = ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard', 'boxZoom'];
+    if (on) {
+        flyAlong.handlers = H.filter(h => map[h] && map[h].isEnabled && map[h].isEnabled());
+        flyAlong.handlers.forEach(h => map[h].disable());
+        const el = map.getCanvasContainer(), pts = new Map();
+        const down = e => { if (!isFlyingAlong()) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } };
+        const move = e => {
+            if (!pts.has(e.pointerId)) return;
+            const prev = pts.get(e.pointerId), cur = [e.clientX, e.clientY];
+            if (pts.size === 2) {
+                const other = [...pts].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]), d1 = Math.hypot(cur[0] - other[0], cur[1] - other[1]);
+                if (d0 > 10) faZoomOrbit(d0 / Math.max(10, d1));
+            } else {
+                const dx = cur[0] - prev[0], dy = cur[1] - prev[1];
+                if (Math.abs(dx) + Math.abs(dy) > 0) {
+                    if (flyAlong.view !== 'free') setFlyAlongView('free');
+                    flyAlong.orbit.yaw = (flyAlong.orbit.yaw + dx * 0.35 + 540) % 360 - 180;
+                    flyAlong.orbit.el = faClamp(flyAlong.orbit.el + dy * 0.25, -6, 70);
+                }
+            }
+            pts.set(e.pointerId, cur);
+        };
+        const up = e => pts.delete(e.pointerId);
+        const wheel = e => { if (!isFlyingAlong()) return; e.preventDefault(); faZoomOrbit(Math.exp(e.deltaY * 0.0015)); };
+        el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        el.addEventListener('wheel', wheel, { passive: false });
+        flyAlong.drag = () => { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel'].forEach((n, i) => el.removeEventListener(n, [down, move, up, up, wheel][i])); };
+    } else {
+        (flyAlong.handlers || []).forEach(h => map[h] && map[h].enable());
+        flyAlong.handlers = null;
+        if (flyAlong.drag) flyAlong.drag();
+        flyAlong.drag = null;
+    }
+}
+function faZoomOrbit(f) {
+    if (flyAlong.view !== 'free') setFlyAlongView('free');
+    flyAlong.orbit.dist = faClamp(flyAlong.orbit.dist * f, 0.45, 4);
+}
+
+// ---------- the sun: elevation and direction at the aircraft, from the real time ----------
+function faTime() { return flyAlong.timeOverride !== null ? flyAlong.timeOverride : Date.now(); }
+function faSun(st) {
+    const sp = sunPosition(new Date(faTime()));
+    return { el: sunAltitude(st.lat, st.lon, sp), az: gBearing(st.lat, st.lon, sp.lat, sp.lon) };
+}
+function faSunDir(sun, camBrg) {
+    const a = (sun.az - camBrg) * D2R, e = sun.el * D2R;
+    return [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)];
+}
+function faDayWord(L) {
+    const da = currentLang === 'da';
+    return L.night > 0.6 ? (da ? 'nat' : 'night') : L.day > 0.85 ? (da ? 'dag' : 'day') : L.el > -6 ? (da ? 'solnedgang/-opgang' : 'sunset/sunrise') : (da ? 'skumring' : 'twilight');
+}
+// Sky, haze and ground brightness for the time of day (only when it has changed noticeably)
+function faApplyDaylight(sun, force, agl) {
+    // city lights are coarse images: close to the ground they would smear into orange blobs, so they fade out down low
+    const low = faClamp((agl || 0) / 1200, 0.2, 1);
+    const L = FA3D.light(sun.el), key = Math.round(L.day * 20) + ':' + Math.round(L.night * 20) + ':' + Math.round(low * 10);
+    flyAlong.day = L;
+    if (!force && key === flyAlong.dayKey) return;
+    flyAlong.dayKey = key;
+    const mix = (dusk, day, night) => { const c = dusk.map((v, i) => { const a = v + (day[i] - v) * L.day; return a + (night[i] - a) * L.night; }); return '#' + c.map(v => Math.round(faClamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join(''); };
+    try {
+        if (typeof map.setSky === 'function') map.setSky({
+            'sky-color': mix([0.32, 0.38, 0.62], [0.25, 0.49, 0.78], [0.03, 0.05, 0.1]), 'horizon-color': mix([0.98, 0.64, 0.42], [0.84, 0.89, 0.95], [0.1, 0.14, 0.22]),
+            'sky-horizon-blend': 0.6, 'fog-color': mix([0.9, 0.68, 0.55], [0.85, 0.89, 0.93], [0.05, 0.07, 0.11]), 'fog-ground-blend': 0.35, 'horizon-fog-blend': 0.8, 'atmosphere-blend': 0 });
+        if (map.getLayer('flyalong-sat')) {
+            map.setPaintProperty('flyalong-sat', 'raster-brightness-max', 0.16 + 0.84 * (1 - L.night) * (0.7 + 0.3 * L.day));
+            map.setPaintProperty('flyalong-sat', 'raster-saturation', -0.5 * L.night + 0.1 * L.day);
+            map.setPaintProperty('flyalong-sat', 'raster-brightness-min', 0.06 * L.day);
+        }
+        if (map.getLayer('flyalong-night')) map.setPaintProperty('flyalong-night', 'raster-opacity', 0.9 * L.night * low);
+        if (map.getLayer('occ-background') && flyAlong.bg) map.setPaintProperty('occ-background', 'background-color', mix([0.24, 0.24, 0.26], [0.29, 0.35, 0.34], [0.03, 0.04, 0.05]));   // while tiles load
+        if (map.getLayer('flyalong-hillshade')) map.setPaintProperty('flyalong-hillshade', 'hillshade-illumination-direction', Math.round(((sun.az % 360) + 360) % 360));
+    } catch (e) { /* style not ready */ }
+}
+
+// ---------- other aircraft of the game within 50 NM ----------
+// Their map positions move about 40× too fast for the fly-along, so they continue at their real speed along their
+// route from where they were when the fly-along started.
+function faTrafficInit() {
+    flyAlong.traffic = {};
+    Object.values(activePlaneMarkers).forEach(q => { if (q.num !== flyAlong.num && !q.landed && q.route) flyAlong.traffic[q.num] = { nm0: q.flownDistNm }; });
+}
+function faTraffic(st, visAlt) {
+    const out = [], cb = flyAlong.camBrg * D2R, cosL = Math.cos(st.lat * D2R);
+    Object.keys(flyAlong.traffic || {}).forEach(k => {
+        const q = activePlaneMarkers[k], T = flyAlong.traffic[k];
+        if (!q || q.landed || !q.route) return;
+        const nm = Math.min(q.route.total, T.nm0 + q.spd * flyAlong.clock / 3600);
+        if (nm >= q.route.total - 0.2) return;
+        const pos = routePosAt(q.route, nm);
+        if (Math.abs(pos[1] - st.lat) > 1 || gHav(st.lat, st.lon, pos[1], pos[0]) > 50) return;
+        const ahead = routePosAt(q.route, Math.min(q.route.total, nm + 0.5)), hdg = gBearing(pos[1], pos[0], ahead[1], ahead[0]);
+        const altFt = altAtNm(q, nm), vs = altAtNm(q, Math.min(q.route.total, nm + 1)) - altFt;
+        const ex = (pos[0] - st.lon) * 111320 * cosL, ny = (pos[1] - st.lat) * 110540;
+        out.push({ num: q.num, flightNo: q.flightNo, cat: FA_V[q.ac && q.ac.cat] ? q.ac.cat : 'narrow', altFt, nm: gHav(st.lat, st.lon, pos[1], pos[0]),
+            x: ex * Math.cos(cb) - ny * Math.sin(cb), y: ex * Math.sin(cb) + ny * Math.cos(cb), z: altFt * 0.3048 - visAlt,
+            yaw: faAngle(hdg - flyAlong.camBrg) * D2R, pitch: Math.atan2(vs, 6076) , livery: FA3D.livery(q.num, q.ac && q.ac.cargo), cruise: altFt > 26000 });
+    });
+    return out;
+}
+function faTrafficLabels(list, labels, st) {
+    const hud = document.getElementById('fly-hud'); if (!hud) return;
+    let box = hud.querySelector('.fh-tfc'); if (!box) { box = document.createElement('div'); box.className = 'fh-tfc'; hud.appendChild(box); }
+    const da = currentLang === 'da', seen = new Set(), off = hud.getBoundingClientRect(), cv = map.getCanvas().getBoundingClientRect();
+    labels.forEach(l => {
+        const t = list.find(x => x.num === l.num); if (!t) return;
+        const x = l.x + cv.left - off.left, y = l.y + cv.top - off.top;
+        if (x < -40 || y < -40 || x > off.width + 40 || y > off.height + 40) return;
+        seen.add(String(t.num));
+        let el = box.querySelector(`[data-n="${t.num}"]`);
+        if (!el) { el = document.createElement('div'); el.dataset.n = t.num; box.appendChild(el); }
+        const dAlt = Math.round((t.altFt - st.altFt) / 100);
+        const txt = `${t.flightNo} · ${t.nm < 10 ? t.nm.toFixed(1) : Math.round(t.nm)} NM · ${dAlt >= 0 ? '+' : '−'}${String(Math.abs(dAlt)).padStart(3, '0')}`;
+        if (el.textContent !== txt) el.textContent = txt;
+        el.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
+    });
+    [...box.children].forEach(el => { if (!seen.has(el.dataset.n)) el.remove(); });
+    flyAlong.labels = list.map(t => t.num);                         // all within 50 NM (also those off screen)
+}
+
+// ---------- sound: engines and wind (synthesised), cabin chimes ----------
+const faSnd = { nodes: null, ding: {} };
+function faSoundOn() { return flyAlong.sound && !(typeof isMuted !== 'undefined' && isMuted); }
+function faSoundStart() {
+    if (faSnd.nodes || typeof audioCtx === 'undefined') return;
+    try {
+        const ac = audioCtx; if (ac.state === 'suspended') ac.resume();
+        const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+        let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }   // brown noise: rumble
+        const wbuf = ac.createBuffer(1, len, ac.sampleRate), wd = wbuf.getChannelData(0); for (let i = 0; i < len; i++) wd[i] = (Math.random() * 2 - 1) * 0.5;   // white noise: air
+        const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+        const air = ac.createBufferSource(); air.buffer = wbuf; air.loop = true;
+        const rumble = ac.createBiquadFilter(); rumble.type = 'lowpass'; rumble.frequency.value = 220;
+        const rg = ac.createGain(); rg.gain.value = 0;
+        const hiss = ac.createBiquadFilter(); hiss.type = 'bandpass'; hiss.frequency.value = 1400; hiss.Q.value = 0.6;
+        const hg = ac.createGain(); hg.gain.value = 0;
+        const whine = ac.createOscillator(); whine.type = 'sawtooth'; whine.frequency.value = 2400;
+        const wf = ac.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 2400; wf.Q.value = 8;
+        const wg = ac.createGain(); wg.gain.value = 0;
+        const cabin = ac.createBiquadFilter(); cabin.type = 'lowpass'; cabin.frequency.value = 9000;    // muffled inside the aircraft
+        const out = ac.createGain(); out.gain.value = 0;
+        src.connect(rumble); rumble.connect(rg); rg.connect(cabin);
+        air.connect(hiss); hiss.connect(hg); hg.connect(cabin);
+        whine.connect(wf); wf.connect(wg); wg.connect(cabin);
+        cabin.connect(out); out.connect(ac.destination);
+        src.start(); air.start(); whine.start();
+        faSnd.nodes = { src, air, whine, rg, hg, wg, wf, cabin, out };
+    } catch (e) { faSnd.nodes = null; }
+}
+function faSoundStop() {
+    const n = faSnd.nodes; faSnd.nodes = null; if (!n) return;
+    try { const t = audioCtx.currentTime; n.out.gain.setTargetAtTime(0, t, 0.15); setTimeout(() => { try { n.src.stop(); n.air.stop(); n.whine.stop(); n.out.disconnect(); } catch (e) { /* gone */ } }, 600); } catch (e) { /* ignore */ }
+}
+// thrust 0..1 from the phase of flight
+function faThrust(st) {
+    const P = flyAlong.path;
+    if (flyAlong.landedAt) return 0.08;
+    if (st.ph === 'roll') return 1;
+    if (st.ph === 'rollout') return flyAlong.touchAt >= 0 && (performance.now() - flyAlong.touchAt) * flyAlong.speed < 9000 ? 0.85 : 0.15;   // reverse thrust
+    if (flyAlong.s < P.sJ1 + 3 || st.vs > 300) return 0.9;
+    if (st.vs < -300) return 0.3;
+    if (st.dT < 25) return 0.5;
+    return 0.62;
+}
+function faSoundFrame(st) {
+    const n = faSnd.nodes; if (!n) return;
+    const t = audioCtx.currentTime, on = faSoundOn() && !flyAlong.entering ? 1 : 0, vol = (typeof masterVolume === 'number' ? masterVolume : 0.5);
+    const th = faThrust(st), inside = flyAlong.view === 'cockpit' || flyAlong.view === 'wing';
+    const near = flyAlong.view === 'chase' || flyAlong.view === 'wing' ? 1 : flyAlong.view === 'cockpit' ? 0.55 : 0.75;
+    n.out.gain.setTargetAtTime(on * vol * 0.22 * near, t, 0.3);   // faint
+    n.rg.gain.setTargetAtTime(0.25 + th * 0.55, t, 0.6);
+    n.hg.gain.setTargetAtTime(0.04 + Math.min(1, st.gs / 480) * 0.18 + th * 0.06, t, 0.6);
+    n.wg.gain.setTargetAtTime(0.004 + th * 0.022, t, 0.6);
+    n.whine.frequency.setTargetAtTime(1500 + th * 1700, t, 0.8); n.wf.frequency.setTargetAtTime(1500 + th * 1700, t, 0.8);
+    n.cabin.frequency.setTargetAtTime(inside ? 900 : 9000, t, 0.2);
+}
+// The two-tone cabin chime (seat-belt sign), once per event
+function faDing(key) {
+    if (faSnd.ding[key]) return; faSnd.ding[key] = true;
+    if (!faSoundOn() || typeof audioCtx === 'undefined') return;
+    try {
+        const ac = audioCtx, t = ac.currentTime, vol = (typeof masterVolume === 'number' ? masterVolume : 0.5);
+        [[740, 0], [587, 0.55]].forEach(([f, d]) => {
+            const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+            g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.22 * vol, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + d + 1.6);
+            o.connect(g); g.connect(ac.destination); o.start(t + d); o.stop(t + d + 1.7);
+        });
+    } catch (e) { /* no audio */ }
+}
+function faChimes(st) {
+    const P = flyAlong.path;
+    if (flyAlong.s < P.sJ1 + 30 && st.altFt > 10000 && st.vs > 200) faDing('climb10k');     // seat-belt sign off
+    if (flyAlong.s > P.sJ1 + 5 && st.vs < -400 && st.dT > 25) faDing('descent');             // top of descent
+    if (st.dT < 25 && st.dT > 8 && !st.onGround) faDing('approach');                        // cabin crew, seats for landing
+}
+function toggleFlyAlongSound() {
+    flyAlong.sound = !flyAlong.sound;
+    try { localStorage.setItem('bingoFlySound', flyAlong.sound ? '1' : '0'); } catch (e) { /* private mode */ }
+    if (flyAlong.sound && typeof isMuted !== 'undefined' && isMuted && typeof toggleMute === 'function') toggleMute();   // turning it on also unmutes the app
+    if (flyAlong.sound) faSoundStart(); else faSoundStop();
+    faSoundButton();
+}
+// The sound button shows whether the aircraft sound is on (also when the app's mute button changed it)
+function faSoundButton() {
+    const b = document.querySelector('#fly-hud .fh-snd'); if (!b) return;
+    const on = faSoundOn(), da = currentLang === 'da', i = b.querySelector('.material-icons-outlined'), l = b.querySelector('.fh-l');
+    const icon = on ? 'volume_up' : 'volume_off', txt = on ? (da ? 'Lyd til' : 'Sound on') : (da ? 'Lyd fra' : 'Sound off');
+    if (i && i.textContent !== icon) i.textContent = icon;
+    if (l && l.textContent !== txt) l.textContent = txt;
+    b.setAttribute('aria-pressed', String(on)); b.classList.toggle('off', !on);
 }
 
 // Ground height under/ahead of the aircraft (smoothed), used for the altitude compression and the cloud heights
@@ -237,19 +506,25 @@ function startFlyAlong(num) {
     const depR = faPickRunway(p.depAirport, gBearing(p.depAirport.lat, p.depAirport.lon, a[1], a[0]));
     const arrR = faPickRunway(p.destAirport, gBearing(b[1], b[0], p.destAirport.lat, p.destAirport.lon));
     Object.assign(flyAlong, { num, p, path: faBuildPath(p, depR, arrR), last: 0, fade: 0, t0: performance.now(), ground: null, touchAt: -1, landedAt: 0,
-        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0 });
+        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [] });
+    faSnd.ding = {};
+    faTrafficInit();
     flyAlong.s = faSForNm(flyAlong.path, p.flownDistNm);
     const st = faState(flyAlong.s);
     faSnap(st);
     if (isGlobeMode) { isGlobeMode = false; applyCurrentProjection(); }   // the chase view is drawn on the flat map
-    map.setMaxPitch(89);
+    map.setMaxPitch(100);                                            // the free camera may look slightly upwards
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     setFlyAlongSky(true);
     setFlyAlongImagery(true);
     document.body.classList.add('fly-along');
+    document.body.classList.toggle('fly-cockpit', flyAlong.view === 'cockpit');
+    faInput(true);
     FA3D.init(map.getContainer());
     faMist();
+    faApplyDaylight(faSun(st), true, st.agl * 0.3048);
     renderFlyHud(p, true);
+    if (flyAlong.sound) faSoundStart();
     // swoop down into position (aimed at where the aircraft will be when the swoop ends), then fly frame by frame
     flyAlong.entering = true;
     faUpdateGround(st, 0, true);
@@ -266,7 +541,9 @@ function stopFlyAlong(quiet) {
     if (!isFlyingAlong()) return;
     const s = flyAlong.saved, num = flyAlong.num;
     flyAlong.num = null; flyAlong.p = null; flyAlong.entering = false;
-    document.body.classList.remove('fly-along');
+    document.body.classList.remove('fly-along', 'fly-cockpit');
+    faInput(false);
+    faSoundStop();
     renderFlyHud(null);
     FA3D.clear();
     faMist(0);
@@ -345,6 +622,7 @@ function flyAlongFrame(now) {
     const p = flyAlong.p, P = flyAlong.path;
     if (!p || !P) return stopFlyAlong(true);
     const dt = flyAlong.last ? Math.min(0.25, (now - flyAlong.last) / 1000) : 0; flyAlong.last = now;
+    flyAlong.clock += dt * flyAlong.speed;
     let st = faState(flyAlong.s);
     if (!flyAlong.landedAt) {
         flyAlong.s += Math.max(st.gs, st.ph === 'rollout' ? 0 : 8) / 3600 * dt * flyAlong.speed;
@@ -368,29 +646,38 @@ function flyAlongFrame(now) {
     flyAlong.flap += faClamp(cfg.flap - flyAlong.flap, -kg * 0.08, kg * 0.08);
     flyAlong.flapExt += faClamp(cfg.ext - flyAlong.flapExt, -kg * 0.15, kg * 0.15);
     faUpdateGround(st, dt * sp);
-    const vis = faPlaneVis(st);
-    if (flyAlong.entering) { renderFly3D(st, now, vis); return; }   // the swoop down is still running
-    if (map.handlers && map.handlers.isMoving()) return stopFlyAlong();   // the user took the map
+    const vis = faPlaneVis(st), sun = faSun(st);
+    faApplyDaylight(sun, false, st.agl * 0.3048);
+    faSoundFrame(st);
+    if (flyAlong.entering) { renderFly3D(st, now, vis, null, sun); return; }   // the swoop down is still running
+    const V = faView(st, flyAlong.camBrg);
     map._moving = true;                                             // smooth, not pixel-snapped (see followCamera)
-    map.jumpTo(faCamera(st, flyAlong.camBrg, vis));
+    map.jumpTo(faCamera(st, flyAlong.camBrg, vis, V));
     if (typeof map.redraw === 'function') map.redraw();
     flyAlong.fade = Math.min(1, flyAlong.fade + dt / 0.5);
-    renderFly3D(st, now, vis);
+    renderFly3D(st, now, vis, V, sun);
     faCallouts(st);
+    faChimes(st);
     if (!flyAlong.wx || Math.abs(flyAlong.wx.lat - st.lat) > 0.4 || Math.abs(flyAlong.wx.lon - st.lon) > 0.4 / Math.max(0.3, Math.cos(st.lat * Math.PI / 180))) faFetchWx(st.lat, st.lon);
     if (now - flyAlong.hudAt > 80) { flyAlong.hudAt = now; renderFlyHud(p, false, st); }
 }
 
-function renderFly3D(st, now, vis) {
+function renderFly3D(st, now, vis, V, sun) {
     if (!FA3D.ok) return;
+    V = V || faView(st, flyAlong.camBrg); sun = sun || faSun(st);
+    const p = flyAlong.p, cargo = !!(p.ac && p.ac.cargo), traffic = flyAlong.entering ? [] : faTraffic(st, vis);
     const res = FA3D.render({ cat: faCat(), lat: st.lat, lon: st.lon, visAlt: vis, altFt: st.altFt,
+        eye: V.eye, look: V.look, near: V.near, noModel: !!V.noModel, sunEl: sun.el, sunDir: faSunDir(sun, flyAlong.camBrg),
+        livery: FA3D.livery(p.num, cargo), titles: [cargo ? 'BINGO CARGO' : 'BINGO', p.reg || ''], traffic,
         camBrg: flyAlong.camBrg, relYaw: faAngle(st.track - flyAlong.camBrg) * Math.PI / 180, pitch: flyAlong.pitch * Math.PI / 180,
-        bank: flyAlong.bank * Math.PI / 180, dark: typeof wxIsDark === 'function' && wxIsDark(), t: (now - flyAlong.t0) / 1000,
+        bank: flyAlong.bank * Math.PI / 180, t: (now - flyAlong.t0) / 1000,
         fovy: faFov(), opacity: flyAlong.entering ? 0 : flyAlong.fade,
         gear: flyAlong.gear, flap: flyAlong.flap, flapExt: flyAlong.flapExt, lights: st.altFt < 10000 || st.dT < 30,
         touch: flyAlong.touchAt >= 0 ? (now - flyAlong.touchAt) / 1000 * flyAlong.speed : -1, gsMs: st.gs * 0.5144,
         wx: flyAlong.wx ? faCloudCover : null, wxVer: flyAlong.wxVer, groundM: flyAlong.ground || 0, toVis: faVis });
     const cv = FA3D.canvas; if (cv) cv.style.opacity = flyAlong.entering ? 0 : flyAlong.fade;
+    faTrafficLabels(traffic, (res && res.labels) || [], st);
+    const hud = document.getElementById('fly-hud'); if (hud) hud.style.setProperty('--fh-bank', flyAlong.bank.toFixed(2) + 'deg');
     flyAlong.mist += ((res ? res.mist : 0) - flyAlong.mist) * 0.15;
     faMist(flyAlong.entering ? 0 : flyAlong.mist);
 }
@@ -423,12 +710,12 @@ function setFlyAlongImagery(on) {
         const badge = document.getElementById('cartoAttributionBadge');   // the imagery and elevation data must be credited while shown
         if (badge) {
             let im = badge.querySelector('.fa-credit');
-            if (on && !im) { im = document.createElement('span'); im.className = 'fa-credit'; im.textContent = ' · Imagery © Esri, Maxar, Earthstar Geographics · Terrain: Mapzen/AWS Terrain Tiles · Runways: OurAirports · Weather: Open-Meteo'; badge.appendChild(im); }
+            if (on && !im) { im = document.createElement('span'); im.className = 'fa-credit'; im.textContent = ' · Imagery © Esri, Maxar, Earthstar Geographics · Terrain: Mapzen/AWS Terrain Tiles · Night lights: NASA Black Marble · Runways: OurAirports · Weather: Open-Meteo'; badge.appendChild(im); }
             if (!on && im) im.remove();
         }
         if (!on) {
-            ['flyalong-hillshade', 'flyalong-sat'].forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
-            ['flyalong-sat', 'flyalong-hs'].forEach(id => { if (map.getSource(id)) map.removeSource(id); });
+            ['flyalong-night', 'flyalong-hillshade', 'flyalong-sat'].forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
+            ['flyalong-night', 'flyalong-sat', 'flyalong-hs'].forEach(id => { if (map.getSource(id)) map.removeSource(id); });
             return;
         }
         if (!map.getSource('flyalong-sat')) map.addSource('flyalong-sat', { type: 'raster', tileSize: 256, maxzoom: 16,
@@ -436,17 +723,24 @@ function setFlyAlongImagery(on) {
             attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' });
         const layers = map.getStyle().layers, i = layers.findIndex(l => l.id === 'occ-osm-layer');
         const before = i >= 0 && layers[i + 1] ? layers[i + 1].id : undefined;
-        const dk = typeof wxIsDark === 'function' && wxIsDark();   // night: darker ground under the night sky
+        // brightness and colour follow the sun (faApplyDaylight)
         if (!map.getLayer('flyalong-sat')) {
             map.addLayer({ id: 'flyalong-sat', type: 'raster', source: 'flyalong-sat', paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 1200 },
-                'raster-saturation': dk ? -0.3 : 0.1, 'raster-contrast': 0.1, 'raster-brightness-min': dk ? 0 : 0.06, 'raster-brightness-max': dk ? 0.42 : 1 } }, before);
+                'raster-saturation': 0.1, 'raster-contrast': 0.1, 'raster-brightness-min': 0.06, 'raster-brightness-max': 1,
+                'raster-brightness-max-transition': { duration: 0 }, 'raster-saturation-transition': { duration: 0 }, 'raster-brightness-min-transition': { duration: 0 } } }, before);
             requestAnimationFrame(() => { if (map.getLayer('flyalong-sat')) map.setPaintProperty('flyalong-sat', 'raster-opacity', 1); });
         }
         if (!map.getSource('flyalong-hs')) map.addSource('flyalong-hs', { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 12,
             tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'] });
         if (!map.getLayer('flyalong-hillshade')) map.addLayer({ id: 'flyalong-hillshade', type: 'hillshade', source: 'flyalong-hs', paint: {
-            'hillshade-exaggeration': 0.3, 'hillshade-shadow-color': dk ? 'rgba(0,0,0,0.5)' : 'rgba(25,35,45,0.45)',
-            'hillshade-highlight-color': 'rgba(255,255,255,0.12)', 'hillshade-accent-color': 'rgba(0,0,0,0)', 'hillshade-illumination-direction': 315 } }, before);
+            'hillshade-exaggeration': 0.3, 'hillshade-shadow-color': 'rgba(25,35,45,0.45)',
+            'hillshade-highlight-color': 'rgba(255,255,255,0.12)', 'hillshade-accent-color': 'rgba(0,0,0,0)', 'hillshade-illumination-direction': 315,
+            'hillshade-illumination-anchor': 'map' } }, before);
+        // city lights at night: NASA Black Marble (public domain), faded in by faApplyDaylight
+        if (!map.getSource('flyalong-night')) map.addSource('flyalong-night', { type: 'raster', tileSize: 256, maxzoom: 8,
+            tiles: ['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png'] });
+        if (!map.getLayer('flyalong-night')) map.addLayer({ id: 'flyalong-night', type: 'raster', source: 'flyalong-night',
+            paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 0 }, 'raster-contrast': 0.2 } }, before);
     } catch (e) { console.warn('Fly-along imagery failed', e); }
 }
 // Real 3D terrain (mountains) from open elevation data
@@ -467,11 +761,9 @@ function setFlyAlongTerrain(on) {
 function setFlyAlongSky(on) {
     if (!map || typeof map.setSky !== 'function') return;
     try {
-        const dk = typeof wxIsDark === 'function' && wxIsDark();
-        // Google Earth-like: deep blue overhead, pale haze at the horizon, distant ground fading into it
-        if (on) map.setSky({ 'sky-color': dk ? '#0b1526' : '#3f7cc8', 'horizon-color': dk ? '#2a3d58' : '#d6e4f1', 'sky-horizon-blend': 0.6,
-            'fog-color': dk ? '#1a2536' : '#d9e3ee', 'fog-ground-blend': 0.35, 'horizon-fog-blend': 0.8, 'atmosphere-blend': 0 });
-        else if (typeof applySunSky === 'function') applySunSky();
+        // on: Google Earth-like haze, coloured by the time of day (faApplyDaylight)
+        if (on) return;
+        if (typeof applySunSky === 'function') applySunSky();
         else map.setSky({ 'atmosphere-blend': 0 });
     } catch (e) { /* older style: no sky */ }
 }
@@ -521,6 +813,8 @@ function renderFlyHud(p, build, st) {
                 <div class="fh-jump"><button type="button" onclick="flyAlongJump('takeoff')" title="${da ? 'Fra start' : 'From take-off'}"><span class="material-icons-outlined">flight_takeoff</span><span class="fh-l">${da ? 'Start' : 'Take-off'}</span></button>
                     <button type="button" onclick="flyAlongJump('landing')" title="${da ? 'Til landing' : 'To landing'}"><span class="material-icons-outlined">flight_land</span><span class="fh-l">${da ? 'Landing' : 'Landing'}</span></button></div>
                 <div class="fh-x" role="group" aria-label="${da ? 'Tid' : 'Time'}">${[1, 4, 16].map(x => `<button type="button" data-x="${x}" class="${flyAlong.speed === x ? 'on' : ''}" onclick="setFlyAlongSpeed(${x})">${x}×</button>`).join('')}</div>
+                <button type="button" class="fh-cam" onclick="cycleFlyAlongView()" title="${da ? 'Skift kamera (tast 1–5, eller træk for frit kamera)' : 'Change camera (keys 1–5, or drag for a free camera)'}"><span class="material-icons-outlined">videocam</span><b>${faViewName(flyAlong.view)}</b></button>
+                <button type="button" class="fh-snd" onclick="toggleFlyAlongSound()" title="${da ? 'Slå flyets lyd til/fra' : 'Turn the aircraft sound on/off'}" aria-pressed="${faSoundOn()}"><span class="material-icons-outlined">${faSoundOn() ? 'volume_up' : 'volume_off'}</span><span class="fh-l">${faSoundOn() ? (da ? 'Lyd til' : 'Sound on') : (da ? 'Lyd fra' : 'Sound off')}</span></button>
                 <button type="button" class="fh-exit" onclick="stopFlyAlong()"><span class="material-icons-outlined">close_fullscreen</span>${da ? 'Afslut' : 'Exit'}</button>
             </div>
             <div class="fh-hdg"><div class="fh-scale" data-h="hdgS"></div><b class="fh-box" data-h="hdg"></b></div>
@@ -528,7 +822,12 @@ function renderFlyHud(p, build, st) {
             <div class="fh-tape fh-spd"><small>GS KT</small><div class="fh-win"><div class="fh-scale" data-h="spdS"></div><b class="fh-box" data-h="spd"></b></div></div>
             <div class="fh-tape fh-alt"><small>ALT FT</small><div class="fh-win"><div class="fh-scale" data-h="altS"></div><b class="fh-box" data-h="alt"></b></div></div>
             <div class="fh-vs"><small>VS</small><div class="fh-vsbar"><i data-h="vsBar"></i></div><b data-h="vs"></b></div>
-            <div class="fh-note">${da ? 'Simuleret flyvning' : 'Simulated flight'} · <span data-h="x"></span> · <span data-h="wx"></span></div>`;
+            <div class="fh-note">${da ? 'Simuleret flyvning' : 'Simulated flight'} · <span data-h="x"></span> · <span data-h="wx"></span> · <span data-h="day"></span><span data-h="tfc"></span></div>
+            <div class="fh-cockpit" aria-hidden="true"><svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+                <path d="M-200 -60 L1200 -60 L1200 26 Q500 6 -200 26 Z" fill="#14181e"/>
+                <path d="M-200 -60 L30 -60 L150 505 L-200 530 Z" fill="#14181e"/><path d="M1200 -60 L970 -60 L850 505 L1200 530 Z" fill="#14181e"/>
+                <path class="fh-post" d="M493 -60 L507 -60 L504 462 L496 462 Z" fill="#14181e"/>
+                <path d="M-200 660 L-200 512 Q500 448 1200 512 L1200 660 Z" fill="#1b2027"/><path d="M-200 512 Q500 448 1200 512" stroke="#3a424d" stroke-width="4" fill="none"/></svg></div>`;
         document.body.appendChild(hud);
     }
     if (!flyAlong.path) return;
@@ -546,10 +845,19 @@ function renderFlyHud(p, build, st) {
     set('phase', faPhaseText(st));
     set('x', flyAlong.speed === 1 ? (da ? 'virkelig tid' : 'real time') : (da ? `${flyAlong.speed}× hurtigere` : `${flyAlong.speed}× speed`));
     const w = flyAlong.wind && (flyAlong.s < flyAlong.path.total / 2 ? flyAlong.wind.dep : flyAlong.wind.dest);
+    faSoundButton();   // also follows the app's mute button
+    if (flyAlong.day) set('day', `${faDayWord(flyAlong.day)} (${da ? 'sol' : 'sun'} ${Math.round(flyAlong.day.el)}°)`);
+    const n = flyAlong.labels.length; set('tfc', n ? ` · ${n} ${da ? 'fly i nærheden' : 'aircraft nearby'}` : '');
     set('wx', (flyAlong.wx ? (da ? 'skyer fra vejrdata' : 'clouds from weather data') : (da ? 'skyer simuleret' : 'clouds simulated'))
         + (w ? ` · ${da ? 'vind' : 'wind'} ${String(Math.round(w.dir / 10) * 10 % 360 || 360).padStart(3, '0')}°/${Math.round(w.kt)} kt` : ''));
 }
 
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && isFlyingAlong()) { e.stopImmediatePropagation(); stopFlyAlong(); }
+    if (!isFlyingAlong()) return;
+    const tag = e.target && e.target.tagName;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); stopFlyAlong(); return; }
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const i = '12345'.indexOf(e.key);
+    if (i >= 0) { e.stopImmediatePropagation(); e.preventDefault(); setFlyAlongView(FA_VIEWS[i]); }
+    else if (e.key.toLowerCase() === 'c') { e.stopImmediatePropagation(); cycleFlyAlongView(); }
 }, true);

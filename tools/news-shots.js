@@ -44,6 +44,21 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-04.2': async (b) => {
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 50); await sleep(1500);
+    await pg.evaluate(() => { const eu = a => a.lon > -10 && a.lon < 25 && a.lat > 40 && a.lat < 60;
+      const score = q => (eu(q.destAirport) ? 2 : 0) + (eu(q.depAirport) ? 2 : 0) + (q.ac.cat === 'narrow' && !q.ac.cargo ? 1 : 0);
+      const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 300).sort((a, b) => score(b) - score(a))[0];
+      p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(6000);
+    await pg.evaluate(() => { const st = faState(flyAlong.s);              // a time when the sun sets over the aircraft
+      for (let m = 0; m < 1440 * 30; m += 3) { const t = Date.now() + m * 60000, el = sunAltitude(st.lat, st.lon, sunPosition(new Date(t)));
+        if (Math.abs(el - 4) < 1 && sunAltitude(st.lat, st.lon, sunPosition(new Date(t + 600000))) < el) { flyAlong.timeOverride = t; break; } }
+      setFlyAlongView('side'); });
+    await sleep(45000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-04.1': async (b) => {
     const { ctx, pg } = await open(b, DESK);
     await start(pg); await draw(pg, 50); await sleep(1500);

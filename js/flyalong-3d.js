@@ -24,6 +24,7 @@ const FA3D = (() => {
         rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
         rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
         rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+        trans(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); },
         apply(m, p) { return [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]]; }
     };
 
@@ -178,7 +179,11 @@ const FA3D = (() => {
             engines, props: S.prop ? engines.map(e => [e[0], e[1] + S.el + 0.25, e[2]]) : [],
             tips: { r: [w.x + 0.3, w.le - w.c * 0.5, w.z + (S.winglet || 0)], l: [-(w.x + 0.3), w.le - w.c * 0.5, w.z + (S.winglet || 0)] },
             tail: [0, -L / 2 + 0.2, bodyAt(0).zc], top: [0, L * 0.05, R * 1.04], belly: [0, L * 0.02, -R * 1.04],
-            gearIdx, gearDrop: -groundZ, mainWheels, lights: [[R * 1.4, yRootLE + 0.3, wz], [-R * 1.4, yRootLE + 0.3, wz], [0, -L / 2 + noseT * L + 0.3, nb.zc - nb.r * 0.75]] };
+            gearIdx, gearDrop: -groundZ, mainWheels, lights: [[R * 1.4, yRootLE + 0.3, wz], [-R * 1.4, yRootLE + 0.3, wz], [0, -L / 2 + noseT * L + 0.3, nb.zc - nb.r * 0.75]],
+            // camera points: the pilot's eye, a cabin window behind the left wing and the part of the wing seen from it
+            cockpit: [0, L * 0.43, R * 0.32], window: [-R * 1.12, yRootLE - S.root * (S.prop ? 1.6 : 1.3), R * 0.28],
+            windowLook: [-wingSec(0.62).x - 6, wingSec(0.62).le - wingSec(0.62).c * 0.5, wingSec(0.62).z - 5],
+            fin: { y: tailY + finC * 0.45, z: finZ0 + S.fin * 0.5, h: S.fin, c: finC } };
     }
 
     // ---------- shaders ----------
@@ -197,24 +202,46 @@ void main() {
   }
   vN = mat3(uModel) * n; vAux = aAux; vP = p; vW = (uModel * vec4(p, 1.0)).xyz; gl_Position = uMVP * vec4(p, 1.0);
 }`;
+    // Livery: colours and patterns per flight (see LIVERIES); titles and registration come from a small text texture
     const FS_MESH = `
 precision mediump float;
 varying vec3 vN; varying vec3 vAux; varying vec3 vP; varying vec3 vW;
-uniform vec3 uSun; uniform vec3 uEye; uniform vec3 uSky; uniform vec3 uGround; uniform float uL; uniform float uR; uniform vec3 uTail; uniform float uDim;
+uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uEye; uniform vec3 uSky; uniform vec3 uGround; uniform float uL; uniform float uR; uniform float uDim;
+uniform vec3 uBody; uniform vec3 uBelly; uniform vec3 uTail; uniform vec3 uTail2; uniform vec3 uCheat; uniform vec3 uEng; uniform vec3 uTitle;
+uniform float uStyle; uniform float uFinStyle; uniform vec4 uFin; uniform float uWin; uniform float uText; uniform sampler2D uTexT;
 void main() {
   int part = int(vAux.x + 0.5);
   vec3 base = vec3(0.93, 0.94, 0.95); float spec = 0.35;
-  if (part == 0) {                                   // fuselage: white top, grey belly, windows, cockpit
-    float a = vAux.z; float y = vAux.y;
-    if (abs(a) > 2.05) base = vec3(0.70, 0.73, 0.77);
-    float side = abs(abs(a) - 1.28);
-    if (side < 0.075 && y > -uL * 0.33 && y < uL * 0.36 && fract(y / 0.53) < 0.52) { base = vec3(0.06, 0.08, 0.11); spec = 0.9; }
-    if (y > uL * 0.434 && y < uL * 0.456 && abs(a) > 0.6 && abs(a) < 1.1) { base = vec3(0.04, 0.05, 0.07); spec = 1.0; }
-    if (abs(a) > 1.33 && abs(a) < 1.40 && y > -uL * 0.36 && y < uL * 0.4) base = uTail * 1.15;   // cheat line
-    if (y < -uL * 0.4 && vP.z > uR * 0.2) base = uTail;                                                  // tail cone in livery colour
+  if (part == 0) {                                   // fuselage
+    float a = vAux.z; float y = vAux.y; float aa = abs(a);
+    base = uBody;
+    if (aa > 2.05) base = uBelly;
+    if (uStyle < 0.5) {                              // cheat line along the windows, tail cone in colour
+      if (aa > 1.33 && aa < 1.40 && y > -uL * 0.36 && y < uL * 0.4) base = uCheat;
+      if (y < -uL * 0.4 && vP.z > uR * 0.2) base = uTail;
+    } else if (uStyle < 1.5) {                       // colour sweeping up the rear fuselage into the fin
+      float f = (-y / uL - 0.02) * 5.5;
+      if (aa > 2.9 - f) base = uTail; else if (aa > 2.75 - f) base = uTail2;
+    } else {                                         // coloured belly with a thin line
+      if (aa > 1.78) base = uTail; else if (aa > 1.70 && y < uL * 0.42) base = uTail2;
+    }
+    float side = abs(aa - 1.28);
+    if (uWin > 0.5 && side < 0.075 && y > -uL * 0.33 && y < uL * 0.36 && fract(y / 0.53) < 0.52) { base = vec3(0.06, 0.08, 0.11); spec = 0.9; }
+    if (y > uL * 0.434 && y < uL * 0.456 && aa > 0.6 && aa < 1.1) { base = vec3(0.04, 0.05, 0.07); spec = 1.0; }
+    if (uText > 0.5 && aa > 0.56 && aa < 1.08) {    // titles (front) and registration (rear); mirrored so both sides read correctly
+      float v = (aa - 0.56) / 0.52, y0 = uL * 0.04, y1 = uL * 0.34, r0 = -uL * 0.39, r1 = -uL * 0.27;
+      if (y > y0 && y < y1) { float u = (y - y0) / (y1 - y0); if (a < 0.0) u = 1.0 - u; base = mix(base, uTitle, texture2D(uTexT, vec2(u, v * 0.5)).a); }
+      if (y > r0 && y < r1) { float u = (y - r0) / (r1 - r0); if (a < 0.0) u = 1.0 - u; base = mix(base, vec3(0.15, 0.17, 0.2), texture2D(uTexT, vec2(u, 0.5 + v * 0.5)).a); }
+    }
   } else if (part == 1) { base = vec3(0.80, 0.82, 0.85); spec = 0.55; }
-  else if (part == 2) { base = uTail; if (vP.z > uR * 1.5 && fract(vP.z * 0.18) < 0.12) base = vec3(0.92, 0.70, 0.28); spec = 0.4; }
-  else if (part == 3) { base = uTail * 1.05; spec = 0.6; }
+  else if (part == 2) {                              // fin
+    base = uTail; spec = 0.4;
+    float dy = vP.y - uFin.x, dz = vP.z - uFin.y, h = uFin.z;
+    if (uFinStyle < 0.5) { if (dz > h * 0.26) base = uTail2; }
+    else if (uFinStyle < 1.5) { if (abs(dz + dy * 0.85) < h * 0.11) base = uTail2; }
+    else { float d = length(vec2(dy * 0.85, dz)); if (d < h * 0.25 && d > h * 0.13) base = uTail2; else if (d < h * 0.08) base = uTail2; }
+  }
+  else if (part == 3) { base = uEng; spec = 0.6; }
   else if (part == 4) { base = vec3(0.07, 0.08, 0.10); spec = 0.2; }
   else if (part == 5) { base = vec3(0.82, 0.84, 0.87); spec = 0.5; }
   else if (part == 6) { base = vec3(0.55, 0.57, 0.60); spec = 0.8; }
@@ -227,7 +254,7 @@ void main() {
   vec3 amb = mix(uGround, uSky, n.z * 0.5 + 0.5);
   vec3 h = normalize(uSun + v); float sp = pow(max(dot(n, h), 0.0), 48.0) * spec;
   float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.18;
-  vec3 col = base * (amb * 0.62 + dif * vec3(1.0, 0.97, 0.92) * 0.78) + vec3(sp) + uSky * rim;
+  vec3 col = base * (amb * 0.62 + dif * uSunCol * 0.78) + uSunCol * sp + uSky * rim;
   gl_FragColor = vec4(col * uDim, 1.0);
 }`;
     const VS_SPR = `
@@ -337,41 +364,111 @@ void main() {
         cloudCache.set(key, c); return c;
     }
 
+    // ---------- liveries (fictional; one per flight, freighters have their own) ----------
+    const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+    // style: 0 cheat line, 1 colour sweeping up the rear fuselage, 2 coloured belly · fin: 0 band at the top, 1 diagonal stripe, 2 ring
+    const LIVERIES = [
+        { name: 'Navy',     body: '#eef0f2', belly: '#b8bec6', tail: '#1e3a6e', tail2: '#e9b44c', cheat: '#1e3a6e', eng: '#1e3a6e', title: '#1e3a6e', style: 0, fin: 0 },
+        { name: 'Lagoon',   body: '#eef0f2', belly: '#c3c9cf', tail: '#0f6e74', tail2: '#a8c94a', cheat: '#0f6e74', eng: '#eef0f2', title: '#0f6e74', style: 1, fin: 1 },
+        { name: 'Coral',    body: '#f2f2f0', belly: '#c9cbcd', tail: '#d4513e', tail2: '#f2f2f0', cheat: '#d4513e', eng: '#d4513e', title: '#d4513e', style: 0, fin: 2 },
+        { name: 'Forest',   body: '#eef0ee', belly: '#24513a', tail: '#24513a', tail2: '#e8dcb5', cheat: '#24513a', eng: '#24513a', title: '#24513a', style: 2, fin: 2 },
+        { name: 'Sky',      body: '#dfe7f0', belly: '#aab6c4', tail: '#3a7cc4', tail2: '#173057', cheat: '#3a7cc4', eng: '#dfe7f0', title: '#173057', style: 1, fin: 0 },
+        { name: 'Plum',     body: '#f0eef2', belly: '#bdb8c4', tail: '#5b2a63', tail2: '#ef8a3a', cheat: '#5b2a63', eng: '#5b2a63', title: '#5b2a63', style: 0, fin: 1 },
+        { name: 'Graphite', body: '#3a3f46', belly: '#2a2e33', tail: '#2a2e33', tail2: '#d8453a', cheat: '#d8453a', eng: '#3a3f46', title: '#f2f2f2', style: 2, fin: 1 },
+        { name: 'Sunflower', body: '#f2f1ec', belly: '#c6c4bd', tail: '#f0b72f', tail2: '#1e3a6e', cheat: '#1e3a6e', eng: '#f0b72f', title: '#1e3a6e', style: 1, fin: 2 }
+    ];
+    const CARGO = { name: 'Cargo', body: '#eef0f2', belly: '#9aa1a9', tail: '#d9661f', tail2: '#5b636c', cheat: '#d9661f', eng: '#5b636c', title: '#d9661f', style: 0, fin: 0, cargo: true };
+    function livery(num, cargo) { return cargo ? CARGO : LIVERIES[Math.abs(Math.round(hash(num || 0, 17, 5) * 1e6)) % LIVERIES.length]; }
+
+    // Titles along the front fuselage and the registration at the back (alpha mask; colour comes from the livery)
+    let texT = null, titleKey = '';
+    function titles(title, reg) {
+        const key = title + '|' + reg; if (key === titleKey || !gl) return; titleKey = key;
+        const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const g = cv.getContext('2d');
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.setTransform(0.7, 0, 0, 1, 512 * 0.3, 0);        // the band is stretched along the fuselage: draw narrower
+        g.font = '800 94px Inter, "Segoe UI", Arial, sans-serif'; g.fillText(title.split('').join(' '), 512, 66);
+        g.font = '600 70px "JetBrains Mono", ui-monospace, monospace'; g.fillText(reg, 512, 194);
+        if (!texT) texT = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+
+    // ---------- daylight from the sun's elevation (degrees): day, sunset/sunrise, night ----------
+    const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const LIGHT = {   // [sunset, day, night]
+        sunCol: [[1, 0.6, 0.36], [1, 0.97, 0.92], [0.2, 0.24, 0.34]], sky: [[0.58, 0.5, 0.58], [0.62, 0.74, 0.9], [0.1, 0.13, 0.2]],
+        gnd: [[0.3, 0.24, 0.22], [0.36, 0.38, 0.36], [0.04, 0.05, 0.06]], cloud: [[1, 0.8, 0.68], [1, 1, 1], [0.26, 0.29, 0.36]],
+        fog: [[0.93, 0.72, 0.58], [0.87, 0.9, 0.94], [0.08, 0.1, 0.15]]
+    };
+    function light(el) {
+        const day = smooth(-1, 14, el), night = 1 - smooth(-11, -2, el), o = { day, night, el };
+        Object.keys(LIGHT).forEach(k => { const [d, D, N] = LIGHT[k]; o[k] = d.map((v, i) => { const a = v + (D[i] - v) * day; return a + (N[i] - a) * night; }); });
+        return o;
+    }
+    // fixed stars (azimuth, elevation in degrees, brightness)
+    const STARS = Array.from({ length: 320 }, (_, i) => ({ az: hash(i, 3, 1) * 360, el: 4 + Math.asin(hash(i, 5, 2)) * 180 / Math.PI * 0.95, b: 0.3 + 0.7 * Math.pow(hash(i, 7, 3), 3) }));
+
     // ---------- one frame ----------
-    // st: { cat, lat, lon, visAlt (m), altFt, camBrg, relYaw, pitch, bank (radians), dark, t (s), opacity }
+    // st: { cat, lat, lon, visAlt (m), altFt, camBrg, relYaw, pitch, bank (radians), t (s), opacity, gear, flap, flapExt, lights, touch, gsMs,
+    //       wx, wxVer, groundM, toVis, eye, look, near, noModel, sunDir (frame), sunEl (deg), livery, titles, traffic: [{ num, cat, x, y, z, yaw, livery, cruise }] }
+    function setLivery(Lv, text) {
+        const u = (n, v) => gl.uniform3fv(progM.loc(n), hx(v));
+        u('uBody', Lv.body); u('uBelly', Lv.belly); u('uTail', Lv.tail); u('uTail2', Lv.tail2); u('uCheat', Lv.cheat); u('uEng', Lv.eng); u('uTitle', Lv.title);
+        gl.uniform1f(progM.loc('uStyle'), Lv.style); gl.uniform1f(progM.loc('uFinStyle'), Lv.fin); gl.uniform1f(progM.loc('uWin'), Lv.cargo ? 0 : 1);
+        gl.uniform1f(progM.loc('uText'), text && texT ? 1 : 0);
+    }
+    function drawMesh(m, vp, model, eye, gear, flap, flapExt, Lv, text) {
+        const attr = (n, buf, size) => { const l = progM.loc(n); if (l < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); };
+        attr('aPos', m.bPos, 3); attr('aNrm', m.bNrm, 3); attr('aAux', m.bAux, 3);
+        gl.uniformMatrix4fv(progM.loc('uMVP'), false, M4.mul(vp, model)); gl.uniformMatrix4fv(progM.loc('uModel'), false, model);
+        gl.uniform3fv(progM.loc('uEye'), eye); gl.uniform1f(progM.loc('uL'), m.S.L); gl.uniform1f(progM.loc('uR'), m.S.R);
+        gl.uniform4fv(progM.loc('uFin'), [m.fin.y, m.fin.z, m.fin.h, m.fin.c]);
+        setLivery(Lv, text);
+        gl.uniform1f(progM.loc('uGear'), gear); gl.uniform1f(progM.loc('uFlap'), flap); gl.uniform1f(progM.loc('uFlapExt'), flapExt);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.drawElements(gl.TRIANGLES, gear > 0.03 ? m.idx.length : m.gearIdx, gl.UNSIGNED_SHORT, 0);
+        ['aPos', 'aNrm', 'aAux'].forEach(n => { const l = progM.loc(n); if (l >= 0) gl.disableVertexAttribArray(l); });
+    }
     function render(st) {
         if (!gl) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2), cw = canvas.clientWidth, chh = canvas.clientHeight, w = Math.round(cw * dpr), h = Math.round(chh * dpr);
         if (!w || !h) return;
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        if (st.opacity <= 0) return { mist: 0 };
+        if (st.opacity <= 0) return { mist: 0, labels: [] };
         const m = mesh(st.cat), fovy = st.fovy, asp = w / h, fr = framing(st.cat, asp, fovy), dn = fr.down * Math.PI / 180;
-        const eye = st.eye || [0, -fr.D, fr.H], proj = M4.persp(fovy, asp, 2, 90000);
+        const eye = st.eye || [0, -fr.D, fr.H], proj = M4.persp(fovy, asp, st.near || 2, 160000);
         const view = M4.lookAt(eye, st.look || [0, -fr.D + Math.cos(dn) * 100, fr.H - Math.sin(dn) * 100], [0, 0, 1]), vp = M4.mul(proj, view);
         const model = M4.mul(M4.rotZ(-st.relYaw), M4.mul(M4.rotX(st.pitch), M4.rotY(st.bank)));
-        const dk = st.dark, dim = dk ? 0.55 : 1;
-        const sun = (() => { const v = [-0.45, 0.55, 0.7], l = Math.hypot(...v); return v.map(x => x / l); })();
-        const skyC = dk ? [0.25, 0.32, 0.45] : [0.62, 0.74, 0.9], gndC = dk ? [0.08, 0.09, 0.1] : [0.36, 0.38, 0.36];
-        const livery = [0.118, 0.227, 0.431];     // Bingo Watch navy
+        const Lt = light(st.sunEl === undefined ? 45 : st.sunEl), night = Lt.night;
+        const sd0 = st.sunDir || [-0.45, 0.55, 0.7];
+        const sun = (() => { const v = Lt.el > -3 ? [sd0[0], sd0[1], Math.max(sd0[2], 0.06)] : [-0.3, 0.5, 0.8], l = Math.hypot(...v); return v.map(x => x / l); })();
+        const Lv = st.livery || LIVERIES[0];
+        if (st.titles) titles(st.titles[0], st.titles[1]);
 
-        // aircraft
-        gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.disable(gl.CULL_FACE);
+        // aircraft: our own (unless we sit in its cockpit) and the traffic around us
+        gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
         gl.useProgram(progM);
-        const attr = (p, n, buf, size) => { const l = p.loc(n); if (l < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); };
-        attr(progM, 'aPos', m.bPos, 3); attr(progM, 'aNrm', m.bNrm, 3); attr(progM, 'aAux', m.bAux, 3);
-        gl.uniformMatrix4fv(progM.loc('uMVP'), false, M4.mul(vp, model)); gl.uniformMatrix4fv(progM.loc('uModel'), false, model);
-        gl.uniform3fv(progM.loc('uSun'), sun); gl.uniform3fv(progM.loc('uEye'), eye); gl.uniform3fv(progM.loc('uSky'), skyC); gl.uniform3fv(progM.loc('uGround'), gndC);
-        gl.uniform1f(progM.loc('uL'), m.S.L); gl.uniform1f(progM.loc('uR'), m.S.R); gl.uniform3fv(progM.loc('uTail'), livery); gl.uniform1f(progM.loc('uDim'), dim);
+        gl.uniform3fv(progM.loc('uSun'), sun); gl.uniform3fv(progM.loc('uSunCol'), Lt.sunCol); gl.uniform3fv(progM.loc('uSky'), Lt.sky); gl.uniform3fv(progM.loc('uGround'), Lt.gnd);
+        gl.uniform1f(progM.loc('uDim'), 1);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texT || tex); gl.uniform1i(progM.loc('uTexT'), 1); gl.activeTexture(gl.TEXTURE0);
         const gear = st.gear === undefined ? 0 : st.gear;
-        gl.uniform1f(progM.loc('uGear'), gear); gl.uniform1f(progM.loc('uFlap'), st.flap || 0); gl.uniform1f(progM.loc('uFlapExt'), st.flapExt || 0);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.drawElements(gl.TRIANGLES, gear > 0.03 ? m.idx.length : m.gearIdx, gl.UNSIGNED_SHORT, 0);
-        ['aPos', 'aNrm', 'aAux'].forEach(n => { const l = progM.loc(n); if (l >= 0) gl.disableVertexAttribArray(l); });
+        if (!st.noModel) drawMesh(m, vp, model, eye, gear, st.flap || 0, st.flapExt || 0, Lv, !!st.titles);
+        const labels = [], tfc = [];
+        (st.traffic || []).forEach(t => {
+            const dist = Math.hypot(t.x - eye[0], t.y - eye[1], t.z - eye[2]);
+            const c = M4.apply(vp, [t.x, t.y, t.z]), wq = vp[3] * t.x + vp[7] * t.y + vp[11] * t.z + vp[15];
+            if (wq > 0) labels.push({ num: t.num, x: (c[0] / wq * 0.5 + 0.5) * cw, y: (0.5 - c[1] / wq * 0.5) * chh, dist });
+            const tm = M4.mul(M4.trans(t.x, t.y, t.z), M4.mul(M4.rotZ(-t.yaw), M4.rotX(t.pitch || 0)));
+            if (dist < 150000) drawMesh(mesh(t.cat), vp, tm, eye, 0, 0, 0, t.livery || LIVERIES[0], false);
+            tfc.push({ t, tm, dist });
+        });
 
-        // sprites: clouds (world), contrails + lights + propellers (aircraft)
+        // sprites: clouds (world), contrails + lights + propellers (aircraft), sun and stars
         const spr = [];   // [x,y,z,size,r,g,b,a,tex,dist]
         const cb = st.camBrg * Math.PI / 180, cosL = Math.cos(st.lat * Math.PI / 180);
-        const fogC = dk ? [0.16, 0.2, 0.28] : [0.87, 0.9, 0.94], cloudC = dk ? [0.42, 0.46, 0.54] : [1, 1, 1];
+        const fogC = Lt.fog, cloudC = Lt.cloud;
         if (cloudVer !== st.wxVer) { cloudCache.clear(); cloudVer = st.wxVer; }
         let mist = 0;
         const ground = st.groundM || 0, toVis = st.toVis || (z => z);
@@ -383,36 +480,55 @@ void main() {
                     const fx = ex * Math.cos(cb) - ny * Math.sin(cb), fy = ex * Math.sin(cb) + ny * Math.cos(cb);
                     const dx = fx - eye[0], dy = fy - eye[1], dz = z - eye[2], dist = Math.hypot(dx, dy, dz);
                     if (c.a > 0.5) mist = Math.max(mist, 1 - dist / (c.s * 0.85));
-                    if (dist > 60000 || fy < eye[1] - c.s) continue;
+                    if (dist > 60000 || (dx * view[2] + dy * view[6] + dz * view[10]) > c.s) continue;      // behind the camera
                     const far = Math.min(1, Math.max(0, (dist - 18000) / 36000)), near = Math.min(1, Math.max(0, (dist - c.s * 0.6) / (c.s * 1.2)));
-                    const col = (c.hi ? [0.93, 0.96, 1] : cloudC).map((v, k) => v * (1 - far * 0.7) + fogC[k] * far * 0.7);
+                    const col = (c.hi ? cloudC.map(v => Math.min(1, v * 0.95 + 0.05)) : cloudC).map((v, k) => v * (1 - far * 0.7) + fogC[k] * far * 0.7);
                     spr.push([fx, fy, z, c.s, ...col, c.a * (1 - far) * near, 0, dist]);
                 }
             }
         });
-        const local = p => M4.apply(model, p), sd = p => Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
-        if (st.altFt > 26000) m.engines.forEach(e => {
-            const n = 60, len = Math.min(fr.D * 0.4, 70);
+        const sd = p => Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
+        const contrail = (mm, mat, n, len, w0, a0) => mm.engines.forEach(e => {
             for (let k = 0; k < n; k++) {
-                const f = k / n, d = 6 + f * len, p = local([e[0], e[1] - d, e[2]]);
-                spr.push([p[0], p[1], p[2], 0.3 + d * 0.007, 1, 1, 1, Math.min(1, k / 6) * 0.3 * Math.pow(1 - f, 1.5), 0, sd(p)]);
+                const f = k / n, d = 6 + f * len, p = M4.apply(mat, [e[0], e[1] - d, e[2]]);
+                spr.push([p[0], p[1], p[2], w0 + d * 0.007, ...cloudC, Math.min(1, k / 6) * a0 * Math.pow(1 - f, 1.5), 0, sd(p)]);
             }
         });
-        m.props.forEach(pp => { const p = local(pp); spr.push([p[0], p[1], p[2], m.S.er * 2.4, 0.15, 0.16, 0.18, 0.75, 2, sd(p)]); });
+        if (st.altFt > 26000 && !st.noModel) contrail(m, model, 140, Math.min(fr.D * 0.4, 70), 0.45, 0.22);
         const blink = (period, on, ofs) => ((st.t + ofs) % period) < on;
-        const L = (p, size, c, a) => { const q = local(p); spr.push([q[0], q[1], q[2], size, ...c, a, 1, sd(q)]); };
-        L(m.tips.r, 1.6, [0.2, 1, 0.35], 1); L(m.tips.l, 1.6, [1, 0.15, 0.12], 1); L(m.tail, 1.3, [1, 1, 1], 0.9);
-        if (blink(1.2, 0.08, 0)) { L(m.tips.r, 4.2, [1, 1, 1], 1); L(m.tips.l, 4.2, [1, 1, 1], 1); }
-        if (blink(1.0, 0.15, 0.5)) { L(m.top, 2.6, [1, 0.12, 0.08], 1); L(m.belly, 2.6, [1, 0.12, 0.08], 1); }
-        if (st.lights) m.lights.forEach(p => L(p, 1.5, [1, 0.97, 0.9], 0.9));                    // landing lights
-        if (st.touch >= 0 && st.touch < 2.5) m.mainWheels.forEach(wp => {                         // tyre smoke at touchdown, left behind on the runway
-            for (let k = 0; k < 8; k++) {
-                const age = st.touch - k * 0.1; if (age <= 0) continue;
-                const p = local([wp[0], wp[1] - age * (st.gsMs || 65), wp[2] + 0.4 + age * 0.6]);
-                spr.push([p[0], p[1], p[2], 0.8 + age * 3.2, 0.85, 0.85, 0.86, 0.55 * (1 - age / 2.5), 0, sd(p)]);
-            }
+        const glowK = 1 + night * 0.9;
+        const lights = (mm, mat, scale, own) => {
+            const L = (p, size, c, a) => { const q = M4.apply(mat, p); spr.push([q[0], q[1], q[2], size * scale * glowK, ...c, a, 1, sd(q)]); };
+            L(mm.tips.r, 1.6, [0.2, 1, 0.35], 1); L(mm.tips.l, 1.6, [1, 0.15, 0.12], 1); L(mm.tail, 1.3, [1, 1, 1], 0.9);
+            if (blink(1.2, 0.08, own ? 0 : 0.37)) { L(mm.tips.r, 4.2, [1, 1, 1], 1); L(mm.tips.l, 4.2, [1, 1, 1], 1); }
+            if (blink(1.0, 0.15, own ? 0.5 : 0.11)) { L(mm.top, 2.6, [1, 0.12, 0.08], 1); L(mm.belly, 2.6, [1, 0.12, 0.08], 1); }
+            return L;
+        };
+        if (!st.noModel) {
+            m.props.forEach(pp => { const p = M4.apply(model, pp); spr.push([p[0], p[1], p[2], m.S.er * 2.4, 0.15, 0.16, 0.18, 0.75, 2, sd(p)]); });
+            const L = lights(m, model, 1, true);
+            if (st.lights) m.lights.forEach(p => L(p, 1.5 * (1 + night * 1.5), [1, 0.97, 0.9], 0.9));     // landing lights
+            if (st.touch >= 0 && st.touch < 2.5) m.mainWheels.forEach(wp => {                          // tyre smoke at touchdown, left behind on the runway
+                for (let k = 0; k < 8; k++) {
+                    const age = st.touch - k * 0.1; if (age <= 0) continue;
+                    const p = M4.apply(model, [wp[0], wp[1] - age * (st.gsMs || 65), wp[2] + 0.4 + age * 0.6]);
+                    spr.push([p[0], p[1], p[2], 0.8 + age * 3.2, 0.85, 0.85, 0.86, 0.55 * (1 - age / 2.5), 0, sd(p)]);
+                }
+            });
+        }
+        // traffic: lights grow with distance so they stay visible as points; contrails at cruise
+        tfc.forEach(({ t, tm, dist }) => { const mm = mesh(t.cat); lights(mm, tm, Math.max(1, dist / 900), false); if (t.cruise) contrail(mm, tm, 26, 1600, 3, 0.35); });
+        // the sun (a glow in the sky) and stars at night, far away in the direction they are seen
+        if (Lt.el > -2 && st.sunDir) {
+            const R = 120000, p = [eye[0] + sd0[0] * R, eye[1] + sd0[1] * R, eye[2] + sd0[2] * R], a = smooth(-2, 1, Lt.el);
+            spr.push([...p, 5200, 1, 0.95 - (1 - Lt.day) * 0.3, 0.85 - (1 - Lt.day) * 0.5, a, 1, R]);
+            spr.push([...p, 26000, 1, 0.85 - (1 - Lt.day) * 0.25, 0.6 - (1 - Lt.day) * 0.35, a * 0.35, 1, R + 1]);
+        }
+        if (night > 0.05) STARS.forEach(s => {
+            const az = (s.az - st.camBrg) * Math.PI / 180, e = s.el * Math.PI / 180, R = 140000;
+            spr.push([eye[0] + Math.sin(az) * Math.cos(e) * R, eye[1] + Math.cos(az) * Math.cos(e) * R, eye[2] + Math.sin(e) * R, 330 + s.b * 260, 0.9, 0.93, 1, night * s.b, 1, R + 2]);
         });
-        if (!spr.length) return { mist };
+        if (!spr.length) return { mist, labels };
         spr.sort((a, b) => b[9] - a[9]);
         if (spr.length > 15000) spr.splice(0, spr.length - 15000);   // keep the nearest (index buffer is 16-bit)
         const N = spr.length, data = new Float32Array(N * 4 * 11), ind = new Uint16Array(N * 6), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -432,9 +548,14 @@ void main() {
         gl.drawElements(gl.TRIANGLES, N * 6, gl.UNSIGNED_SHORT, 0);
         ['aC', 'aCorner', 'aSize', 'aCol', 'aTex'].forEach(n => gl.disableVertexAttribArray(progS.loc(n)));
         gl.depthMask(true); gl.disable(gl.BLEND);
-        return { mist };
+        return { mist, labels };
     }
     function clear() { if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
     function gearDrop(cat) { return gl ? mesh(cat).gearDrop : 2.5; }
-    return { init, render, clear, framing, gearDrop, SHAPES, get canvas() { return canvas; }, get ok() { return !!gl; } };
+    // A point of the aircraft (aircraft coordinates, or a mesh key) in the camera frame, for the cockpit and window cameras
+    function bodyPoint(cat, key, relYaw, pitch, bank) {
+        const S = SHAPES[cat] || SHAPES.narrow, pt = Array.isArray(key) ? key : gl ? mesh(cat)[key] : [0, S.L * 0.43, S.R * 0.3];
+        return M4.apply(M4.mul(M4.rotZ(-relYaw), M4.mul(M4.rotX(pitch), M4.rotY(bank))), pt);
+    }
+    return { init, render, clear, framing, gearDrop, bodyPoint, light, livery, LIVERIES, SHAPES, get canvas() { return canvas; }, get ok() { return !!gl; } };
 })();

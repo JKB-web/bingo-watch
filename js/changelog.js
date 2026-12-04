@@ -12,6 +12,15 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-04.2', img: 'img/news/2026-12-04-2.webp',
+      da: { t: 'Fem kameraer, den rigtige sol og andre fly', p: [
+          '<b>Flyv med flyet</b> har fået fem kameraer: bag flyet, cockpit, vinduesplads, fra siden og frit kamera. Skift med tasterne 1–5 eller kamera-knappen, og træk for at dreje rundt om flyet.',
+          'Lyset følger den rigtige sol over flyet: dagslys, solnedgang og nat med bylys fra NASA. Andre fly fra spillet inden for 50 NM ses med et lille mærke.',
+          'Hver flyvning har sin egen bemaling med BINGO-titler og registrering, fragtfly i fragtfarver. Og der er svag motorlyd og kabine-"ding", som kan slås fra.'] },
+      en: { t: 'Five cameras, the real sun and other aircraft', p: [
+          '<b>Fly along</b> now has five cameras: chase, cockpit, window seat, side view and a free camera. Switch with keys 1–5 or the camera button, and drag to turn around the aircraft.',
+          'The light follows the real sun over the aircraft: daylight, sunset and night with city lights from NASA. Other aircraft of the game within 50 NM are shown with a small tag.',
+          'Each flight has its own livery with BINGO titles and registration, freighters in cargo colours. And there is faint engine sound and cabin chimes, which can be turned off.'] } },
     { id: '2026-12-04.1', img: 'img/news/2026-12-04-1.webp',
       da: { t: 'Fra bane til bane – med bjerge og rigtigt vejr', p: [
           '<b>Flyv med flyet</b> starter nu på en rigtig bane i afgangslufthavnen og lander på en bane i destinationen – op mod vinden. Hjul og flaps går ud og ind, og der er call-outs som "V1", "Rotate" og "Touchdown".',

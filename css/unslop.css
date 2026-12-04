@@ -302,6 +302,21 @@ body:not(.fly-along) #fly-mist { display: none; }
 #fly-hud .fh-call.show { animation: fhCall 2.6s var(--ease) forwards; }
 @keyframes fhCall { 0% { opacity: 0; transform: translate(-50%, 8px); } 12% { opacity: 1; transform: translate(-50%, 0); } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #fly-hud .fh-call.show { animation-duration: 3s; animation-name: fhCallFade; } @keyframes fhCallFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+#fly-hud .fh-cam, #fly-hud .fh-snd { display: flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; padding: 5px 8px; border-radius: var(--r-sm);
+    border: 1px solid rgba(255,255,255,0.3); background: transparent; color: #fff; cursor: pointer; }
+#fly-hud .fh-cam b { font-family: inherit; font-weight: 500; min-width: 7.5em; text-align: left; }
+#fly-hud .fh-snd .fh-l { min-width: 4.2em; text-align: left; } #fly-hud .fh-snd.off { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.5); }
+#fly-hud .fh-cam .material-icons-outlined, #fly-hud .fh-snd .material-icons-outlined { font-size: 16px; }
+/* other aircraft: a small tag above each */
+#fly-hud .fh-tfc { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#fly-hud .fh-tfc > div { position: absolute; left: 0; top: 0; margin: -30px 0 0 0; padding: 2px 7px; font: 500 11px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap;
+    background: rgba(12, 18, 28, 0.6); border-radius: 4px; translate: -50% 0; }
+#fly-hud .fh-tfc > div::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 14px; background: rgba(255,255,255,0.6); }
+/* cockpit window frame; it turns with the aircraft's bank */
+#fly-hud .fh-cockpit { position: absolute; inset: 0; display: none; overflow: hidden; z-index: -1; }
+#fly-hud .fh-cockpit svg { position: absolute; inset: -14%; width: 128%; height: 128%; display: block; transform: rotate(var(--fh-bank, 0deg)); }
+body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
+@media (max-aspect-ratio: 1/1) { #fly-hud .fh-cockpit .fh-post { display: none; } }   /* portrait: the centre post would split the view */
 #fly-hud .fh-note { position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%); font-size: 11px; padding: 3px 10px; border-radius: 999px; background: var(--fh-bg); opacity: 0.9; white-space: nowrap; }
 @media (max-width: 899px) {
     #fly-hud .fh-bar { gap: 10px; flex-wrap: wrap; justify-content: center; white-space: normal; }
@@ -309,6 +324,7 @@ body:not(.fly-along) #fly-mist { display: none; }
 }
 @media (max-width: 560px) {
     #fly-hud .fh-id span, #fly-hud .fh-kv:nth-of-type(2) { display: none; }
+    #fly-hud .fh-cam b, #fly-hud .fh-snd .fh-l { display: none; }
     #fly-hud .fh-hdg { width: 220px; height: 34px; } #fly-hud .fh-bar { padding: 6px 8px; row-gap: 6px; } #fly-hud .fh-x button { padding: 5px 7px; } #fly-hud .fh-jump .fh-l { display: none; } #fly-hud .fh-call { font-size: 18px; }
     #fly-hud .fh-note { font-size: 10px; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
     #fly-hud .fh-win { width: 58px; height: 190px; } #fly-hud .fh-tape .fh-box { font-size: 13px; } #fly-hud .fh-tape em { font-size: 10.5px; }
