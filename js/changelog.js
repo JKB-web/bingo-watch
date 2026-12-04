@@ -12,6 +12,17 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-04.4', img: 'img/news/2026-12-04-4.webp',
+      da: { t: 'Hver flytype sin egen 3D-model', p: [
+          'I <b>Flyv med flyet</b> har hver af spillets 21 flytyper (og fragtflyene) nu sin egen 3D-model i rigtig størrelse: 747 med pukkel (kort på fragtflyet), A380 med to dæk og to rækker vinduer, 737 MAX med delte winglets, 787 og 777 med skrå vingespidser, 777 med seks hjul på hvert hovedhjul, ATR med hjulkåber og Dash 8 med hjulene i motorerne.',
+          'Embraer 190/175 har nu motorerne under vingerne – både i 3D og på kortet – og A380 har sit eget, bredere ikon.',
+          'Flere detaljer på alle modeller: døre, cockpitruder, motorer med fan og spinner, kåber under vingerne, klapper, spoilere og krængeror.',
+          'Fragtflyene (777F, 767F, A330F og 747F) har fragt-bemaling uden vinduer, den store lastedør i venstre side – og 747F har næsedøren.'] },
+      en: { t: 'Every aircraft type its own 3D model', p: [
+          'In <b>Fly along</b> each of the game\'s 21 aircraft types (and the freighters) now has its own 3D model at its real size: the 747 with its hump (short on the freighter), the A380 with two decks and two rows of windows, the 737 MAX with split winglets, the 787 and 777 with raked wingtips, six-wheel main gear on the 777, gear fairings on the ATR and the Dash 8 with its gear in the engine nacelles.',
+          'The Embraer 190/175 now has its engines under the wings – in 3D and on the map – and the A380 has its own, wider icon.',
+          'More detail on every model: doors, cockpit windows, engines with fan and spinner, fairings under the wings, flaps, spoilers and ailerons.',
+          'The freighters (777F, 767F, A330F and 747F) have a cargo livery without windows, the big cargo door on the left side – and the 747F has its nose door.'] } },
     { id: '2026-12-04.3', img: 'img/news/2026-12-04-3.webp',
       da: { t: 'Hele spillet i flyets tid – og taxi til standpladsen', p: [
           'Når du <b>flyver med et fly</b>, går hele spillet nu i samme tid som flyet: i virkelig tid, eller 4× og 16× hvis du skruer op. Alle de andre fly følger med. Når du afslutter, kører spillet igen i sit normale tempo.',

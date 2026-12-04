@@ -40,6 +40,8 @@ function isFlyingAlong() { return flyAlong.num !== null; }
 function faAngle(a) { return ((a % 360) + 540) % 360 - 180; }
 const faClamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function faCat() { return flyAlong.p && flyAlong.p.ac && FA_V[flyAlong.p.ac.cat] ? flyAlong.p.ac.cat : 'narrow'; }
+// 3D model of the aircraft flown along: its category shaped as its own type (747 hump, A380 upper deck, E-jet engines under the wing ...)
+function faModel() { return flyAlong.p && flyAlong.p.ac && FA_V[flyAlong.p.ac.cat] ? FA3D.modelKey(flyAlong.p.ac) : 'narrow'; }
 
 // Height drawn on screen: the real altitude (the landscape gets smaller and hazier the higher the aircraft flies)
 function faVis(mslM) { return mslM; }
@@ -283,7 +285,7 @@ function faPlaneVis(st) {
         const rw = (flyAlong.s < P.total / 2 ? P.depR.elevFt : P.arrR.elevFt) * 0.3048, t = faTerrain(st.lon, st.lat);
         if (t !== null && Math.abs(t - rw) < 80) corr = (t - rw) * (1 - faClamp(st.agl / 1000, 0, 1));
     }
-    return faVis(st.altFt * 0.3048) + corr + FA3D.gearDrop(faCat());
+    return faVis(st.altFt * 0.3048) + corr + FA3D.gearDrop(faModel());
 }
 
 // ---------- cameras ----------
@@ -294,8 +296,8 @@ function faViewName(v) {
 // Camera in the renderer's frame (metres; x right, y along camBrg, z up; origin = the aircraft's centre):
 // { eye, look (a point it looks at), near (clip distance), noModel (inside the aircraft) }
 function faView(st, camBrg) {
-    const cv = map.getCanvas(), fr = FA3D.framing(faCat(), cv.clientWidth / Math.max(1, cv.clientHeight), faFov()), v = flyAlong.view;
-    const ry = faAngle(st.track - camBrg) * D2R, pi = flyAlong.pitch * D2R, bk = flyAlong.bank * D2R, cat = faCat();
+    const cv = map.getCanvas(), fr = FA3D.framing(faModel(), cv.clientWidth / Math.max(1, cv.clientHeight), faFov()), v = flyAlong.view;
+    const ry = faAngle(st.track - camBrg) * D2R, pi = flyAlong.pitch * D2R, bk = flyAlong.bank * D2R, cat = faModel();
     const orbit = (yaw, el, dist) => {
         const y = yaw * D2R, e = el * D2R, T = [0, 0, dist * 0.04];
         return { eye: [T[0] + Math.sin(y) * Math.cos(e) * dist, T[1] - Math.cos(y) * Math.cos(e) * dist, T[2] + Math.sin(e) * dist], look: T, near: 2 };
@@ -431,7 +433,7 @@ function faTraffic(st, visAlt) {
         const ahead = routePosAt(q.route, Math.min(q.route.total, nm + 0.5)), hdg = gBearing(pos[1], pos[0], ahead[1], ahead[0]);
         const altFt = altAtNm(q, nm), vs = altAtNm(q, Math.min(q.route.total, nm + 1)) - altFt;
         const ex = (pos[0] - st.lon) * 111320 * cosL, ny = (pos[1] - st.lat) * 110540;
-        out.push({ num: q.num, flightNo: q.flightNo, cat: FA_V[q.ac && q.ac.cat] ? q.ac.cat : 'narrow', altFt, nm: gHav(st.lat, st.lon, pos[1], pos[0]),
+        out.push({ num: q.num, flightNo: q.flightNo, cat: FA_V[q.ac && q.ac.cat] ? FA3D.modelKey(q.ac) : 'narrow', altFt, nm: gHav(st.lat, st.lon, pos[1], pos[0]),
             x: ex * Math.cos(cb) - ny * Math.sin(cb), y: ex * Math.sin(cb) + ny * Math.cos(cb), z: altFt * 0.3048 - visAlt,
             yaw: faAngle(hdg - flyAlong.camBrg) * D2R, pitch: Math.atan2(vs, 6076) , livery: FA3D.livery(q.num, q.ac && q.ac.cargo), cruise: altFt > 26000 });
     });
@@ -691,12 +693,15 @@ function faSnap(st) {
 // Jump to the take-off roll or to about 20 NM before touchdown
 function flyAlongJump(where) {
     if (!isFlyingAlong()) return;
-    const P = flyAlong.path;
-    flyAlong.s = where === 'takeoff' ? 0 : Math.max(P.sJ1, P.sTouch - 20);
-    flyAlong.touchAt = -1; flyAlong.landedAt = 0; flyAlong.calls = {};
-    const st = faState(flyAlong.s);
-    faSnap(st); faUpdateGround(st, 0, true);
+    const P = flyAlong.path, st = faJumpTo(where === 'takeoff' ? 0 : Math.max(P.sJ1, P.sTouch - 20));
     flyAlong.wxTried = 0; faFetchWx(st.lat, st.lon);
+}
+// Put the aircraft at path distance s at once: attitude, gear, flaps and the ground under it follow straight away.
+// Every jump goes through here (moving s alone leaves the map's terrain behind, which MapLibre 5.0 does not cope with).
+function faJumpTo(s) {
+    flyAlong.s = s; flyAlong.touchAt = -1; flyAlong.landedAt = 0; flyAlong.calls = {};
+    const st = faState(s); faSnap(st); faUpdateGround(st, 0, true);
+    return st;
 }
 
 // Gear and flaps for the phase of flight: { gear 0/1, flap (radians), ext 0..1 }
@@ -782,7 +787,7 @@ function renderFly3D(st, now, vis, V, sun) {
     if (!FA3D.ok) return;
     V = V || faView(st, flyAlong.camBrg); sun = sun || faSun(st);
     const p = flyAlong.p, cargo = !!(p.ac && p.ac.cargo), traffic = flyAlong.entering ? [] : faTraffic(st, vis);
-    const res = FA3D.render({ cat: faCat(), lat: st.lat, lon: st.lon, visAlt: vis, altFt: st.altFt,
+    const res = FA3D.render({ cat: faModel(), lat: st.lat, lon: st.lon, visAlt: vis, altFt: st.altFt,
         eye: V.eye, look: V.look, near: V.near, noModel: !!V.noModel, sunEl: sun.el, sunDir: faSunDir(sun, flyAlong.camBrg),
         livery: FA3D.livery(p.num, cargo), titles: [cargo ? 'BINGO CARGO' : 'BINGO', p.reg || ''], traffic,
         camBrg: flyAlong.camBrg, relYaw: faAngle(st.track - flyAlong.camBrg) * Math.PI / 180, pitch: flyAlong.pitch * Math.PI / 180,

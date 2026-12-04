@@ -59,7 +59,7 @@ function pickRandomRoutePair(num) {
 const AC_CATS = {
     prop:  { da: 'To-motorers turboprop', en: 'Twin turboprop', size: 18, types: [['AT76', 'ATR 72-600'], ['DH8D', 'Dash 8-400'], ['AT45', 'ATR 42-500']], fl: [190, 250], spd: 280,
              svg: '<path d="M12 2.2c.8 0 1.3.8 1.3 1.8v5.6l8.9 1.2v1.9l-8.9-.4v5.6l2.6 1.6v1.5L12 20.3l-3.9.7v-1.5l2.6-1.6v-5.6l-8.9.4v-1.9l8.9-1.2V4c0-1 .5-1.8 1.3-1.8z"/><rect x="5.2" y="8" width="1.6" height="4.4" rx=".8"/><rect x="17.2" y="8" width="1.6" height="4.4" rx=".8"/><rect x="3.4" y="7.8" width="5.2" height=".9" rx=".45"/><rect x="15.4" y="7.8" width="5.2" height=".9" rx=".45"/>' },
-    rj:    { da: 'Regionaljet (motorer bagpå)', en: 'Regional jet (rear engines)', size: 18, types: [['E190', 'Embraer 190'], ['CRJ9', 'CRJ-900'], ['E75L', 'Embraer 175']], fl: [300, 360], spd: 440,
+    rj:    { da: 'Regionaljet', en: 'Regional jet', size: 18, types: [['E190', 'Embraer 190'], ['CRJ9', 'CRJ-900'], ['E75L', 'Embraer 175']], fl: [300, 360], spd: 440,
              svg: '<path d="M12 1.8c.8 0 1.3.8 1.3 1.9v6.1l8.4 3.4v1.8l-8.4-2v4.2l2.7 2v1.5L12 20l-4 .7v-1.5l2.7-2v-4.2l-8.4 2v-1.8l8.4-3.4V3.7c0-1.1.5-1.9 1.3-1.9z"/><rect x="8.2" y="13.6" width="1.6" height="3.4" rx=".8"/><rect x="14.2" y="13.6" width="1.6" height="3.4" rx=".8"/>' },
     biz:   { da: 'Forretningsjet', en: 'Business jet', size: 16, types: [['GLEX', 'Global Express'], ['GLF6', 'Gulfstream G650'], ['C68A', 'Citation Latitude']], fl: [410, 450], spd: 470,
              svg: '<path d="M12 2.4c.7 0 1.1.7 1.1 1.7v6.4l7.6 4.3v1.6l-7.6-2.4v3.7l2.4 1.9v1.3L12 20.3l-3.5.6v-1.3l2.4-1.9v-3.7l-7.6 2.4v-1.6l7.6-4.3V4.1c0-1 .4-1.7 1.1-1.7z"/><rect x="8.6" y="13.2" width="1.4" height="3" rx=".7"/><rect x="14" y="13.2" width="1.4" height="3" rx=".7"/>' },
@@ -70,6 +70,17 @@ const AC_CATS = {
     quad:  { da: 'Fire-motorers tungt fly', en: 'Four engine heavy jet', size: 23, types: [['A388', 'Airbus A380-800'], ['B748', 'Boeing 747-8'], ['B744', 'Boeing 747-400']], fl: [340, 390], spd: 490,
              svg: '<path d="M12 .8c1.1 0 1.7 1.1 1.7 2.4v6l9.6 6.1v2l-9.6-3.3v5.2l3 2.2v1.6L12 22.2l-4.7.9v-1.6l3-2.2V14L.7 17.3v-2l9.6-6.1v-6C10.3 1.9 10.9.8 12 .8z"/><ellipse cx="7.6" cy="12" rx="1" ry="1.8"/><ellipse cx="16.4" cy="12" rx="1" ry="1.8"/><ellipse cx="4.4" cy="14" rx="1" ry="1.7"/><ellipse cx="19.6" cy="14" rx="1" ry="1.7"/>' }
 };
+// Types that look different from their category's icon: Embraer E-jets have the engines under the wings (the CRJ has them
+// on the tail), and the A380 is wider with a bigger wing than the 747. Everything else uses its category's icon.
+const AC_TYPE_ICONS = {
+    ejet: { size: 18, svg: '<path d="M12 1.8c.8 0 1.3.8 1.3 1.9v5.8l8.4 4.9v1.7l-8.4-2.6v4.4l2.6 2v1.4L12 20.4l-3.9.9v-1.4l2.6-2v-4.4l-8.4 2.6v-1.7l8.4-4.9V3.7c0-1.1.5-1.9 1.3-1.9z"/><ellipse cx="7.6" cy="11.7" rx=".85" ry="1.5"/><ellipse cx="16.4" cy="11.7" rx=".85" ry="1.5"/>' },
+    a380: { size: 24, svg: '<path d="M12 .9c1.4 0 2.1 1.2 2.1 2.6v5.4l9.4 6.6v2.1l-9.4-3v4.9l3.2 2.3v1.6L12 21.9l-5.3 1.5v-1.6l3.2-2.3v-4.9l-9.4 3v-2.1l9.4-6.6V3.5c0-1.4.7-2.6 2.1-2.6z"/><ellipse cx="7.3" cy="12.3" rx="1.05" ry="1.8"/><ellipse cx="16.7" cy="12.3" rx="1.05" ry="1.8"/><ellipse cx="4" cy="14.5" rx="1" ry="1.7"/><ellipse cx="20" cy="14.5" rx="1" ry="1.7"/>' }
+};
+const AC_TYPE_ICON_OF = { E190: 'ejet', E75L: 'ejet', A388: 'a380' };
+function acIcon(ac) {
+    const t = ac && AC_TYPE_ICONS[AC_TYPE_ICON_OF[ac.code]], c = AC_CATS[ac && AC_CATS[ac.cat] ? ac.cat : 'narrow'];
+    return { svg: t ? t.svg : c.svg, size: t ? t.size : c.size };
+}
 function pickAircraft(distNm, seed) {
     const r = mulberry32((seed >>> 0) ^ 0x5bd1e995), x = r();
     let cat;
@@ -143,7 +154,7 @@ function addRadarPlane(flight) {
     wrapper.id = 'plane-obj-' + flight.num;
     wrapper.innerHTML = `
         <div class="plane-rotator" style="transform: rotate(${flight.headingDeg.toFixed(2)}deg)">
-            <svg class="plane-icon ac-${flight.ac ? flight.ac.cat : 'narrow'}" viewBox="0 0 24 24" style="--ac-size:${flight.ac ? AC_CATS[flight.ac.cat].size : 19}px">${flight.ac ? AC_CATS[flight.ac.cat].svg : AC_CATS.narrow.svg}</svg>
+            <svg class="plane-icon ac-${flight.ac ? flight.ac.cat : 'narrow'}" viewBox="0 0 24 24" style="--ac-size:${acIcon(flight.ac).size}px">${acIcon(flight.ac).svg}</svg>
         </div>
         <div class="plane-info-box">${flight.flightNo} ${flight.ac ? flight.ac.code : ''} FL${flight.fl}</div>
     `;
@@ -389,7 +400,7 @@ function openFlightFocus(num) {
                 <div class="ff-title">${L('Flyvning', 'Flight')}</div>
                 <div class="ff-grid">
                     ${item('ATC ID', p.flightNo)}${item(L('Registrering', 'Registration'), p.reg)}
-                    ${p.ac ? `<div class="ff-item ff-span"><span class="ff-label">${L('Flytype', 'Aircraft type')}</span><span class="ff-val ff-actype"><svg viewBox="0 0 24 24">${AC_CATS[p.ac.cat].svg}</svg>${p.ac.code} · ${p.ac.name}<small>${L(AC_CATS[p.ac.cat].da, AC_CATS[p.ac.cat].en)}${p.ac.cargo ? L(' · fragtfly', ' · freighter') : ''}</small></span></div>` : ''}
+                    ${p.ac ? `<div class="ff-item ff-span"><span class="ff-label">${L('Flytype', 'Aircraft type')}</span><span class="ff-val ff-actype"><svg viewBox="0 0 24 24">${acIcon(p.ac).svg}</svg>${p.ac.code} · ${p.ac.name}<small>${L(AC_CATS[p.ac.cat].da, AC_CATS[p.ac.cat].en)}${p.ac.cargo ? L(' · fragtfly', ' · freighter') : ''}</small></span></div>` : ''}
                     ${item(L('Dato', 'Date'), new Date(p.stdMs).toISOString().slice(0, 10))}${item('STD', p.std)}
                     ${item('DEP', apBtn(p.depAirport.code))}${item('DEST' + (p.divert ? ' ↪' : ''), apBtn(p.destAirport.code))}
                     ${item('ALT1', alts[0] ? altBtn(alts[0]) : '–')}${item('ALT2', alts[1] ? altBtn(alts[1]) : '–')}

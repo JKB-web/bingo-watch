@@ -239,7 +239,7 @@ let browser;
     pe('pointerdown', 300, 300); pe('pointermove', 360, 280); pe('pointermove', 420, 260); pe('pointerup', 420, 260); await frame();
     const drag = { view: flyAlong.view, yaw: Math.round(flyAlong.orbit.yaw), el: Math.round(flyAlong.orbit.el), flying: isFlyingAlong() };
     key('1'); await frame();
-    flyAlong.s = P.sJ1 + 10; faSnap(faState(flyAlong.s)); await frame();   // up and away (city lights fade out close to the ground)
+    faJumpTo(P.sJ1 + 10); await frame();   // up and away (city lights fade out close to the ground)
     // the real sun: a time when it stands at the wanted elevation over the aircraft (searched through the year)
     const sunAt = async target => {
       const cst = faState(flyAlong.s); let t = null;
@@ -263,7 +263,7 @@ let browser;
     Object.assign(q, qSave); if (!qSave._prof) delete q._prof; if (qSave.nmps === undefined) delete q.nmps;   // the borrowed flight exactly as it was
     // liveries: one per flight, freighters in cargo colours
     const livs = new Set(Array.from({ length: 30 }, (_, i) => FA3D.livery(i + 1, false).name));
-    const liv = { kinds: livs.size, cargo: FA3D.livery(5, true).name, own: FA3D.livery(p.num, !!(p.ac && p.ac.cargo)).name };
+    const liv = { kinds: livs.size, cargo: FA3D.livery(5, true).name, own: FA3D.livery(p.num, !!(p.ac && p.ac.cargo)).name, model: faModel(), code: p.ac.code };
     // sound: engine sound runs while flying along and follows the app's mute button
     const sIcon = () => document.querySelector('#fly-hud .fh-snd .material-icons-outlined').textContent;
     const snd = { graph: !!faSnd.nodes, on: faSoundOn(), icon: sIcon() };
@@ -272,7 +272,7 @@ let browser;
     const sBtn = () => document.querySelector('#fly-hud .fh-snd');
     sBtn().click(); snd.btnOff = !faSoundOn() && !faSnd.nodes && sBtn().textContent.includes('Lyd fra') && sBtn().getAttribute('aria-pressed') === 'false' && localStorage.getItem('bingoFlySound') === '0';
     sBtn().click(); snd.btnOn = faSoundOn() && !!faSnd.nodes && sBtn().textContent.includes('Lyd til');
-    flyAlong.s = P.sTouch - 0.25; flyAlong.calls = {}; flyAlong.touchAt = -1; setFlyAlongSpeed(16);
+    faJumpTo(P.sTouch - 0.25); setFlyAlongSpeed(16);
     for (let i = 0; i < 60 && flyAlong.touchAt < 0; i++) await w(100);
     st = faState(flyAlong.s);
     const ldg = { ph: st.ph, gear: +flyAlong.gear.toFixed(2), flap: +flyAlong.flap.toFixed(2), call: (document.querySelector('#fly-hud .fh-call') || {}).textContent, onElev: Math.abs(st.altFt - P.arrR.elevFt) < 1 };
@@ -283,7 +283,7 @@ let browser;
           D = gDest(C[0], C[1], hd + 180, nmOf(200)), E = gDest(D[0], D[1], hd + 180, nmOf(200)), F = gDest(E[0], E[1], hd + 90, nmOf(120)), S = gDest(F[0], F[1], hd + 90, nmOf(60));
     const wayPts = [A, B, C, D, E, F], osm = { elements: [{ type: 'way', id: 1, nodes: wayPts.map((_, i) => 100 + i), geometry: wayPts.map(q => ({ lat: q[0], lon: q[1] })), tags: { aeroway: 'taxiway' } },
       { type: 'node', id: 200, lat: S[0], lon: S[1], tags: { aeroway: 'parking_position', ref: 'B12' } }] };
-    const taxiAt = async () => { flyAlong.landedAt = 0; flyAlong.calls = {}; flyAlong.s = P.sRollEnd + 0.05; setFlyAlongSpeed(1); { const cst = faState(flyAlong.s); faSnap(cst); faUpdateGround(cst, 0, true); } await frame(); await frame(); renderFlyHud(p, false);
+    const taxiAt = async () => { faJumpTo(P.sRollEnd + 0.05); setFlyAlongSpeed(1); await frame(); await frame(); renderFlyHud(p, false);
       const cst = faState(flyAlong.s); return { ph: cst.ph, gs: cst.gs, phase: document.querySelector('#fly-hud .fh-phase').textContent, note: document.querySelector('#fly-hud [data-h="taxi"]').textContent }; };
     delete faTaxiNets[code]; fetchTimeout = async () => new Response(JSON.stringify(osm), { status: 200 });
     try { await faFetchTaxi(p.destAirport); } finally { fetchTimeout = realFetchT; }
@@ -291,7 +291,7 @@ let browser;
     const last = P.pts[P.pts.length - 1];
     taxi.osm = { ref: P.taxi.ref, sim: P.taxi.sim, endM: Math.round(gHav(last.lat, last.lon, S[0], S[1]) * 1852), ...(await taxiAt()) };
     { const cfg = faConfig(faState(flyAlong.s)); taxi.osm.flap = cfg.flap; taxi.osm.gear = cfg.gear; }   // flaps up, gear down while taxiing
-    flyAlong.s = P.total - 0.004; setFlyAlongSpeed(16);
+    faJumpTo(P.total - 0.004); setFlyAlongSpeed(16);
     for (let i = 0; i < 60 && !flyAlong.landedAt; i++) await w(100);
     renderFlyHud(p, false);
     taxi.parked = { at: !!flyAlong.landedAt, gs: faState(flyAlong.s).gs, phase: document.querySelector('#fly-hud .fh-phase').textContent };
@@ -303,7 +303,7 @@ let browser;
     const realFetch = fetchTimeout;
     fetchTimeout = async url => new Response(JSON.stringify(/wind_/.test(url) ? [{ current: { wind_speed_10m: 15, wind_direction_10m: 200 } }, { current: { wind_speed_10m: 18, wind_direction_10m: 90 } }]
       : Array.from({ length: 25 }, () => ({ current: { cloud_cover_low: 80, cloud_cover_mid: 20, cloud_cover_high: 50 } }))), { status: 200 });
-    flyAlong.wxTried = 0; flyAlong.s = P.sJ1 + 5;
+    faJumpTo(P.sJ1 + 5); flyAlong.wxTried = 0;
     try { await faFetchWx(p.lat, p.lon); await faFetchWind(p, p.num); } finally { fetchTimeout = realFetch; }
     renderFlyHud(p, false);
     const wx = { cover: flyAlong.wx ? faCloudCover(p.lat, p.lon).low : null, wind: flyAlong.wind && flyAlong.wind.dest.dir, note: document.querySelector('#fly-hud .fh-note').textContent };
@@ -325,6 +325,30 @@ let browser;
     && /solnedgang/.test(fa.sun.dusk.note) && fa.sun.night.night === 1 && fa.sun.night.lights > 0.8 && fa.sun.night.bright < 0.3 && /nat/.test(fa.sun.night.note), JSON.stringify(fa.sun));
   check('Fly along', 'Andre fly fra spillet inden for 50 NM vises med mærke og tælles', fa.tfc.listed && fa.tfc.tag && / (2\.9|3\.0|3\.1) NM/.test(fa.tfc.tag) && /\+0\d\d$/.test(fa.tfc.tag) && /fly i nærheden/.test(fa.tfc.note), JSON.stringify(fa.tfc));
   check('Fly along', 'Hver flyvning har sin egen bemaling; fragtfly i fragtfarver', fa.liv.kinds >= 6 && fa.liv.cargo === 'Cargo' && !!fa.liv.own, JSON.stringify(fa.liv));
+  check('Fly along', '3D-modellen er flyets egen type (ikke kun kategorien)', fa.liv.model.split(':')[1].replace(/F$/, '') === fa.liv.code, JSON.stringify(fa.liv));
+  // every aircraft type of the game has its own 3D model at its real size; E-jets with engines under the wing, 747 hump, A380 double deck; icons to match
+  const mdl = await pg.evaluate(() => {
+    const keys = [];
+    Object.entries(AC_CATS).forEach(([cat, c]) => c.types.forEach(([code]) => keys.push([cat, code, false])));
+    Object.entries(FREIGHTERS).forEach(([cat, l]) => l.forEach(([code]) => keys.push([cat, code, true])));
+    const bad = [];
+    keys.forEach(([cat, code, cargo]) => {
+      const k = FA3D.modelKey({ cat, code, cargo }), st = FA3D.stats(k), T = FA3D.TYPES[code + (cargo ? 'F' : '')] || FA3D.TYPES[code];
+      if (!T || st.verts >= 65536 || Math.abs(st.L - T.L) > 0.01 || Math.abs(st.span - T.span) > 0.01) bad.push(k);
+    });
+    const sh = k => FA3D.shapeOf(k), dOf = svg => (svg.match(/d="([^"]+)"/) || [])[1];
+    const p = Object.values(activePlaneMarkers)[0];
+    return { n: keys.length, bad, ejet: ['rj:E190', 'rj:E75L'].every(k => Array.isArray(sh(k).eng) && !sh(k).tt), crj: sh('rj:CRJ9').eng === 'rear',
+      hump: sh('quad:B744').hump > 0 && sh('quad:B748F').hump < sh('quad:B748').hump, a380: !!sh('quad:A388').deck2,
+      icons: acIcon({ cat: 'rj', code: 'E190' }).svg !== acIcon({ cat: 'rj', code: 'CRJ9' }).svg && acIcon({ cat: 'quad', code: 'A388' }).svg !== acIcon({ cat: 'quad', code: 'B744' }).svg && acIcon({ cat: 'narrow', code: 'A320' }).svg === AC_CATS.narrow.svg,
+      mapIcon: !!p && p.el.querySelector('.plane-icon path').getAttribute('d') === dOf(acIcon(p.ac).svg),
+      // freighters: cargo livery without cabin windows, a main-deck cargo door, and the 747F's nose door
+      cargo: Object.entries(FREIGHTERS).every(([cat, l]) => l.every(([code]) => { const st = FA3D.stats(FA3D.modelKey({ cat, code, cargo: true })); return st.cargoDoor && st.noseDoor === /^B74/.test(code); }))
+        && FA3D.livery(7, true).cargo === true && !FA3D.livery(7, false).cargo && !FA3D.stats('narrow:A320').cargoDoor };
+  });
+  check('3D-fly', `Alle ${mdl.n} flytyper har egen 3D-model i rigtig størrelse`, mdl.n >= 26 && !mdl.bad.length, JSON.stringify(mdl));
+  check('3D-fly', 'Embraer med motorer under vingen, CRJ bagpå; 747 med pukkel (kort på fragtfly), A380 med to dæk; ikoner passer', mdl.ejet && mdl.crj && mdl.hump && mdl.a380 && mdl.icons && mdl.mapIcon, JSON.stringify(mdl));
+  check('3D-fly', 'Fragtfly har fragt-bemaling uden vinduer, stor lastedør i siden og næsedør på 747F', mdl.cargo, JSON.stringify(mdl));
   check('Fly along', 'Motorlyd kører, kan slås fra på flyets lyd-knap og følger appens lyd-knap (stopper ved afslut)', fa.snd.graph && fa.snd.on && fa.snd.icon === 'volume_up' && !fa.snd.mutedOn && fa.snd.mutedIcon === 'volume_off' && fa.snd.back && fa.snd.btnOff && fa.snd.btnOn && fa.sndOff, JSON.stringify(fa.snd));
   check('Fly along', 'Hele spillet går i medflyvningens tid (1×/16× virkelig tid) og normalt tempo igen bagefter', Math.abs(fa.clk.x1 / fa.clk.real - 1) < 0.01 && Math.abs(fa.clk.x16 / fa.clk.real - 16) < 0.1 && fa.clk.own && Math.abs(fa.clk.after - 1) < 0.01, JSON.stringify(fa.clk));
   check('Fly along', 'Efter landing taxier flyet ad taxiveje (OpenStreetMap, gemt svar) til en stand og parkerer', fa.taxi.osm.ref === 'B12' && !fa.taxi.osm.sim && fa.taxi.osm.endM < 5 && /Taxi til stand B12/.test(fa.taxi.osm.phase) && /OpenStreetMap/.test(fa.taxi.osm.note) && fa.taxi.osm.flap === 0 && fa.taxi.osm.gear === 1 && fa.taxi.osm.gs <= 16 && /Parkeret · stand B12/.test(fa.taxi.parked.phase) && fa.taxi.parked.gs <= 3, JSON.stringify(fa.taxi));
@@ -353,7 +377,8 @@ let browser;
   });
   let press = await place();
   const apUnder = () => pg.evaluate(a => { const cr = map.getCanvas().getBoundingClientRect(); return map.queryRenderedFeatures([a.x - cr.left, a.y - cr.top], { layers: ['layer-occ-airport-hit'] }).length > 0; }, press.ap);
-  const moveAway = () => pg.evaluate(n => { activePlaneMarkers[n].flownDistNm = 12; return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, press.num);
+  const moveAway = () => pg.evaluate(([n, p]) => { activePlaneMarkers[n].flownDistNm = 12;   // wait until the marker has actually left the press point
+    return new Promise(r => { const t0 = performance.now(), tick = () => { const e = document.elementFromPoint(p.x, p.y); if ((!e || !e.closest('.radar-plane')) || performance.now() - t0 > 4000) r(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }); }, [press.num, press.plane]);
   const pr = { apUnder: await apUnder() };
   await pg.mouse.move(press.plane.x, press.plane.y); await sleep(250);
   pr.hoverTip = await pg.evaluate(() => !!document.querySelector('.ap-tip'));
@@ -483,7 +508,7 @@ let browser;
   check('Lufthavn', 'Kontakter gemmes og kan ringes op', apc.saved && apc.tel === 'tel:+4512345678', JSON.stringify(apc));
   check('Lufthavn', '"Vejr her" lukker kortet og viser vejret', apc.closed && apc.wx, JSON.stringify(apc));
   check('Fly', 'Valgt fly har tæt ring (sporet skinner ikke igennem)', await pg.evaluate(() => {
-    const p = Object.values(activePlaneMarkers).find(q => !q.landed); if (!p) return false;
+    const p = Object.values(activePlaneMarkers).find(q => !q.landed && !q.el.classList.contains('landed')); if (!p) return false;
     p.el.classList.add('selected-plane'); const bg = getComputedStyle(p.el.querySelector('.plane-rotator')).backgroundImage + '|' + getComputedStyle(p.el.querySelector('.plane-rotator')).backgroundColor;
     p.el.classList.remove('selected-plane'); return /gradient/.test(bg) && !/rgba\([^)]*, 0\.[0-8]\d*\)$/.test(bg.split('|')[1]); }));
 

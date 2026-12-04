@@ -44,6 +44,19 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-04.4': async (b) => {
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 60); await sleep(1500);
+    await pg.evaluate(() => { const score = q => (q.ac.code === 'B744' || q.ac.code === 'B748' ? 3 : q.ac.cat === 'quad' ? 2 : q.ac.cat === 'wide' ? 1 : 0) + (q.ac.cargo ? -1 : 0);
+      const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 300).sort((a, b) => score(b) - score(a))[0];
+      p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(6000);
+    await pg.evaluate(() => { const d = flyAlong.p.destAirport; let best = -90;      // daylight with the sun high
+      for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, st = faState(flyAlong.s), el = sunAltitude(st.lat, st.lon, sunPosition(new Date(t))); if (el > best) { best = el; flyAlong.timeOverride = t; } }
+      setFlyAlongView('side'); });
+    await sleep(30000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-04.3': async (b) => {
     const { ctx, pg } = await open(b, DESK);
     await start(pg); await draw(pg, 50); await sleep(1500);
@@ -61,7 +74,7 @@ const SCENES = {
       let best = -90; for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, el = sunAltitude(d.lat, d.lon, sunPosition(new Date(t))); if (el > best) { best = el; flyAlong.timeOverride = t; } }   // highest sun of the day
       flyAlongJump('landing'); setFlyAlongSpeed(1); });
     await sleep(8000);
-    await pg.evaluate(() => { const P = flyAlong.path; flyAlong.s = P.sRollEnd + (P.total - P.sRollEnd) * 0.55; flyAlong.calls = {}; const st = faState(flyAlong.s); faSnap(st); faUpdateGround(st, 0, true); });
+    await pg.evaluate(() => { const P = flyAlong.path; faJumpTo(P.sRollEnd + (P.total - P.sRollEnd) * 0.55); });
     await sleep(40000);
     const png = await pg.screenshot(); await ctx.close(); return png;
   },
