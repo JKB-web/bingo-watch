@@ -32,7 +32,7 @@ async function open(browser, opts, seen) {
     let x = 7; Math.random = () => (x = (x * 16807) % 2147483647) / 2147483647;   // same flights every time
     try { localStorage.setItem('bingoGadss', 'off'); if (s) localStorage.setItem('bingoSeenChangelog', s); } catch (e) {}
   }, seen || null);
-  const pg = await ctx.newPage(); pg.on('dialog', d => d.accept());
+  const pg = await ctx.newPage(); pg.on('dialog', d => d.accept()); pg.on('pageerror', e => console.error('page error:', e.message));
   await pg.goto(FILE); await sleep(3500);
   await pg.evaluate(() => setLanguage('da')); await sleep(300);   // all pictures in Danish
   // the pictures themselves must not show up inside a picture
@@ -44,6 +44,27 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-04.3': async (b) => {
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 50); await sleep(1500);
+    await pg.evaluate(() => { const eu = a => a.lon > -10 && a.lon < 25 && a.lat > 40 && a.lat < 60;
+      const score = q => (eu(q.destAirport) ? 3 : 0) + (q.ac.cat === 'narrow' && !q.ac.cargo ? 1 : 0);
+      const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 300).sort((a, b) => score(b) - score(a))[0];
+      p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n));
+    // wait for the taxiways from OpenStreetMap, then go to the middle of the taxi in daylight
+    await pg.waitForFunction(() => { const n = faTaxiNets[flyAlong.p.destAirport.code]; return n !== undefined && typeof n.then !== 'function'; }, null, { timeout: 400000, polling: 500 }).catch(() => {});
+    await pg.evaluate(async () => { const ap = flyAlong.p.destAirport;              // the free Overpass servers are often busy: ask again
+      for (let i = 0; i < 4 && !faTaxiNets[ap.code]; i++) { delete faTaxiNets[ap.code]; await faFetchTaxi(ap); }
+      faTaxiAppend(flyAlong.path, flyAlong.p); });
+    await pg.evaluate(() => { const P = flyAlong.path, d = flyAlong.p.destAirport;
+      let best = -90; for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, el = sunAltitude(d.lat, d.lon, sunPosition(new Date(t))); if (el > best) { best = el; flyAlong.timeOverride = t; } }   // highest sun of the day
+      flyAlongJump('landing'); setFlyAlongSpeed(1); });
+    await sleep(8000);
+    await pg.evaluate(() => { const P = flyAlong.path; flyAlong.s = P.sRollEnd + (P.total - P.sRollEnd) * 0.55; flyAlong.calls = {}; const st = faState(flyAlong.s); faSnap(st); faUpdateGround(st, 0, true); });
+    await sleep(40000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-04.2': async (b) => {
     const { ctx, pg } = await open(b, DESK);
     await start(pg); await draw(pg, 50); await sleep(1500);

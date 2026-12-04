@@ -139,16 +139,25 @@ function airportInfoHtml(ap) {
         ${dist ? `<div class="ap-tip-sub">${dist}</div>` : ''}<div class="ap-tip-sub">${dms}</div>
         <div class="ap-tip-hint">${home ? (da ? 'Klik for trafik, kontakter og vejr' : 'Click for traffic, contacts and weather') : (da ? 'Klik for trafik, kontakter og vejr' : 'Click for traffic, contacts and weather')}</div>`;
 }
+function clearAirportHover() {
+    if (!map) return;
+    if (apHoverId !== null && map.getSource('occ-tactical')) map.setFeatureState({ source: 'occ-tactical', id: apHoverId }, { hover: false });
+    apHoverId = null; if (apTip) { apTip.remove(); apTip = null; }
+    map.getCanvas().style.cursor = '';
+}
+// Mouse events that browsers make up after a touch must not show the hover label (phones have no hover)
+let apLastTouch = -1e9;
+document.addEventListener('touchstart', () => { apLastTouch = performance.now(); }, { capture: true, passive: true });
 function bindAirportInteraction() {
     if (apBound || !map) return;
     apBound = true;
-    const clearHover = () => {
-        if (apHoverId !== null && map.getSource('occ-tactical')) map.setFeatureState({ source: 'occ-tactical', id: apHoverId }, { hover: false });
-        apHoverId = null; if (apTip) { apTip.remove(); apTip = null; }
-        map.getCanvas().style.cursor = '';
-    };
+    const clearHover = clearAirportHover;
     map.on('mousemove', 'layer-occ-airport-hit', (e) => {
         const f = e.features && e.features[0]; if (!f) return;
+        const t = e.originalEvent && e.originalEvent.target;
+        // over an aircraft (it sits on the airport right after take-off), just after a touch or a press on an aircraft: no label
+        if ((t && t.closest && t.closest('.maplibregl-marker')) || performance.now() - apLastTouch < 1500
+            || (typeof planePress !== 'undefined' && planePress && performance.now() - planePress.t < 1000)) { if (apHoverId !== null) clearHover(); return; }
         const code = f.properties.code, ap = AIRPORT_DB.find(a => a.code === code); if (!ap) return;
         map.getCanvas().style.cursor = 'pointer';
         if (apHoverId !== code && !(typeof apCard !== 'undefined' && apCard.code === code)) {
@@ -163,6 +172,7 @@ function bindAirportInteraction() {
     map.on('click', 'layer-occ-airport-hit', (e) => {
         const f = e.features && e.features[0]; if (!f) return;
         if (e.originalEvent) e.originalEvent._airportClick = true;   // the general map click (deselect flight) must ignore this click
+        if (typeof clickFromPlanePress === 'function' && clickFromPlanePress(e.originalEvent)) { clearHover(); return; }   // tail of a press on an aircraft
         clearHover();
         openAirportCard(f.properties.code, e.point);   // v37: airport card (traffic, assistance, contacts, weather)
     });

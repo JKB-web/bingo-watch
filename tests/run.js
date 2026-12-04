@@ -19,7 +19,7 @@ async function setup(ctxOpts = { viewport: { width: 1440, height: 900 } }, label
   const ctx = await browser.newContext(ctxOpts);
   await net.attach(ctx);
   const pg = await ctx.newPage();
-  pg.on('pageerror', e => errs.push(`[${label}] PAGEERR ${e.message}`));
+  pg.on('pageerror', e => errs.push(`[${label}] PAGEERR ${e.message} ${((e.stack || '').split('\n')[1] || '').trim()}`));
   pg.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|ERR_INTERNET|Failed to load resource|net::|smartWeatherSearch|Style is not done loading|Live atmosphere|CORS|fetch/i.test(m.text())) errs.push(`[${label}] CONSOLE ${m.text().slice(0, 200)}`); });
   pg.on('popup', async p => { await p.close().catch(()=>{}); });
   return { ctx, pg };
@@ -213,6 +213,12 @@ let browser;
     const P = flyAlong.path, ends = ap => faRunwayEnds(ap).map(e => e.id), near = (a, b) => gHav(a[0], a[1], b[0], b[1]) < 0.05;
     const rw = { dep: ends(p.depAirport).includes(P.depR.id), arr: ends(p.destAirport).includes(P.arrR.id), start: near([P.pts[0].lat, P.pts[0].lon], P.depR.thr),
       end: gHav(P.pts[P.pts.length - 1].lat, P.pts[P.pts.length - 1].lon, P.arrR.thr[0], P.arrR.thr[1]) < 1.5 };
+    // the whole game runs on the fly-along clock (real time × 1/4/16); the followed aircraft is where the fly-along is
+    const other = () => Object.values(activePlaneMarkers).filter(x => x.num !== p.num && !x.landed).sort((a, b) => (b.route.total - b.flownDistNm) - (a.route.total - a.flownDistNm))[0];
+    const step = r => { const a = r.flownDistNm; animateActivePlanes(lastAnimTime + 100); return (r.flownDistNm - a) / ((r.nmps || CONSTANT_NM_PER_SECOND) * 0.1); };
+    const clk = { real: CONSTANT_GROUND_SPEED_KT / (CONSTANT_NM_PER_SECOND * 3600) };
+    clk.x1 = step(other()); clk.own = Math.abs(p.flownDistNm - faRouteNm()) < 0.05 && p.flownDistNm > 1;
+    setFlyAlongSpeed(16); clk.x16 = step(other()); setFlyAlongSpeed(1);
     flyAlongJump('takeoff'); await w(400);
     let st = faState(flyAlong.s);
     const tko = { ph: st.ph, onRunwayElev: Math.abs(st.altFt - P.depR.elevFt) < 1, gear: flyAlong.gear, phase: document.querySelector('#fly-hud .fh-phase').textContent };
@@ -246,15 +252,15 @@ let browser;
     flyAlong.timeOverride = null;
     // another aircraft of the game 3 NM ahead on the same route, a little higher: drawn with a tag, counted in the note
     const q = Object.values(activePlaneMarkers).filter(x => x.num !== p.num && !x.landed).sort((a, b) => (b.route.total - b.flownDistNm) - (a.route.total - a.flownDistNm))[0];
-    const qSave = { route: q.route, spd: q.spd, fl: q.fl, totalDistNm: q.totalDistNm, divert: q.divert, _prof: q._prof, flownDistNm: q.flownDistNm, landed: q.landed };
-    Object.assign(q, { route: p.route, spd: p.spd, fl: p.fl + 15, totalDistNm: p.totalDistNm, divert: null }); delete q._prof;
-    flyAlong.traffic = { [q.num]: { nm0: faPathAt(P, flyAlong.s).nm + 3 - q.spd * flyAlong.clock / 3600 } };
-    for (let i = 0; i < 100 && !flyAlong.labels.includes(q.num); i++) await frame();
-    await frame(); renderFlyHud(p, false);
+    const qSave = { route: q.route, spd: q.spd, fl: q.fl, totalDistNm: q.totalDistNm, divert: q.divert, _prof: q._prof, flownDistNm: q.flownDistNm, landed: q.landed, nmps: q.nmps };
+    Object.assign(q, { route: p.route, spd: p.spd, fl: p.fl + 15, totalDistNm: p.totalDistNm, divert: null, nmps: 1e-9 }); delete q._prof;
+    const put = () => { q.flownDistNm = faRouteNm() + 3; };
+    put(); for (let i = 0; i < 100 && !flyAlong.labels.includes(q.num); i++) { await frame(); put(); }
+    put(); await frame(); put(); renderFlyHud(p, false);
     const tag = document.querySelector(`#fly-hud .fh-tfc [data-n="${q.num}"]`);
     const tfc = { listed: flyAlong.labels.includes(q.num), tag: tag ? tag.textContent : null, note: document.querySelector('#fly-hud .fh-note').textContent };
-    if (!tfc.listed) { const cst = faState(flyAlong.s); tfc.dbg = { q: q.num, landed: q.landed, tr: JSON.stringify(flyAlong.traffic), clock: flyAlong.clock, entering: flyAlong.entering, landedAt: flyAlong.landedAt, flying: isFlyingAlong(), list: faTraffic(cst, faPlaneVis(cst)).map(t => [t.num, t.nm]) }; }
-    Object.assign(q, qSave); if (!qSave._prof) delete q._prof; faTrafficInit();   // the borrowed flight exactly as it was
+    if (!tfc.listed) { const cst = faState(flyAlong.s); tfc.dbg = { q: q.num, landed: q.landed, entering: flyAlong.entering, landedAt: flyAlong.landedAt, flying: isFlyingAlong(), list: faTraffic(cst, faPlaneVis(cst)).map(t => [t.num, t.nm]) }; }
+    Object.assign(q, qSave); if (!qSave._prof) delete q._prof; if (qSave.nmps === undefined) delete q.nmps;   // the borrowed flight exactly as it was
     // liveries: one per flight, freighters in cargo colours
     const livs = new Set(Array.from({ length: 30 }, (_, i) => FA3D.livery(i + 1, false).name));
     const liv = { kinds: livs.size, cargo: FA3D.livery(5, true).name, own: FA3D.livery(p.num, !!(p.ac && p.ac.cargo)).name };
@@ -270,6 +276,28 @@ let browser;
     for (let i = 0; i < 60 && flyAlong.touchAt < 0; i++) await w(100);
     st = faState(flyAlong.s);
     const ldg = { ph: st.ph, gear: +flyAlong.gear.toFixed(2), flap: +flyAlong.flap.toFixed(2), call: (document.querySelector('#fly-hud .fh-call') || {}).textContent, onElev: Math.abs(st.altFt - P.arrR.elevFt) < 1 };
+    // taxi to a stand: real taxiways (a stored Overpass answer built around the runway) and the simulated fallback
+    const taxi = {}, code = p.destAirport.code, realFetchT = fetchTimeout;
+    const rollEnd = P.pts.filter(x => x.ph !== 'taxi').pop(), hd = P.arrR.hdg, nmOf = m => m / 1852;
+    const A = gDest(rollEnd.lat, rollEnd.lon, hd + 90, nmOf(90)), B = gDest(A[0], A[1], hd + 90, nmOf(150)), C = gDest(B[0], B[1], hd + 180, nmOf(200)),
+          D = gDest(C[0], C[1], hd + 180, nmOf(200)), E = gDest(D[0], D[1], hd + 180, nmOf(200)), F = gDest(E[0], E[1], hd + 90, nmOf(120)), S = gDest(F[0], F[1], hd + 90, nmOf(60));
+    const wayPts = [A, B, C, D, E, F], osm = { elements: [{ type: 'way', id: 1, nodes: wayPts.map((_, i) => 100 + i), geometry: wayPts.map(q => ({ lat: q[0], lon: q[1] })), tags: { aeroway: 'taxiway' } },
+      { type: 'node', id: 200, lat: S[0], lon: S[1], tags: { aeroway: 'parking_position', ref: 'B12' } }] };
+    const taxiAt = async () => { flyAlong.landedAt = 0; flyAlong.calls = {}; flyAlong.s = P.sRollEnd + 0.05; setFlyAlongSpeed(1); { const cst = faState(flyAlong.s); faSnap(cst); faUpdateGround(cst, 0, true); } await frame(); await frame(); renderFlyHud(p, false);
+      const cst = faState(flyAlong.s); return { ph: cst.ph, gs: cst.gs, phase: document.querySelector('#fly-hud .fh-phase').textContent, note: document.querySelector('#fly-hud [data-h="taxi"]').textContent }; };
+    delete faTaxiNets[code]; fetchTimeout = async () => new Response(JSON.stringify(osm), { status: 200 });
+    try { await faFetchTaxi(p.destAirport); } finally { fetchTimeout = realFetchT; }
+    faTaxiAppend(P, p);
+    const last = P.pts[P.pts.length - 1];
+    taxi.osm = { ref: P.taxi.ref, sim: P.taxi.sim, endM: Math.round(gHav(last.lat, last.lon, S[0], S[1]) * 1852), ...(await taxiAt()) };
+    { const cfg = faConfig(faState(flyAlong.s)); taxi.osm.flap = cfg.flap; taxi.osm.gear = cfg.gear; }   // flaps up, gear down while taxiing
+    flyAlong.s = P.total - 0.004; setFlyAlongSpeed(16);
+    for (let i = 0; i < 60 && !flyAlong.landedAt; i++) await w(100);
+    renderFlyHud(p, false);
+    taxi.parked = { at: !!flyAlong.landedAt, gs: faState(flyAlong.s).gs, phase: document.querySelector('#fly-hud .fh-phase').textContent };
+    faTaxiNets[code] = false; faTaxiAppend(P, p);
+    taxi.sim = { sim: P.taxi.sim, len: +(P.total - P.sRollEnd).toFixed(2), ...(await taxiAt()) };
+    flyAlong.landedAt = 0; flyAlong.calls = {};
     setFlyAlongSpeed(1);
     // weather (stubbed answers, no internet): cloud cover around the aircraft and wind at the airports
     const realFetch = fetchTimeout;
@@ -282,8 +310,9 @@ let browser;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     for (let i = 0; i < 80 && (map.getPitch() > 0.01 || map.isMoving()); i++) await w(150);
     const off = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat'), terrain: !!map.terrain, elev: map.transform.elevation };
+    clk.after = step(other());                                  // back to the game's own pace
     clearFlightSelection(); await w(300);
-    return { on, off, rw, tko, ldg, wx, cams, drag, sun, tfc, liv, snd, sndOff: !faSnd.nodes, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
+    return { clk, taxi, on, off, rw, tko, ldg, wx, cams, drag, sun, tfc, liv, snd, sndOff: !faSnd.nodes, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
   check('Fly along', 'Kameraet kommer ned bag flyet: 3D-fly, instrumenter, satellit, virkelig tid', fa.on.flying && fa.on.pitch > 80 && fa.on.hud && fa.on.sat && fa.on.panelHidden && fa.on.model && fa.on.realTime, JSON.stringify(fa));
   check('Fly along', '3D-terræn er slået til, og uden vejrdata er skyerne mærket "simuleret"', fa.on.terrain && fa.on.simClouds, JSON.stringify(fa.on));
   check('Fly along', 'Turen går fra en bane i afgangslufthavnen til en bane i destinationen', fa.rw.dep && fa.rw.arr && fa.rw.start && fa.rw.end, JSON.stringify(fa.rw));
@@ -294,9 +323,12 @@ let browser;
   check('Fly along', 'Træk med musen giver frit kamera rundt om flyet (afslutter ikke)', fa.drag.view === 'free' && fa.drag.yaw !== 0 && fa.drag.flying, JSON.stringify(fa.drag));
   check('Fly along', 'Lyset følger den rigtige sol: dag, solnedgang og nat med bylys', fa.sun.day.day > 0.95 && fa.sun.day.night === 0 && fa.sun.day.lights === 0 && /dag \(sol 3[3-7]°\)/.test(fa.sun.day.note)
     && /solnedgang/.test(fa.sun.dusk.note) && fa.sun.night.night === 1 && fa.sun.night.lights > 0.8 && fa.sun.night.bright < 0.3 && /nat/.test(fa.sun.night.note), JSON.stringify(fa.sun));
-  check('Fly along', 'Andre fly fra spillet inden for 50 NM vises med mærke og tælles', fa.tfc.listed && fa.tfc.tag && fa.tfc.tag.includes('3.0 NM') && /\+0\d\d$/.test(fa.tfc.tag) && /fly i nærheden/.test(fa.tfc.note), JSON.stringify(fa.tfc));
+  check('Fly along', 'Andre fly fra spillet inden for 50 NM vises med mærke og tælles', fa.tfc.listed && fa.tfc.tag && / (2\.9|3\.0|3\.1) NM/.test(fa.tfc.tag) && /\+0\d\d$/.test(fa.tfc.tag) && /fly i nærheden/.test(fa.tfc.note), JSON.stringify(fa.tfc));
   check('Fly along', 'Hver flyvning har sin egen bemaling; fragtfly i fragtfarver', fa.liv.kinds >= 6 && fa.liv.cargo === 'Cargo' && !!fa.liv.own, JSON.stringify(fa.liv));
   check('Fly along', 'Motorlyd kører, kan slås fra på flyets lyd-knap og følger appens lyd-knap (stopper ved afslut)', fa.snd.graph && fa.snd.on && fa.snd.icon === 'volume_up' && !fa.snd.mutedOn && fa.snd.mutedIcon === 'volume_off' && fa.snd.back && fa.snd.btnOff && fa.snd.btnOn && fa.sndOff, JSON.stringify(fa.snd));
+  check('Fly along', 'Hele spillet går i medflyvningens tid (1×/16× virkelig tid) og normalt tempo igen bagefter', Math.abs(fa.clk.x1 / fa.clk.real - 1) < 0.01 && Math.abs(fa.clk.x16 / fa.clk.real - 16) < 0.1 && fa.clk.own && Math.abs(fa.clk.after - 1) < 0.01, JSON.stringify(fa.clk));
+  check('Fly along', 'Efter landing taxier flyet ad taxiveje (OpenStreetMap, gemt svar) til en stand og parkerer', fa.taxi.osm.ref === 'B12' && !fa.taxi.osm.sim && fa.taxi.osm.endM < 5 && /Taxi til stand B12/.test(fa.taxi.osm.phase) && /OpenStreetMap/.test(fa.taxi.osm.note) && fa.taxi.osm.flap === 0 && fa.taxi.osm.gear === 1 && fa.taxi.osm.gs <= 16 && /Parkeret · stand B12/.test(fa.taxi.parked.phase) && fa.taxi.parked.gs <= 3, JSON.stringify(fa.taxi));
+  check('Fly along', 'Uden taxivejsdata: simuleret taxi til standplads, mærket "simuleret"', fa.taxi.sim.sim && fa.taxi.sim.len > 0.1 && /simuleret/.test(fa.taxi.sim.note) && /Taxi til stand/.test(fa.taxi.sim.phase), JSON.stringify(fa.taxi.sim));
   check('Fly along', 'Esc bringer det normale kort tilbage (uden terræn, i jordhøjde)', !fa.off.flying && fa.off.pitch === 0 && !fa.off.hud && !fa.off.sat && !fa.off.terrain && fa.off.elev === 0, JSON.stringify(fa.off));
   check('Opsætning', 'Attract mode er fjernet', fa.attractGone);
   check('Fly', 'Fravælg lukker og zoomer ud', fl.closed && fl.zoom === '4.5', fl.zoom);
@@ -306,6 +338,46 @@ let browser;
   await pg.mouse.click(box.x, box.y); await sleep(1200);
   check('Fly', 'Klik på fly på kortet vælger det', await pg.evaluate(n => focusedFlightNum === n, planeBox));
   await pg.evaluate(() => clearFlightSelection()); await sleep(600);
+  // a newly launched aircraft sits on its airport and moves fast: a press on it that ends beside it (on the airport)
+  // selects the aircraft, without the airport card or the airport's hover label
+  const place = () => pg.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    const q = Object.values(activePlaneMarkers).find(x => !x.landed && x.route);
+    if (!window._pressSave) window._pressSave = { nmps: q.nmps, nm: q.flownDistNm };
+    q.nmps = 1e-9; q.flownDistNm = 0.01;
+    map.jumpTo({ center: [q.depAirport.lon, q.depAirport.lat], zoom: 8, pitch: 0, bearing: 0 });
+    for (let i = 0; i < 60 && !(map.loaded() && !map.isMoving()); i++) await w(100);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await w(200);
+    const r = q.el.querySelector('.plane-rotator').getBoundingClientRect(), pt = map.project([q.depAirport.lon, q.depAirport.lat]), cr = map.getCanvas().getBoundingClientRect();
+    return { num: q.num, plane: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, ap: { x: cr.left + pt.x, y: cr.top + pt.y } };
+  });
+  let press = await place();
+  const apUnder = () => pg.evaluate(a => { const cr = map.getCanvas().getBoundingClientRect(); return map.queryRenderedFeatures([a.x - cr.left, a.y - cr.top], { layers: ['layer-occ-airport-hit'] }).length > 0; }, press.ap);
+  const moveAway = () => pg.evaluate(n => { activePlaneMarkers[n].flownDistNm = 12; return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, press.num);
+  const pr = { apUnder: await apUnder() };
+  await pg.mouse.move(press.plane.x, press.plane.y); await sleep(250);
+  pr.hoverTip = await pg.evaluate(() => !!document.querySelector('.ap-tip'));
+  await pg.mouse.down(); await moveAway();
+  pr.stillOverAirport = await apUnder() && await pg.evaluate(a => !document.elementFromPoint(a.x, a.y).closest('.radar-plane'), press.plane);
+  await pg.mouse.up(); await sleep(500);
+  Object.assign(pr, await pg.evaluate(n => ({ sel: focusedFlightNum === n, card: !!document.getElementById('ap-card'), tip: !!document.querySelector('.ap-tip') }), press.num));
+  // the same with a finger (touch events through the browser's touch emulation)
+  await pg.evaluate(() => clearFlightSelection()); await sleep(300);
+  await pg.mouse.move(5, 450); press = await place();
+  const cdp = await ctx.newCDPSession(pg);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: press.plane.x, y: press.plane.y }] });
+  await moveAway();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(600);
+  Object.assign(pr, await pg.evaluate(n => ({ tSel: focusedFlightNum === n, tCard: !!document.getElementById('ap-card'), tTip: !!document.querySelector('.ap-tip') }), press.num));
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await cdp.detach();
+  // control: a click on the airport itself still opens the airport card
+  await pg.evaluate(() => clearFlightSelection()); await sleep(300);
+  press = await place(); await moveAway();
+  await pg.mouse.move(press.ap.x + 40, press.ap.y + 40); await sleep(1700); await pg.mouse.click(press.ap.x, press.ap.y); await sleep(500);
+  pr.ctrlCard = await pg.evaluate(() => !!document.getElementById('ap-card'));
+  await pg.evaluate(n => { const q = activePlaneMarkers[n], sv = window._pressSave; if (sv.nmps === undefined) delete q.nmps; else q.nmps = sv.nmps; q.flownDistNm = sv.nm; closeAirportCard(); clearFlightSelection(); }, press.num); await sleep(400);
+  check('Fly', 'Tryk på et nyt fly på lufthavnen vælger flyet – uden lufthavnskort eller lufthavns-mærke (mus og finger)', pr.apUnder && pr.stillOverAirport && !pr.hoverTip && pr.sel && !pr.card && !pr.tip && pr.tSel && !pr.tCard && !pr.tTip && pr.ctrlCard, JSON.stringify(pr));
   const layerErrs = await pg.evaluate(async () => { const out = []; const ids = ['jet','barbs','cloud','cat','trop','icing','cyclone','volcano','sigmet'];
     for (const id of ids) { try { await toggleWxLayer(id); await new Promise(r => setTimeout(r, 300)); await toggleWxLayer(id); } catch (e) { out.push(id + ':' + e.message); } }
     for (const t of ['rings','radar']) { try { await toggleLiveLayer(t); await toggleLiveLayer(t); } catch (e) { out.push(t + ':' + e.message); } }

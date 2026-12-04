@@ -156,7 +156,8 @@ function addRadarPlane(flight) {
     // Klik på flyet på kortet -> fremhæv det i Active Flights (og følg det med kameraet)
     wrapper.addEventListener('mousedown', (e) => e.stopPropagation());
     wrapper.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-    wrapper.addEventListener('click', (e) => { e.stopPropagation(); focusFlightInLog(flight.num); });
+    wrapper.addEventListener('pointerdown', (e) => planePressStart(e, flight.num, wrapper));
+    wrapper.addEventListener('click', (e) => { e.stopPropagation(); planePress = null; focusFlightInLog(flight.num); });
 
     flight.marker = marker;
     flight.el = wrapper;
@@ -695,6 +696,32 @@ function releaseTracking(silent, keepCard) {
 let lastAnimTime = performance.now();
 let lastRouteGeoJsonSync = 0;
 
+// A press that starts on an aircraft but ends beside it (it moves fast just after take-off, or the finger
+// slides a little) still selects that aircraft. The click it leaves on the map must not open the airport
+// underneath, nor show its hover label or deselect the aircraft again.
+let planePress = null;
+function planePressStart(e, num, el) {
+    e.stopPropagation();
+    planePress = { num, el, t: performance.now(), x: e.clientX, y: e.clientY };
+    if (typeof clearAirportHover === 'function') clearAirportHover();
+}
+document.addEventListener('pointerup', (e) => {
+    const pp = planePress; if (!pp || pp.done) return;
+    if (performance.now() - pp.t > 800 || Math.hypot(e.clientX - pp.x, e.clientY - pp.y) > 40) { planePress = null; return; }
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (under && pp.el.contains(under)) return;               // released on the aircraft: its own click selects it
+    pp.done = true;
+    if (activePlaneMarkers[pp.num]) focusFlightInLog(pp.num);
+}, true);
+// True (once per DOM event) when a map click is only the tail of a press on an aircraft
+function clickFromPlanePress(ev) {
+    if (ev && ev._planePress !== undefined) return ev._planePress;
+    const hit = !!(planePress && performance.now() - planePress.t < 1000);
+    if (hit) planePress = null;
+    if (ev) ev._planePress = hit;
+    return hit;
+}
+
 function animateActivePlanes(now) {
     const dtSec = Math.min(0.1, Math.max(0.001, (now - lastAnimTime) / 1000));
     lastAnimTime = now;
@@ -702,13 +729,18 @@ function animateActivePlanes(now) {
     const planes = Object.values(activePlaneMarkers);
     let anyMoved = false;
     let anyLandedThisFrame = false;
+    // While flying along, the whole game runs on the fly-along's clock: real time (1×), 4× or 16×.
+    // The game normally runs about 43× faster than real aircraft; that comes back when the fly-along ends.
+    const fa = typeof isFlyingAlong === 'function' && isFlyingAlong();
+    const timeScale = fa ? flyAlong.speed * CONSTANT_GROUND_SPEED_KT / (CONSTANT_NM_PER_SECOND * 3600) : 1;
 
     for (let i = 0; i < planes.length; i++) {
         const p = planes[i];
         if (p.landed) continue;
 
         anyMoved = true;
-        p.flownDistNm += (p.nmps || CONSTANT_NM_PER_SECOND) * dtSec;
+        if (fa && p.num === flyAlong.num) p.flownDistNm = faRouteNm();   // the aircraft flown along is where the fly-along is
+        else p.flownDistNm += (p.nmps || CONSTANT_NM_PER_SECOND) * dtSec * timeScale;
 
         if (p.flownDistNm >= p.totalDistNm) {
             p.flownDistNm = p.totalDistNm;

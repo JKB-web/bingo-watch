@@ -12,6 +12,15 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-04.3', img: 'img/news/2026-12-04-3.webp',
+      da: { t: 'Hele spillet i flyets tid – og taxi til standpladsen', p: [
+          'Når du <b>flyver med et fly</b>, går hele spillet nu i samme tid som flyet: i virkelig tid, eller 4× og 16× hvis du skruer op. Alle de andre fly følger med. Når du afslutter, kører spillet igen i sit normale tempo.',
+          'Efter landingen taxier flyet til en standplads og parkerer. Taxiveje og standpladser kommer fra OpenStreetMap; findes de ikke, er taxien simuleret – og det står der.',
+          'Rettet: når man trykkede på et fly lige efter start (især på telefon), kunne lufthavnens kort eller et lille lufthavnsmærke dukke op ved siden af flyet. Nu vælges kun flyet.'] },
+      en: { t: 'The whole game on the aircraft\'s clock – and taxi to the stand', p: [
+          'When you <b>fly along</b>, the whole game now runs on the aircraft\'s clock: real time, or 4× and 16× if you speed up. All the other aircraft follow. When you exit, the game runs at its normal pace again.',
+          'After landing the aircraft taxis to a stand and parks. Taxiways and stands come from OpenStreetMap; where there are none, the taxi is simulated – and it says so.',
+          'Fixed: pressing an aircraft just after take-off (especially on a phone) could open the airport card or a small airport label next to it. Now only the aircraft is selected.'] } },
     { id: '2026-12-04.2', img: 'img/news/2026-12-04-2.webp',
       da: { t: 'Fem kameraer, den rigtige sol og andre fly', p: [
           '<b>Flyv med flyet</b> har fået fem kameraer: bag flyet, cockpit, vinduesplads, fra siden og frit kamera. Skift med tasterne 1–5 eller kamera-knappen, og træk for at dreje rundt om flyet.',
