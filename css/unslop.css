@@ -387,6 +387,16 @@ body:not(.fly-along) #fly-mist { display: none; }
     background: rgba(12, 18, 28, 0.6); border-radius: 4px; translate: -50% 0; }
 #fly-hud .fh-tfc > div::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 14px; background: rgba(255,255,255,0.6); }
 /* cockpit window frame; it turns with the aircraft's bank */
+/* places on the ground with their distance, on a thin stem down to the spot */
+#fly-hud .fh-poi { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#fly-hud .fh-poi > div { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding-bottom: 30px; white-space: nowrap;
+    font-size: 12px; font-weight: 500; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.85), 0 0 1px rgba(0,0,0,0.9); }
+#fly-hud .fh-poi > div span::after { content: ''; display: inline-block; width: 1px; height: 13px; margin-left: 6px; vertical-align: -2px; background: rgba(255,255,255,0.75); }
+#fly-hud .fh-poi > div b { font-size: 11.5px; font-weight: 600; }
+#fly-hud .fh-poi > div::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 1px; height: var(--stem, 25px); background: linear-gradient(rgba(255,255,255,0.85), rgba(255,255,255,0.25)); }
+#fly-hud .fh-poi > div::before { content: ''; position: absolute; left: 50%; bottom: -3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; border: 1.5px solid #7dd3fc; box-shadow: 0 0 2px rgba(0,0,0,0.6); }
+#fly-hud .fh-poi .k-airport span { color: #bae6fd; } #fly-hud .fh-poi .k-peak span::before { content: '▲ '; font-size: 9px; }
+#fly-hud .fh-poi .k-city span { font-size: 13px; font-weight: 600; }
 #fly-hud .fh-cockpit { position: absolute; inset: 0; display: none; overflow: hidden; z-index: -1; }
 #fly-hud .fh-cockpit svg { position: absolute; inset: -14%; width: 128%; height: 128%; display: block; transform: rotate(var(--fh-bank, 0deg)); }
 body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
@@ -409,6 +419,7 @@ body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
     #fly-hud .fh-alt em { left: 14px; } #fly-hud .fh-spd em { right: 20px; } #fly-hud .fh-spd .fh-box { right: 8px; }
     #fly-hud .fh-spd .fh-sub span, #fly-hud .fh-tape > small { display: none; } #fly-hud .fh-selalt { font-size: 11.5px; padding: 1px 5px; } #fly-hud .fh-sub { max-width: 64px; }
     #fly-hud .fh-ptr { font-size: 9px; left: 2px; right: 2px; }
+    #fly-hud .fh-alt .fh-sub { max-width: none; padding: 1px 4px; } #fly-hud .fh-alt .fh-sub b { font-size: 10px; white-space: nowrap; }
     #fly-hud .fh-nd { left: 6px; top: auto; bottom: 40px; width: 158px; padding: 6px; gap: 4px; } #fly-hud .fh-nd-key, #fly-hud .fh-nd-top b small { display: none; }
     #fly-hud .fh-sel { gap: 3px; } #fly-hud .fh-sel b { font-size: 11px; padding: 0 4px; } #fly-hud .fh-sel small { font-size: 8.5px; }
     #fly-hud .fh-nd-top { font-size: 10px; } #fly-hud .fh-nd-top .fh-xtk { padding: 1px 5px; font-size: 9.5px; }

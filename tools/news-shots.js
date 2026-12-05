@@ -44,6 +44,17 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-05.1': async (b) => {
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 60); await sleep(1500);
+    await pg.evaluate(() => { const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 300 && q.ac.cat === 'narrow')[0] || Object.values(activePlaneMarkers).find(q => !q.landed);
+      p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(6000);
+    await pg.evaluate(() => { const P = flyAlong.path; faJumpTo(P.sTouch - 8); let best = -90;      // on the approach, the sun about 40° up
+      for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, st = faState(flyAlong.s), el = sunAltitude(st.lat, st.lon, sunPosition(new Date(t))); if (el <= 40 && el > best) { best = el; flyAlong.timeOverride = t; } } });
+    await sleep(16000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-04.6': async (b) => {
     const { ctx, pg } = await open(b, DESK);
     await start(pg); await draw(pg, 60); await sleep(1500);

@@ -335,7 +335,9 @@ uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uEye; uniform vec3 uSky; u
 uniform vec3 uBody; uniform vec3 uBelly; uniform vec3 uTail; uniform vec3 uTail2; uniform vec3 uCheat; uniform vec3 uEng; uniform vec3 uTitle;
 uniform float uStyle; uniform float uFinStyle; uniform vec4 uFin; uniform float uWin; uniform float uText; uniform sampler2D uTexT;
 uniform vec4 uWinP; uniform vec4 uDeck; uniform vec4 uTitleB; uniform vec4 uDoors; uniform vec2 uDoorA; uniform vec4 uWS; uniform vec4 uCDoor; uniform float uNDoor;
+uniform float uShadowA;
 void main() {
+  if (uShadowA > 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, uShadowA); return; }   // the aircraft's shadow on the ground
   int part = int(vAux.x + 0.5);
   vec3 base = vec3(0.93, 0.94, 0.95); float spec = 0.35;
   if (part == 0) {                                   // fuselage
@@ -379,6 +381,8 @@ void main() {
       if (y > y0 && y < y1) { float u = (y - y0) / (y1 - y0); if (a < 0.0) u = 1.0 - u; base = mix(base, uTitle, texture2D(uTexT, vec2(u, v * 0.5)).a); }
       if (y > r0 && y < r1) { float u = (y - r0) / (r1 - r0); if (a < 0.0) u = 1.0 - u; base = mix(base, vec3(0.15, 0.17, 0.2), texture2D(uTexT, vec2(u, 0.5 + v * 0.5)).a); }
     }
+    // panel seams: frames around the fuselage and a lap joint along it (very faint, like a real skin)
+    if (abs(fract(y / 2.55) - 0.5) > 0.493 || abs(aa - 1.05) < 0.006) base *= 0.94;
   } else if (part == 1) {                           // wing: slat line, spoiler panels and the aileron on the upper surface
     base = vec3(0.80, 0.82, 0.85); spec = 0.55;
     float u = vAux.y, sp = vAux.z;
@@ -408,8 +412,12 @@ void main() {
   float dif = max(dot(n, uSun), 0.0);
   vec3 amb = mix(uGround, uSky, n.z * 0.5 + 0.5);
   vec3 h = normalize(uSun + v); float sp = pow(max(dot(n, h), 0.0), 48.0) * spec;
-  float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.18;
-  vec3 col = base * (amb * 0.62 + dif * uSunCol * 0.78) + uSunCol * sp + uSky * rim;
+  float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+  // glossy paint mirrors the sky above and the ground below (strongest at grazing angles); a broad sheen besides the sharp highlight
+  vec3 r = reflect(-v, n); vec3 env = mix(uGround * 1.1, uSky * 1.15, smoothstep(-0.25, 0.35, r.z));
+  float sheen = pow(max(dot(n, h), 0.0), 8.0) * 0.12 * spec;
+  float ao = mix(0.82, 1.0, smoothstep(-0.9, 0.2, n.z));            // the underside sits in its own shade
+  vec3 col = base * (amb * 0.6 * ao + dif * uSunCol * 0.8) + uSunCol * (sp + sheen) + env * (0.08 + 0.32 * fres) * (0.4 + spec * 0.6);
   gl_FragColor = vec4(col * uDim, 1.0);
 }`;
     const VS_SPR = `
@@ -422,35 +430,59 @@ void main() { vUV = aCorner * 0.5 + 0.5; vCol = aCol; vTex = aTex;
 precision mediump float;
 varying vec2 vUV; varying vec4 vCol; varying float vTex; uniform sampler2D uTex;
 void main() {
-  vec2 uv = vec2((vUV.x + floor(vTex + 0.5)) / 3.0, vUV.y);
-  float a = texture2D(uTex, uv).a;
   int t = int(vTex + 0.5);
+  vec4 tx = texture2D(uTex, vec2((vUV.x + floor(vTex + 0.5)) / 7.0, 1.0 - vUV.y));
+  float a = tx.a;
   vec3 c = vCol.rgb;
-  if (t == 0) c *= mix(0.74, 1.04, vUV.y);           // clouds: darker underneath
-  gl_FragColor = vec4(c * a * vCol.a, a * vCol.a * (t == 1 ? 0.0 : 1.0));   // glows are additive
+  if (t <= 3 || t == 6) c *= tx.rgb;                  // clouds: shading baked into the puff (lobes lit from above)
+  gl_FragColor = vec4(c * a * vCol.a, a * vCol.a * (t == 4 ? 0.0 : 1.0));   // glows are additive
 }`;
-
-    // Texture atlas: [cloud puff | glow | propeller blur]
+    // Texture atlas, 7 slots: [cumulus puff ×3 | puff with a flat base | glow | propeller blur | cirrus streak]
+    // A puff is a cauliflower of round lobes with ragged edges; each lobe is shaded as a ball lit from above and in front.
+    const TX = { glow: 4, prop: 5, cirrus: 6 };
     function atlas() {
-        const N = 128, cv = document.createElement('canvas'); cv.width = N * 3; cv.height = N;
-        const g = cv.getContext('2d'), img = g.createImageData(N * 3, N), rnd = typeof mulberry32 === 'function' ? mulberry32(7) : Math.random;
+        const N = 128, S = 7, cv = document.createElement('canvas'); cv.width = N * S; cv.height = N;
+        const g = cv.getContext('2d'), img = g.createImageData(N * S, N), rnd = typeof mulberry32 === 'function' ? mulberry32(7) : Math.random;
         const grid = Array.from({ length: 17 * 17 }, () => rnd()), vn = (x, y) => {
             const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, s = t => t * t * (3 - 2 * t);
             const at = (i, j) => grid[((j % 16) + 16) % 16 * 17 + ((i % 16) + 16) % 16];
             return (at(xi, yi) * (1 - s(xf)) + at(xi + 1, yi) * s(xf)) * (1 - s(yf)) + (at(xi, yi + 1) * (1 - s(xf)) + at(xi + 1, yi + 1) * s(xf)) * s(yf);
         };
+        const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.1, y * 2.1) * 0.3 + vn(x * 4.3, y * 4.3) * 0.2;
+        const put = (slot, x, y, sh, a) => { const i = (y * N * S + x + slot * N) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(Math.min(1, sh) * 255); img.data[i + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255); };
+        const Lx = 0.25, Ly = 0.72, Lz = 0.65, Ll = Math.hypot(Lx, Ly, Lz);
+        for (let v = 0; v < 4; v++) {
+            const flat = v === 3, lobes = [{ x: 0, y: flat ? 0.02 : 0, r: 0.5 }];
+            for (let k = 0; k < 7; k++) {
+                const ang = rnd() * Math.PI * 2, d = 0.18 + rnd() * 0.24, ly = Math.sin(ang) * d;
+                lobes.push({ x: Math.cos(ang) * d, y: flat ? Math.abs(ly) * 0.9 + 0.04 : ly, r: 0.26 + rnd() * 0.16 });
+            }
+            for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+                const px = (x - N / 2) / (N / 2), py = -(y - N / 2) / (N / 2), n = fbm(x / 12 + v * 5, y / 12 + v * 3);
+                let a = 0, best = -9, sh = 0.75;
+                for (const l of lobes) {
+                    const d = Math.hypot(px - l.x, py - l.y) / l.r, dn = d + (n - 0.5) * 0.42 * (0.6 + 0.4 * d);
+                    a = Math.max(a, Math.min(1, (1 - dn) * 1.9));
+                    if (d < 1) { const nz = Math.sqrt(1 - d * d), front = l.r * nz + l.y * 0.25;
+                        if (front > best) { best = front; const nx = (px - l.x) / l.r, ny = (py - l.y) / l.r; sh = 0.8 + 0.3 * Math.max(0, (nx * Lx + ny * Ly + nz * Lz) / Ll); } }
+                }
+                if (flat) { a *= Math.min(1, Math.max(0, (py + 0.3) / 0.12)); sh *= 0.86 + 0.14 * Math.min(1, Math.max(0, (py + 0.3) / 0.5)); }
+                a *= 1 - Math.min(1, Math.max(0, (Math.hypot(px, py) - 0.88) / 0.12));
+                put(v, x, y, sh * (0.94 + n * 0.08), a);
+            }
+        }
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
             const dx = (x - N / 2) / (N / 2), dy = (y - N / 2) / (N / 2), d = Math.hypot(dx, dy);
-            const n = vn(x / 16, y / 16) * 0.55 + vn(x / 8, y / 8) * 0.3 + vn(x / 4, y / 4) * 0.15;
-            const cloud = Math.max(0, Math.min(1, (1 - d * (0.82 + n * 0.5)) * 2.2)) * (0.75 + n * 0.25);
-            const glow = Math.max(0, 1 - d); const prop = d < 1 ? (0.18 + 0.12 * Math.cos(Math.atan2(dy, dx) * 6)) * (d > 0.15 ? 1 : 0) * (1 - Math.pow(d, 8)) : 0;
-            [cloud, glow * glow * glow, prop].forEach((v, k) => { const i = (y * N * 3 + x + k * N) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(v * 255); });
+            const glow = Math.max(0, 1 - d), prop = d < 1 ? (0.18 + 0.12 * Math.cos(Math.atan2(dy, dx) * 6)) * (d > 0.15 ? 1 : 0) * (1 - Math.pow(d, 8)) : 0;
+            put(TX.glow, x, y, 1, glow * glow * glow); put(TX.prop, x, y, 1, prop);
+            const streak = Math.exp(-Math.pow(dy * 2.6 + (vn(x / 20, 3) - 0.5) * 0.8, 2)) * Math.pow(fbm(x / 26, y / 3.5), 1.6) * 1.8 * (1 - Math.pow(Math.min(1, Math.abs(dx)), 3));
+            put(TX.cirrus, x, y, 0.96 + 0.04 * fbm(x / 9, y / 9), streak * (d < 1.35 ? 1 : 0));
         }
         g.putImageData(img, 0, 0);
         return cv;
     }
 
-    let canvas = null, gl = null, progM = null, progS = null, tex = null, sprBuf = null, sprIdx = null;
+    let canvas = null, gl = null, progM = null, progS = null, tex = null, sprBuf = null, sprIdx = null, minmax = null, lastShadow = 0;
     const meshes = {};
     function compile(vs, fs) {
         const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
@@ -466,7 +498,7 @@ void main() {
         try {
             gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true });
             if (!gl) return false;
-            progM = compile(VS_MESH, FS_MESH); progS = compile(VS_SPR, FS_SPR);
+            progM = compile(VS_MESH, FS_MESH); progS = compile(VS_SPR, FS_SPR); minmax = gl.getExtension('EXT_blend_minmax');
             tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas());
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -493,13 +525,16 @@ void main() {
     // ---------- clouds: three layers anchored to the ground, generated from the position (same clouds every time) ----------
     // How cloudy each layer is comes from the weather (cloud cover low/mid/high, 0–100 %) when known, otherwise simulated.
     // Heights are metres above the ground: low cumulus, mid-level banks, high thin cirrus.
+    // Each cloud is built from many puffs: a flat, darker base and a dome of sunlit lobes on top (cumulus); mid-level clouds are
+    // wider and flatter, the high ones thin streaks of cirrus.
     const LAYERS = [
-        { k: 'low', cell: 0.06, range: 8, base: [650, 1600], size: [320, 720], n: [4, 9], vs: 0.9, alpha: 0.92, sim: (i, j) => 0.12 + 0.55 * hash(Math.floor(i / 9), Math.floor(j / 9), 3) },
-        { k: 'mid', cell: 0.12, range: 5, base: [3300, 5200], size: [800, 1500], n: [5, 9], vs: 0.3, alpha: 0.72, sim: (i, j) => 0.1 * hash(Math.floor(i / 5), Math.floor(j / 5), 8) },
-        { k: 'high', cell: 0.2, range: 3, base: [8400, 10400], size: [2000, 3800], n: [3, 6], vs: 0.08, alpha: 0.3, sim: (i, j) => 0.3 * hash(Math.floor(i / 3), Math.floor(j / 3), 9) }
+        { k: 'low', cell: 0.06, range: 8, base: [650, 1600], size: [300, 650], n: [12, 30], vs: 1.0, alpha: 0.95, kind: 'cu', sim: (i, j) => 0.12 + 0.55 * hash(Math.floor(i / 9), Math.floor(j / 9), 3) },
+        { k: 'mid', cell: 0.12, range: 5, base: [3300, 5200], size: [800, 1500], n: [8, 16], vs: 0.28, alpha: 0.78, kind: 'sc', sim: (i, j) => 0.1 * hash(Math.floor(i / 5), Math.floor(j / 5), 8) },
+        { k: 'high', cell: 0.2, range: 3, base: [8400, 10400], size: [2000, 3800], n: [3, 6], vs: 0.05, alpha: 0.42, kind: 'ci', sim: (i, j) => 0.3 * hash(Math.floor(i / 3), Math.floor(j / 3), 9) }
     ];
     const cloudCache = new Map(); let cloudVer = null;
     function hash(i, j, k) { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+    // puffs: { lat, lon, ox, oy (m east/north of the cloud's centre), z (m above ground), s (half size), a, hi, tex, hf (0 base … 1 top), d: direction from the cloud's middle }
     function cellClouds(L, li, i, j, wx) {
         const key = li + ':' + i + ',' + j; let c = cloudCache.get(key); if (c) return c;
         c = [];
@@ -509,11 +544,16 @@ void main() {
             const h = k => hash(i, j, k + li * 131);
             const lat = (j + h(2)) * L.cell, lon = (i + h(4)) * L.cell / Math.max(0.3, Math.cos(lat * Math.PI / 180));
             const base = L.base[0] + h(5) * (L.base[1] - L.base[0]), size = L.size[0] + h(6) * (L.size[1] - L.size[0]);
-            const n = Math.round((L.n[0] + h(7) * (L.n[1] - L.n[0])) * (0.6 + cover * 0.8));
+            const n = Math.round((L.n[0] + h(7) * (L.n[1] - L.n[0])) * (0.6 + cover * 0.8)), spread = size * (1.1 + cover * 0.7), top = size * (0.5 + 1.1 * L.vs);
             for (let k = 0; k < n; k++) {
-                const a = h(10 + k) * Math.PI * 2, d = h(30 + k) * size * (1.4 + cover), up = h(50 + k);
-                c.push({ lat, lon, ox: Math.cos(a) * d, oy: Math.sin(a) * d, z: base + up * size * L.vs, s: size * (0.75 + 0.5 * h(70 + k)) * (1 - up * 0.3), a: L.alpha, hi: li === 2 });
+                const ang = h(10 + k) * Math.PI * 2, r = Math.sqrt(h(30 + k)) * spread, dome = 1 - r / spread, ox = Math.cos(ang) * r, oy = Math.sin(ang) * r;
+                if (L.kind === 'ci') { c.push({ lat, lon, ox: ox * 1.6, oy: oy * 1.6, z: base + h(50 + k) * 300, s: size * (0.8 + 0.5 * h(70 + k)), a: L.alpha, hi: true, tex: TX.cirrus, hf: 1, d: [0, 0, 1] }); continue; }
+                const zr = L.kind === 'cu' ? size * 0.12 + dome * top * (0.35 + 0.65 * h(50 + k)) : h(50 + k) * top * 0.5;
+                const s = size * (L.kind === 'cu' ? 0.55 + 0.45 * dome : 0.6) * (0.8 + 0.4 * h(70 + k)), hf = Math.min(1, zr / (top * 0.9));
+                const dz = zr - top * 0.4, dl = Math.hypot(ox, oy, dz) || 1;
+                c.push({ lat, lon, ox, oy, z: base + zr, s, a: L.alpha, hi: false, tex: hf < 0.22 ? 3 : Math.floor(h(90 + k) * 3), hf, d: [ox / dl, oy / dl, dz / dl] });
             }
+            c.sort((p, q) => p.z - q.z);
         }
         if (cloudCache.size > 6000) cloudCache.clear();
         cloudCache.set(key, c); return c;
@@ -574,7 +614,7 @@ void main() {
         gl.uniform1f(progM.loc('uStyle'), Lv.style); gl.uniform1f(progM.loc('uFinStyle'), Lv.fin); gl.uniform1f(progM.loc('uWin'), Lv.cargo ? 0 : 1);
         gl.uniform1f(progM.loc('uText'), text && texT ? 1 : 0);
     }
-    function drawMesh(m, vp, model, eye, gear, flap, flapExt, Lv, text) {
+    function drawMesh(m, vp, model, eye, gear, flap, flapExt, Lv, text, shadowA) {
         const attr = (n, buf, size) => { const l = progM.loc(n); if (l < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); };
         attr('aPos', m.bPos, 3); attr('aNrm', m.bNrm, 3); attr('aAux', m.bAux, 3);
         gl.uniformMatrix4fv(progM.loc('uMVP'), false, M4.mul(vp, model)); gl.uniformMatrix4fv(progM.loc('uModel'), false, model);
@@ -585,6 +625,7 @@ void main() {
         gl.uniform4fv(progM.loc('uDoors'), Lv.cargo ? [sh.doors[0], sh.doors[1], 1, sh.doors[3]] : sh.doors); gl.uniform2fv(progM.loc('uDoorA'), sh.doorA); gl.uniform4fv(progM.loc('uWS'), sh.ws); gl.uniform4fv(progM.loc('uCDoor'), sh.cdoor); gl.uniform1f(progM.loc('uNDoor'), sh.ndoor);
         setLivery(Lv, text);
         gl.uniform1f(progM.loc('uGear'), gear); gl.uniform1f(progM.loc('uFlap'), flap); gl.uniform1f(progM.loc('uFlapExt'), flapExt);
+        gl.uniform1f(progM.loc('uShadowA'), shadowA || 0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bIdx); gl.drawElements(gl.TRIANGLES, gear > 0.03 ? m.idx.length : m.gearIdx, gl.UNSIGNED_SHORT, 0);
         ['aPos', 'aNrm', 'aAux'].forEach(n => { const l = progM.loc(n); if (l >= 0) gl.disableVertexAttribArray(l); });
     }
@@ -613,6 +654,16 @@ void main() {
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texT || tex); gl.uniform1i(progM.loc('uTexT'), 1); gl.activeTexture(gl.TEXTURE0);
         const gear = st.gear === undefined ? 0 : st.gear;
         if (!st.noModel) drawMesh(m, vp, model, eye, gear, st.flap || 0, st.flapExt || 0, Lv, !!st.titles);
+        // shadow on the ground near the runway: the model squashed onto the ground along the sun's rays, drawn once (depth test keeps overlaps from darkening)
+        const zg = Math.min((st.toVis || (z => z))(st.groundM || 0) - st.visAlt, -m.gearDrop), sz = Math.max(0.2, sun[2]), shA = 0.42 * Math.max(0, 1 - (-zg - m.gearDrop) / 250) * smooth(3, 12, Lt.el) * (1 - night);
+        // (alpha = max of what is there and the shadow, so overlapping parts of the model never darken twice)
+        lastShadow = !st.noModel && minmax ? shA : 0;
+        if (!st.noModel && shA > 0.01 && minmax) {
+            const S = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, -sun[0] / sz, -sun[1] / sz, 0, 0, sun[0] / sz * zg, sun[1] / sz * zg, zg + 0.05, 1]);
+            gl.enable(gl.BLEND); gl.blendEquationSeparate(gl.FUNC_ADD, minmax.MAX_EXT); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+            drawMesh(m, M4.mul(vp, S), model, eye, gear, st.flap || 0, st.flapExt || 0, Lv, false, shA);
+            gl.blendEquation(gl.FUNC_ADD); gl.depthMask(true); gl.disable(gl.BLEND);
+        }
         const labels = [], tfc = [];
         (st.traffic || []).forEach(t => {
             const dist = Math.hypot(t.x - eye[0], t.y - eye[1], t.z - eye[2]);
@@ -630,6 +681,7 @@ void main() {
         if (cloudVer !== st.wxVer) { cloudCache.clear(); cloudVer = st.wxVer; }
         let mist = 0;
         const ground = st.groundM || 0, toVis = st.toVis || (z => z);
+        const sunEN = [sun[0] * Math.cos(cb) + sun[1] * Math.sin(cb), -sun[0] * Math.sin(cb) + sun[1] * Math.cos(cb), sun[2]], SHADE = [0.74, 0.78, 0.86];
         LAYERS.forEach((Ly, li) => {
             const ci = Math.floor(st.lon * cosL / Ly.cell), cj = Math.floor(st.lat / Ly.cell), R = Ly.range;
             for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
@@ -640,8 +692,10 @@ void main() {
                     if (c.a > 0.5) mist = Math.max(mist, 1 - dist / (c.s * 0.85));
                     if (dist > 60000 || (dx * view[2] + dy * view[6] + dz * view[10]) > c.s) continue;      // behind the camera
                     const far = Math.min(1, Math.max(0, (dist - 18000) / 36000)), near = Math.min(1, Math.max(0, (dist - c.s * 0.6) / (c.s * 1.2)));
-                    const col = (c.hi ? cloudC.map(v => Math.min(1, v * 0.95 + 0.05)) : cloudC).map((v, k) => v * (1 - far * 0.7) + fogC[k] * far * 0.7);
-                    spr.push([fx, fy, z, c.s, ...col, c.a * (1 - far) * near, 0, dist]);
+                    // sunlit side and top bright, base and shadow side blue-grey (from the sky colour)
+                    const lit = c.d[0] * sunEN[0] + c.d[1] * sunEN[1] + c.d[2] * sunEN[2], f = Math.max(0, Math.min(1, 0.4 + 0.5 * c.hf + 0.3 * lit));
+                    const col = cloudC.map((v, k) => { const sh = v * SHADE[k] * 0.8 + Lt.sky[k] * 0.2 * v, x = c.hi ? v : sh + (v - sh) * f; return x * (1 - far * 0.7) + fogC[k] * far * 0.7; });
+                    spr.push([fx, fy, z, c.s, ...col, c.a * (1 - far) * near, c.tex, dist]);
                 }
             }
         });
@@ -656,14 +710,14 @@ void main() {
         const blink = (period, on, ofs) => ((st.t + ofs) % period) < on;
         const glowK = 1 + night * 0.9;
         const lights = (mm, mat, scale, own) => {
-            const L = (p, size, c, a) => { const q = M4.apply(mat, p); spr.push([q[0], q[1], q[2], size * scale * glowK, ...c, a, 1, sd(q)]); };
+            const L = (p, size, c, a) => { const q = M4.apply(mat, p); spr.push([q[0], q[1], q[2], size * scale * glowK, ...c, a, TX.glow, sd(q)]); };
             L(mm.tips.r, 1.6, [0.2, 1, 0.35], 1); L(mm.tips.l, 1.6, [1, 0.15, 0.12], 1); L(mm.tail, 1.3, [1, 1, 1], 0.9);
             if (blink(1.2, 0.08, own ? 0 : 0.37)) { L(mm.tips.r, 4.2, [1, 1, 1], 1); L(mm.tips.l, 4.2, [1, 1, 1], 1); }
             if (blink(1.0, 0.15, own ? 0.5 : 0.11)) { L(mm.top, 2.6, [1, 0.12, 0.08], 1); L(mm.belly, 2.6, [1, 0.12, 0.08], 1); }
             return L;
         };
         if (!st.noModel) {
-            m.props.forEach(pp => { const p = M4.apply(model, pp); spr.push([p[0], p[1], p[2], m.S.er * 2.4, 0.15, 0.16, 0.18, 0.75, 2, sd(p)]); });
+            m.props.forEach(pp => { const p = M4.apply(model, pp); spr.push([p[0], p[1], p[2], m.S.er * 2.4, 0.15, 0.16, 0.18, 0.75, TX.prop, sd(p)]); });
             const L = lights(m, model, 1, true);
             if (st.lights) m.lights.forEach(p => L(p, 1.5 * (1 + night * 1.5), [1, 0.97, 0.9], 0.9));     // landing lights
             if (st.touch >= 0 && st.touch < 2.5) m.mainWheels.forEach(wp => {                          // tyre smoke at touchdown, left behind on the runway
@@ -676,15 +730,24 @@ void main() {
         }
         // traffic: lights grow with distance so they stay visible as points; contrails at cruise
         tfc.forEach(({ t, tm, dist }) => { const mm = mesh(t.cat); lights(mm, tm, Math.max(1, dist / 900), false); if (t.cruise) contrail(mm, tm, 26, 1600, 3, 0.35); });
+        // sun glint on water: the sun mirrored in the sea, where the reflected ray from the camera meets the water
+        if (st.glint && st.sunDir && Lt.el > 2) {
+            const zg = toVis(ground) - st.visAlt, l = Math.hypot(sd0[0], sd0[1], sd0[2]), r = [sd0[0] / l, sd0[1] / l, -sd0[2] / l];
+            if (r[2] < -0.02 && zg < eye[2]) {
+                const t = (zg - eye[2]) / r[2], p = [eye[0] + r[0] * t, eye[1] + r[1] * t, zg + 2], a = Lt.day * smooth(2, 10, Lt.el);
+                spr.push([...p, t * 0.05, ...Lt.sunCol, 0.9 * a, TX.glow, t]);
+                spr.push([...p, t * 0.2, ...Lt.sunCol.map(v => v * 0.8), 0.32 * a, TX.glow, t + 1]);
+            }
+        }
         // the sun (a glow in the sky) and stars at night, far away in the direction they are seen
         if (Lt.el > -2 && st.sunDir) {
             const R = 120000, p = [eye[0] + sd0[0] * R, eye[1] + sd0[1] * R, eye[2] + sd0[2] * R], a = smooth(-2, 1, Lt.el);
-            spr.push([...p, 5200, 1, 0.95 - (1 - Lt.day) * 0.3, 0.85 - (1 - Lt.day) * 0.5, a, 1, R]);
-            spr.push([...p, 26000, 1, 0.85 - (1 - Lt.day) * 0.25, 0.6 - (1 - Lt.day) * 0.35, a * 0.35, 1, R + 1]);
+            spr.push([...p, 5200, 1, 0.95 - (1 - Lt.day) * 0.3, 0.85 - (1 - Lt.day) * 0.5, a, TX.glow, R]);
+            spr.push([...p, 26000, 1, 0.85 - (1 - Lt.day) * 0.25, 0.6 - (1 - Lt.day) * 0.35, a * 0.35, TX.glow, R + 1]);
         }
         if (night > 0.05) STARS.forEach(s => {
             const az = (s.az - st.camBrg) * Math.PI / 180, e = s.el * Math.PI / 180, R = 140000;
-            spr.push([eye[0] + Math.sin(az) * Math.cos(e) * R, eye[1] + Math.cos(az) * Math.cos(e) * R, eye[2] + Math.sin(e) * R, 330 + s.b * 260, 0.9, 0.93, 1, night * s.b, 1, R + 2]);
+            spr.push([eye[0] + Math.sin(az) * Math.cos(e) * R, eye[1] + Math.cos(az) * Math.cos(e) * R, eye[2] + Math.sin(e) * R, 330 + s.b * 260, 0.9, 0.93, 1, night * s.b, TX.glow, R + 2]);
         });
         if (!spr.length) return { mist, labels };
         spr.sort((a, b) => b[9] - a[9]);
@@ -719,5 +782,8 @@ void main() {
     }
     // size of a model (vertices must stay below 65536: the index buffer is 16-bit)
     function stats(key) { const m = buildMesh(key); return { verts: m.pos.length / 3, tris: m.idx.length / 3, L: m.S.L, span: m.S.span, gearDrop: m.gearDrop, cargoDoor: m.shade.cdoor[1] > 0, noseDoor: m.shade.ndoor !== 0 }; }
-    return { init, render, clear, framing, gearDrop, bodyPoint, light, livery, LIVERIES, SHAPES, TYPES, shapeOf, modelKey, stats, get canvas() { return canvas; }, get ok() { return !!gl; } };
+    // the puffs of one cloud cell (layer 0 low, 1 mid, 2 high), with a fixed cloud cover 0–100 % – for checking the cloud shapes
+    function cloudCell(li, i, j, cover) { const L = LAYERS[li]; return cellClouds(L, li + 10, i, j, () => ({ [L.k]: cover })); }
+    return { init, render, clear, framing, gearDrop, bodyPoint, light, livery, LIVERIES, SHAPES, TYPES, shapeOf, modelKey, stats, cloudCell, TX,
+        get canvas() { return canvas; }, get ok() { return !!gl; }, get shadow() { return lastShadow; } };
 })();

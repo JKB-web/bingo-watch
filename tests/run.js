@@ -398,9 +398,34 @@ let browser;
       const s0 = flyAlong.s; await w(600);
       const cruise = inst();
       const P0 = flyAlong.path; faJumpTo(P0.sTouch - 1.5); await until(() => Math.abs(flyAlong.n1 - faN1Target(faState(flyAlong.s))) < 0.5, 8000); await w(300);
-      const appr = inst(); faJumpTo(s0); await w(600);
+      const appr = inst();
+      // the shadow on the ground: shown by day close to the runway, not at height
+      let best = -90; for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, sa = faState(flyAlong.s), el = sunAltitude(sa.lat, sa.lon, sunPosition(new Date(t))); if (el > best) { best = el; flyAlong.timeOverride = t; } }
+      const tot0 = p.totalDistNm; p.totalDistNm = Infinity;          // just above the runway, without the game landing the flight
+      faJumpTo(P0.sTouch - 0.15); await w(400); const shadowLow = FA3D.shadow;
+      faJumpTo(s0); await w(600); const shadowHigh = FA3D.shadow; flyAlong.timeOverride = null; p.totalDistNm = tot0;
       const scenery = { roads: !!map.getLayer('flyalong-roads'), buildings: (map.getLayer('flyalong-buildings') || {}).type === 'fill-extrusion', water: !!map.getLayer('flyalong-water'),
         src: (map.getSource('flyalong-omt') || {}).type, zoom: map.getSource('flyalong-sat').maxzoom, credit: /OpenFreeMap/.test((document.querySelector('.fa-credit') || {}).textContent || '') };
+      // more detail: cumulus clouds built from many puffs (flat base, dome on top), water with ripples and sun glint, the shadow, place names
+      const cells = li => Array.from({ length: 12 }, (_, i) => FA3D.cloudCell(li, i, 4, 90)).sort((a, b) => b.length - a.length)[0];
+      const cu = cells(0), ci = cells(2), baseZ = Math.min(...cu.map(q => q.z));
+      const clouds = { n: cu.length, flatBase: cu.filter(q => q.tex === 3).length, top: Math.max(...cu.map(q => q.z)) - baseZ, size: Math.max(...cu.map(q => q.s)),
+        lowestFlat: cu.filter(q => q.z - baseZ < 60).every(q => q.tex === 3), cirrus: ci.length > 0 && ci.every(q => q.tex === FA3D.TX.cirrus) };
+      const realQ = map.queryRenderedFeatures, realP0 = map.project, stG = faState(flyAlong.s);
+      map.project = () => ({ x: 200, y: 300 }); map.queryRenderedFeatures = () => [{}]; flyAlong.glintAt = 0; const glintSea = faGlintCheck(stG, { el: 30, az: flyAlong.camBrg }, performance.now());
+      flyAlong.glintAt = 0; const glintHigh = faGlintCheck(stG, { el: 85, az: flyAlong.camBrg }, performance.now());
+      map.queryRenderedFeatures = () => []; flyAlong.glintAt = 0; const glintLand = faGlintCheck(stG, { el: 30, az: flyAlong.camBrg }, performance.now());
+      map.queryRenderedFeatures = realQ; map.project = realP0; flyAlong.glintAt = performance.now() + 1e6;
+      const water = { layers: !!map.getLayer('flyalong-water') && !!map.getLayer('flyalong-waves') && map.hasImage('fa-waves'), glintSea, glintHigh, glintLand };
+      // place names: the most important ahead of the aircraft, near enough for the height; none behind, none of an unknown kind, no duplicates
+      const ahead = (brg, nm) => { const g = gDest(stG.lat, stG.lon, flyAlong.camBrg + brg, nm); return { lat: g[0], lon: g[1] }; };
+      const pf = [{ kind: 'town', name: 'Testby', ...ahead(5, 3) }, { kind: 'town', name: 'Testby', ...ahead(6, 3.1) }, { kind: 'village', name: 'Lille Testrup', ...ahead(-20, 2) },
+        { kind: 'island', name: 'Testø', ...ahead(170, 2) }, { kind: 'hamlet', name: 'Gård', ...ahead(0, 1) }, { kind: 'city', name: 'Fjernby', ...ahead(0, 500) }];
+      const picked = faPoiPick(pf, { ...stG, altFt: 3000 }, flyAlong.camBrg, 6).map(o => o.name);
+      flyAlong.poi = faPoiPick(pf, { ...stG, altFt: 3000 }, flyAlong.camBrg, 6); flyAlong.poiAt = performance.now() + 1e6;
+      const realP = map.project; map.project = () => ({ x: 400, y: 400 }); faPoiLabels(stG, performance.now()); map.project = realP;
+      const poiEl = document.querySelector('#fly-hud .fh-poi > div'), poi = { picked, label: poiEl ? poiEl.textContent : '' };
+      flyAlong.poi = []; flyAlong.poiAt = 0;
       // ACARS: position report, weather, free text; answers marked simulated; a dot on the button for news while the panel is closed
       document.querySelector('#fly-hud .fh-acars-btn').click();
       const log = () => acarsLog[p.num] || [];
@@ -429,7 +454,7 @@ let browser;
       scenery.gone = !map.getLayer('flyalong-roads') && !map.getLayer('flyalong-buildings') && !map.getSource('flyalong-omt');
       const panel = (document.querySelector('#flight-focus [data-ff="acars"]') || {}).textContent || '';
       clearFlightSelection(); await w(300);
-      return { xtk, route, acars: acarsR, div, panel: /WILCO/.test(panel), inst: { cruise, appr }, scenery };
+      return { xtk, route, acars: acarsR, div, panel: /WILCO/.test(panel), inst: { cruise, appr }, scenery, clouds, water, poi, shadow: { low: +shadowLow.toFixed(2), high: shadowHigh, sun: Math.round(best) } };
     } finally { fetchTimeout = realFetch; ACARS_DELAY = delay0; } });
   check('Fly along', 'Afvigelse fra planlagt rute måles rigtigt (10 NM højre/venstre)', Math.abs(ra.xtk.right - 10) < 0.2 && Math.abs(ra.xtk.left + 10) < 0.2 && ra.xtk.on < 0.05, JSON.stringify(ra.xtk));
   check('Fly along', 'Planlagt rute og fløjet spor på jorden og på navigationsskærmen, med "på ruten"/"afviger"', ra.route.layers && ra.route.planned && ra.route.flown && ra.route.nd && /På ruten|Afviger \d/.test(ra.route.status) && /\d+ NM/.test(ra.route.range), JSON.stringify(ra.route));
@@ -441,6 +466,10 @@ let browser;
       && c.n1 > 80 && c.n1 < 86 && c.fuel > 5 && c.fuel <= 97 && /\d/.test(c.fuelT) && /^FL\d{3}$/.test(c.sel) && c.baro === 'STD' && c.gear === 0 && c.flap === 'UP' && /^\d{3}$/.test(c.crs) && /^\d{3}$/.test(c.hdg), JSON.stringify(c));
     check('Fly along', 'Instrumenter på finalen: hjul nede, fuld flaps, motor ~58 %, mindre brændstof, QNH fra METAR, indflyvningshøjde valgt', a.gear === 3 && a.flap === 'FULL' && Math.abs(a.n1 - 58) < 1
       && a.fuel < c.fuel && a.baro === 'QNH 1012' && /^\d{4,5}$/.test(a.sel) && +a.sel < 10000 && Math.abs(a.ias - a.tas) < 15 && a.mach === '', JSON.stringify(a)); }
+  check('Fly along', 'Cumulus-skyer af mange klumper: flad, mørkere bund og en kuppel ovenpå; cirrus som tynde striber', ra.clouds.n >= 12 && ra.clouds.flatBase >= 2 && ra.clouds.lowestFlat && ra.clouds.top > ra.clouds.size * 0.4 && ra.clouds.cirrus, JSON.stringify(ra.clouds));
+  check('Fly along', 'Vand med bølgemønster og solglimt kun når solens spejling rammer vand (ikke over land eller med solen højt)', ra.water.layers && ra.water.glintSea && !ra.water.glintHigh && !ra.water.glintLand, JSON.stringify(ra.water));
+  check('Fly along', 'Flyets skygge på jorden om dagen tæt ved banen, ikke i marchhøjde', ra.shadow.sun < 5 || (ra.shadow.low > 0.2 && ra.shadow.high === 0), JSON.stringify(ra.shadow));
+  check('Fly along', 'Stednavne med afstand: de vigtigste foran flyet, ingen bagud, for langt væk eller dobbelt', JSON.stringify(ra.poi.picked) === JSON.stringify(['Testby', 'Lille Testrup']) && /^Testby\d\.\d\dNM$/.test(ra.poi.label), JSON.stringify(ra.poi));
   check('Fly along', 'Landskab som i en flysimulator: veje, 3D-bygninger og vand (OpenFreeMap) på skarpere satellitbilleder, krediteret og fjernet igen', ra.scenery.roads && ra.scenery.buildings && ra.scenery.water && ra.scenery.src === 'vector' && ra.scenery.zoom === 18 && ra.scenery.credit && ra.scenery.gone, JSON.stringify(ra.scenery));
   check('Opsætning', 'Attract mode er fjernet', fa.attractGone);
   check('Fly', 'Fravælg lukker og zoomer ud', fl.closed && fl.zoom === '4.5', fl.zoom);

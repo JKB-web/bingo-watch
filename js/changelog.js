@@ -12,6 +12,17 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-05.1', img: 'img/news/2026-12-05-1.webp',
+      da: { t: 'Mere detaljeret fly, vejr og landskab', p: [
+          '<b>Skyerne</b> i Flyv med flyet er nu rigtige cumulus-skyer: bygget af mange klumper med flad, grålig bund og solbelyste toppe – plus lag i mellemhøjde og tynde cirrus højt oppe.',
+          '<b>Havet</b> er dybblåt med små bølger, og solen spejler sig i vandet, når den står foran flyet.',
+          '<b>Stednavne med afstand</b>: byer, øer, bjergtoppe og lufthavne foran flyet vises med navn og afstand i NM, som i en flysimulator.',
+          '<b>Flyet</b> har fået blank lak, der spejler himmel og jord, svage pladesamlinger – og en skygge på jorden ved start og landing.'] },
+      en: { t: 'More detailed aircraft, weather and landscape', p: [
+          'The <b>clouds</b> in Fly along are now real cumulus: built from many puffs with a flat, greyish base and sunlit tops – plus mid-level layers and thin cirrus high up.',
+          'The <b>sea</b> is deep blue with small ripples, and the sun glints on the water when it is ahead of the aircraft.',
+          '<b>Place names with distance</b>: towns, islands, peaks and airports ahead are shown with their name and distance in NM, as in a flight simulator.',
+          'The <b>aircraft</b> has glossy paint that mirrors sky and ground, faint panel seams – and a shadow on the ground at take-off and landing.'] } },
     { id: '2026-12-04.6', img: 'img/news/2026-12-04-6.webp',
       da: { t: 'Flyv med flyet ligner nu en flysimulator', p: [
           'Landskabet under flyet har fået <b>veje, 3D-bygninger og vand</b> fra OpenStreetMap oven på skarpere satellitbilleder. Om natten lyser vejene som gadelys.',

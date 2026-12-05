@@ -417,8 +417,9 @@ function faApplyDaylight(sun, force, agl) {
         // roads: asphalt by day, sodium street lights at night; buildings and water darken with the light
         if (map.getLayer('flyalong-roads')) { map.setPaintProperty('flyalong-roads', 'line-color', mix([0.42, 0.38, 0.36], [0.33, 0.34, 0.36], [1, 0.7, 0.36])); map.setPaintProperty('flyalong-roads', 'line-blur', 0.4 + 1.6 * L.night); }
         if (map.getLayer('flyalong-buildings')) map.setPaintProperty('flyalong-buildings', 'fill-extrusion-color', mix([0.72, 0.6, 0.52], [0.84, 0.81, 0.76], [0.1, 0.1, 0.12]));
-        if (map.getLayer('flyalong-water')) map.setPaintProperty('flyalong-water', 'fill-color', mix([0.2, 0.25, 0.4], [0.11, 0.3, 0.45], [0.01, 0.02, 0.05]));
-        if (map.getLayer('occ-background') && flyAlong.bg) map.setPaintProperty('occ-background', 'background-color', mix([0.24, 0.24, 0.26], [0.29, 0.35, 0.34], [0.03, 0.04, 0.05]));   // while tiles load
+        if (map.getLayer('flyalong-water')) map.setPaintProperty('flyalong-water', 'fill-color', mix([0.16, 0.2, 0.33], [0.06, 0.23, 0.37], [0.01, 0.02, 0.05]));
+        if (map.getLayer('flyalong-waves')) map.setPaintProperty('flyalong-waves', 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 11, 0, 13, 0.35 * (1 - L.night), 16, 0.55 * (1 - L.night)]);
+        if (map.getLayer('occ-background') && flyAlong.bg) map.setPaintProperty('occ-background', 'background-color', mix([0.4, 0.36, 0.38], [0.4, 0.47, 0.53], [0.03, 0.04, 0.05]));   // while tiles load, and beyond the last tiles: the colour of distant haze
         if (map.getLayer('flyalong-hillshade')) map.setPaintProperty('flyalong-hillshade', 'hillshade-illumination-direction', Math.round(((sun.az % 360) + 360) % 360));
     } catch (e) { /* style not ready */ }
 }
@@ -625,7 +626,7 @@ function startFlyAlong(num) {
     const depR = faPickRunway(p.depAirport, gBearing(p.depAirport.lat, p.depAirport.lon, a[1], a[0]));
     const arrR = faPickRunway(p.destAirport, gBearing(b[1], b[0], p.destAirport.lat, p.destAirport.lon));
     Object.assign(flyAlong, { num, p, path: faBuildPath(p, depR, arrR), last: 0, fade: 0, t0: performance.now(), ground: null, touchAt: -1, landedAt: 0,
-        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [], acarsOpen: false, acarsDiv: null, xtk: 0, routeAt: 0, qnh: null, n1: undefined, n1At: 0, crs: null });
+        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [], acarsOpen: false, acarsDiv: null, xtk: 0, routeAt: 0, qnh: null, n1: undefined, n1At: 0, crs: null, glint: false, glintAt: 0, poi: [], poiAt: 0 });
     faSnd.ding = {};
     faLoadTaxi(p, num);
     flyAlong.s = faSForNm(flyAlong.path, p.flownDistNm);
@@ -953,6 +954,29 @@ function faReroute() {
     renderFlyHud(p, true); faRouteLines();
 }
 
+// A tileable ripple pattern for water: crests of light on a transparent background (sums of whole-number sine waves tile seamlessly)
+function faWaveImage() {
+    const N = 128, data = new Uint8Array(N * N * 4), T = Math.PI * 2 / N;
+    const W = [[3, 1, 0.3], [1, 4, 1.7], [5, -2, 2.9], [2, 7, 0.8], [7, 3, 4.1], [-4, 9, 5.3], [11, 2, 1.1]];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        let v = 0; W.forEach(([a, b, ph], i) => { v += Math.sin((a * x + b * y) * T + ph) / (1 + i * 0.35); });
+        const c = Math.pow(Math.max(0, v / 3.2), 3), k = (y * N + x) * 4;
+        data[k] = 220; data[k + 1] = 236; data[k + 2] = 248; data[k + 3] = Math.round(Math.min(1, c) * 150);
+    }
+    return { width: N, height: N, data };
+}
+// Sun glint: is the point where the sun is mirrored (seen from the aircraft) on water? Checked twice a second on the rendered map.
+function faGlintCheck(st, sun, now) {
+    if (now - (flyAlong.glintAt || 0) < 500) return flyAlong.glint;
+    flyAlong.glintAt = now; flyAlong.glint = false;
+    if (!map || sun.el < 3 || sun.el > 75 || !map.getLayer('flyalong-water')) return false;
+    const h = faVis(st.altFt * 0.3048) - faVis(flyAlong.ground || 0), d = h / Math.tan(sun.el * D2R);
+    if (d < 20) return false;
+    const g = gDest(st.lat, st.lon, sun.az, d / 1852), pt = map.project([g[1], g[0]]), cv = map.getCanvas();
+    if (!pt || pt.x < 0 || pt.y < 0 || pt.x > cv.clientWidth || pt.y > cv.clientHeight) return false;
+    try { flyAlong.glint = map.queryRenderedFeatures(pt, { layers: ['flyalong-water'] }).length > 0; } catch (e) { flyAlong.glint = false; }
+    return flyAlong.glint;
+}
 function renderFly3D(st, now, vis, V, sun) {
     if (!FA3D.ok) return;
     V = V || faView(st, flyAlong.camBrg); sun = sun || faSun(st);
@@ -965,12 +989,62 @@ function renderFly3D(st, now, vis, V, sun) {
         fovy: faFov(), opacity: flyAlong.entering ? 0 : flyAlong.fade,
         gear: flyAlong.gear, flap: flyAlong.flap, flapExt: flyAlong.flapExt, lights: st.altFt < 10000 || st.dT < 30,
         touch: flyAlong.touchAt >= 0 ? (now - flyAlong.touchAt) / 1000 * flyAlong.speed : -1, gsMs: st.gs * 0.5144,
-        wx: flyAlong.wx ? faCloudCover : null, wxVer: flyAlong.wxVer, groundM: flyAlong.ground || 0, toVis: faVis });
+        wx: flyAlong.wx ? faCloudCover : null, wxVer: flyAlong.wxVer, groundM: flyAlong.ground || 0, toVis: faVis, glint: faGlintCheck(st, sun, now) });
     const cv = FA3D.canvas; if (cv) cv.style.opacity = flyAlong.entering ? 0 : flyAlong.fade;
     faTrafficLabels(traffic, (res && res.labels) || [], st);
+    if (!flyAlong.entering) faPoiLabels(st, now);
     const hud = document.getElementById('fly-hud'); if (hud) hud.style.setProperty('--fh-bank', flyAlong.bank.toFixed(2) + 'deg');
     flyAlong.mist += ((res ? res.mist : 0) - flyAlong.mist) * 0.15;
     faMist(flyAlong.entering ? 0 : flyAlong.mist);
+}
+// ---------- places on the ground with their distance (towns, islands, peaks, airports), as in a flight simulator ----------
+// From the open vector data shown on the ground (OpenFreeMap / OpenStreetMap). Picked once a second, placed on screen every frame.
+const FA_POI_RANK = { city: 6, town: 5, island: 5, airport: 4, peak: 4, village: 3, suburb: 1 };
+function faPoiName(pr) {
+    const da = currentLang === 'da';
+    return (da && pr['name:da']) || pr['name:en'] || pr.name_en || pr['name:latin'] || pr.name || '';
+}
+// features: [{ kind, name, lon, lat, ele }] → the few worth showing: ahead of the camera, near enough for the height, biggest and nearest first
+function faPoiPick(features, st, camBrg, max) {
+    const reach = Math.min(40, 2.5 + Math.max(0, st.altFt) / 1000 * 1.4), seen = new Set(), out = [];
+    features.forEach(f => {
+        if (!f.name || seen.has(f.name) || !FA_POI_RANK[f.kind]) return;
+        const nm = gHav(st.lat, st.lon, f.lat, f.lon), rel = faAngle(gBearing(st.lat, st.lon, f.lat, f.lon) - camBrg);
+        if (nm < 0.25 || nm > reach * (f.kind === 'city' ? 1.6 : 1) || Math.abs(rel) > 55) return;
+        seen.add(f.name); out.push(Object.assign({ nm, score: FA_POI_RANK[f.kind] * 3 - nm / reach * 6 }, f));
+    });
+    return out.sort((a, b) => b.score - a.score).slice(0, max);
+}
+function faPoiCollect(st) {
+    const list = [], q = (layer, kind) => { try { return map.querySourceFeatures('flyalong-omt', { sourceLayer: layer }).map(f => ({ f, kind: kind(f.properties) })); } catch (e) { return []; } };
+    const pt = f => f.geometry && f.geometry.type === 'Point' ? f.geometry.coordinates : null;
+    [...q('place', pr => pr.class), ...q('mountain_peak', () => 'peak'), ...q('aerodrome_label', () => 'airport')].forEach(({ f, kind }) => {
+        const c = pt(f); if (c) list.push({ kind, name: faPoiName(f.properties), lon: c[0], lat: c[1], ele: f.properties.ele });
+    });
+    return list;
+}
+function faPoiLabels(st, now) {
+    const hud = document.getElementById('fly-hud'); if (!hud || !map) return;
+    let box = hud.querySelector('.fh-poi'); if (!box) { box = document.createElement('div'); box.className = 'fh-poi'; box.setAttribute('aria-hidden', 'true'); hud.insertBefore(box, hud.firstChild); }
+    if (now - (flyAlong.poiAt || 0) > 1000) { flyAlong.poiAt = now; flyAlong.poi = map.getSource('flyalong-omt') ? faPoiPick(faPoiCollect(st), st, flyAlong.camBrg, isMobileUI() ? 3 : 6) : []; }
+    const off = hud.getBoundingClientRect(), cv = map.getCanvas().getBoundingClientRect(), seen = new Set(), placed = [];
+    (flyAlong.poi || []).forEach(o => {
+        const p = map.project([o.lon, o.lat]), x = p.x + cv.left - off.left, y = p.y + cv.top - off.top;
+        if (!isFinite(x) || !isFinite(y) || x < 10 || x > off.width - 10 || y < 60 || y > off.height - 50) return;
+        const key = o.kind + ':' + o.name; seen.add(key);
+        let el = [...box.children].find(e => e.dataset.k === key);
+        if (!el) { el = document.createElement('div'); el.dataset.k = key; el.className = 'k-' + o.kind; el.innerHTML = '<span></span><b></b>'; box.appendChild(el); }
+        const nm = gHav(st.lat, st.lon, o.lat, o.lon), d = (nm < 10 ? nm.toFixed(2) : Math.round(nm)) + 'NM';
+        if (el.firstChild.textContent !== o.name) el.firstChild.textContent = o.name;
+        if (el.lastChild.textContent !== d) el.lastChild.textContent = d;
+        // labels that would overlap one already placed are lifted on a longer stem (the most important are placed first)
+        const w = el.offsetWidth || 120; let lift = 0;
+        while (lift < 66 && placed.some(r => Math.abs(r.x - x) < (r.w + w) / 2 + 6 && Math.abs((r.y - r.lift) - (y - lift)) < 19)) lift += 22;
+        placed.push({ x, y, w, lift });
+        el.style.paddingBottom = (30 + lift) + 'px'; el.style.setProperty('--stem', (25 + lift) + 'px');
+        el.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -100%)`;
+    });
+    [...box.children].forEach(el => { if (!seen.has(el.dataset.k)) el.remove(); });
 }
 // White-out when flying through a cloud
 function faMist(v) {
@@ -1005,7 +1079,7 @@ function setFlyAlongImagery(on) {
             if (!on && im) im.remove();
         }
         if (!on) {
-            ['flyalong-flown', 'flyalong-planned', 'flyalong-buildings', 'flyalong-roads', 'flyalong-water', 'flyalong-night', 'flyalong-hillshade', 'flyalong-sat'].forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
+            ['flyalong-flown', 'flyalong-planned', 'flyalong-buildings', 'flyalong-roads', 'flyalong-waves', 'flyalong-water', 'flyalong-night', 'flyalong-hillshade', 'flyalong-sat'].forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
             ['flyalong-route', 'flyalong-omt', 'flyalong-night', 'flyalong-sat', 'flyalong-hs'].forEach(id => { if (map.getSource(id)) map.removeSource(id); });
             return;
         }
@@ -1036,7 +1110,13 @@ function setFlyAlongImagery(on) {
         if (!map.getSource('flyalong-omt')) map.addSource('flyalong-omt', { type: 'vector', url: 'https://tiles.openfreemap.org/planet',
             attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' });
         const omt = (def) => { if (!map.getLayer(def.id)) map.addLayer(Object.assign({ source: 'flyalong-omt' }, def), before); };
-        omt({ id: 'flyalong-water', type: 'fill', 'source-layer': 'water', minzoom: 6, paint: { 'fill-color': '#1d4d73', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.18, 12, 0.32] } });
+        // water: a deep blue over the imagery (stronger on the open sea, where imagery is often missing or patchy) with small ripples
+        const seaK = (sea, lake) => ['match', ['get', 'class'], 'ocean', sea, lake];
+        omt({ id: 'flyalong-water', type: 'fill', 'source-layer': 'water', minzoom: 5, paint: { 'fill-color': '#123f63', 'fill-antialias': false,
+            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, seaK(0.85, 0.4), 12, seaK(0.86, 0.45), 15, seaK(0.8, 0.4)] } });
+        if (!map.hasImage('fa-waves')) map.addImage('fa-waves', faWaveImage());
+        omt({ id: 'flyalong-waves', type: 'fill', 'source-layer': 'water', minzoom: 11, paint: { 'fill-pattern': 'fa-waves', 'fill-antialias': false,
+            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 13, 0.35, 16, 0.55] } });
         // road width by class, growing with zoom (zoom must be the outermost expression, so the class match sits inside each stop)
         const roadK = ['match', ['get', 'class'], ['motorway', 'trunk'], 1.6, ['primary', 'secondary'], 1.1, ['tertiary', 'minor'], 0.7, 0.45];
         const roadW = ['interpolate', ['exponential', 1.6], ['zoom'], 10, ['*', 0.5, roadK], 13, ['*', 1.6, roadK], 16, ['*', 7, roadK], 18, ['*', 22, roadK]];

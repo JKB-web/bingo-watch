@@ -1,12 +1,12 @@
 // Bingo Watch – state.js
 // Plain script (not a module): all files share one global scope and are loaded in order from index.html.
 
-// MapLibre 5.24 race: a raster tile aborted in the instant between creating its request and queueing it is queued without
-// an abort controller, and the image queue then throws "reading 'signal'" (only that one tile is lost). Keep it out of the console.
-window.addEventListener('unhandledrejection', e => {
-    const r = e.reason;
-    if (r && /reading 'signal'/.test(r.message || '') && /maplibre-gl/.test(r.stack || '')) e.preventDefault();
-});
+// MapLibre 5.24 race: a raster tile aborted in the instant between creating its request and queueing it was queued without
+// an abort controller, and the image queue then threw "reading 'signal'". Keep the (aborted) controller on the tile instead of
+// deleting it: the queue then sees it is aborted and skips the request.
+if (typeof maplibregl !== 'undefined' && maplibregl.RasterTileSource) {
+    maplibregl.RasterTileSource.prototype.abortTile = async function (tile) { if (tile.abortController) tile.abortController.abort(); };
+}
 
 const maxNumber = 90;
 let drawnNumbers = [];
