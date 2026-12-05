@@ -13,7 +13,7 @@
     "runways": "node tools/runways-build.js"
   },
   "devDependencies": {
-    "maplibre-gl": "5.0.0",
+    "maplibre-gl": "5.24.1",
     "playwright": "1.63.0",
     "polygon-clipping": "0.15.7"
   }

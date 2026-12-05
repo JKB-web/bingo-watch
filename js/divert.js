@@ -49,11 +49,65 @@ function refreshDivertedRow(p) {
         `<span class="flight-detail-val" style="font-family:inherit; font-size:10.5px;">${p.destAirport.name} <em>(${currentLang === 'da' ? 'omdirigeret fra' : 'diverted from'} ${p.divert.from})</em></span>`;
 }
 
+// ---- ACARS message log: what OCC sent up to the aircraft and what came down from it ----
+// The crew's answers are simulated (marked as such); a METAR sent up is real when it can be fetched.
+const acarsLog = {};       // num -> [{ t, up, text, sim }]
+const acarsUtc = (t = Date.now()) => new Date(t).toISOString().slice(11, 16);
+function acarsAdd(num, up, text, sim) {
+    (acarsLog[num] = acarsLog[num] || []).push({ t: Date.now(), up, text, sim: !!sim });
+    if (acarsLog[num].length > 60) acarsLog[num].shift();
+    const p = activePlaneMarkers[num];
+    if (p) renderAcars(p);
+    if (typeof faAcarsUpdate === 'function') faAcarsUpdate(num, up);
+}
+// the crew answers after a moment (simulated)
+function acarsCrew(num, text, ms) {
+    setTimeout(() => { const p = activePlaneMarkers[num]; if (p) { acarsAdd(num, false, typeof text === 'function' ? text(p) : text, true); playSound('chime'); } }, ms || ACARS_DELAY);
+}
+let ACARS_DELAY = 2600;
+const acarsLatLon = (lat, lon) => {
+    const f = (v, pos, neg, w) => { const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60); return (v >= 0 ? pos : neg) + String(d).padStart(w, '0') + '°' + String(m).padStart(2, '0') + "'"; };
+    return f(lat, 'N', 'S', 2) + ' ' + f(((lon + 540) % 360) - 180, 'E', 'W', 3);
+};
+// Position report from the aircraft: where it is, flight level, speed, ETA and estimated fuel
+function acarsPosReport(p) {
+    const st = liveState(p), fa = typeof isFlyingAlong === 'function' && isFlyingAlong() && flyAlong.num === p.num ? faState(flyAlong.s) : null;
+    const alt = fa ? fa.altFt : st.alt, gs = fa ? fa.gs : p.spd;
+    const remain = fa ? fa.remain : st.remain, eta = Date.now() + remain / Math.max(60, gs) * 3600000 / (fa ? flyAlong.speed : 1);
+    const lvl = alt >= 18000 ? 'FL' + String(Math.round(alt / 100)).padStart(3, '0') : Math.round(alt / 10) * 10 + ' FT';
+    return `POS ${acarsLatLon(fa ? fa.lat : p.lat, fa ? fa.lon : p.lon)} ${lvl} GS ${Math.round(gs)} KT ETA ${p.destAirport.code} ${acarsUtc(eta)}Z` + (st.fuelKg ? ` FOB ${(st.fuelKg / 1000).toFixed(1)} T` : '');
+}
+// The newest real METAR for an airport (MET Norway), or null
+async function acarsMetar(icao) {
+    try {
+        const res = await fetchTimeout(`https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao=${icao}`, {}, 6000);
+        if (!res.ok) return null;
+        const lines = (await res.text()).split('\n').map(l => l.trim().replace(/=$/, '')).filter(l => l.startsWith(icao + ' ') && /\b\d{6}Z\b/.test(l));
+        return lines.length ? lines[lines.length - 1] : null;
+    } catch (e) { return null; }
+}
+// OCC sends something to the aircraft: 'pos' (ask for a position report), 'wx' (METAR of the destination) or free text
+async function acarsSend(num, kind, text) {
+    const p = activePlaneMarkers[num], da = currentLang === 'da';
+    if (!p || p.landed) return;
+    playSound('click');
+    if (kind === 'pos') { acarsAdd(num, true, 'REQ POS REPORT'); acarsCrew(num, acarsPosReport); }
+    else if (kind === 'wx') {
+        const code = p.destAirport.code, m = await acarsMetar(code);
+        acarsAdd(num, true, m ? 'METAR ' + m : `METAR ${code} ${da ? 'IKKE TILGÆNGELIG' : 'NOT AVAILABLE'}`);
+        acarsCrew(num, 'ROGER WX ' + code);
+    } else {
+        const t = String(text || '').trim().toUpperCase().slice(0, 160);
+        if (!t) return;
+        acarsAdd(num, true, t); acarsCrew(num, /\?$/.test(t) ? 'STANDBY – WILL ADVISE' : 'ROGER');
+    }
+}
+
 // ---- ACARS dialogue in the flight panel ----
 const acars = {};          // num -> { code, state: 'confirm' | 'sent' }
 function acarsBox(p) {
     const a = acars[p.num], da = currentLang === 'da';
-    if (!a) return '';
+    if (!a) return acarsRecent(p);
     const alt = AIRPORT_DB.find(x => x.code === a.code); if (!alt) return '';
     const pos = [p.lat, p.lon], nm = Math.round(gHav(pos[0], pos[1], alt.lat, alt.lon)), mins = Math.round(nm / p.spd * 60);
     const min = mins < 60 ? mins + ' min' : Math.floor(mins / 60) + (da ? ' t ' : ' h ') + (mins % 60) + ' min';
@@ -67,6 +121,17 @@ function acarsBox(p) {
     return `<div class="acars-box sent"><div class="acars-title"><span class="material-icons-outlined">send</span>ACARS ${da ? 'sendt' : 'sent'} · ${msg}</div>
         <div class="acars-sub">${da ? 'Venter på svar fra besætningen…' : 'Waiting for the crew to answer…'}</div></div>`;
 }
+// the latest messages, in the flight panel
+function acarsRecent(p) {
+    const log = acarsLog[p.num];
+    if (!log || !log.length) return '';
+    return `<div class="acars-box acars-log"><div class="acars-title"><span class="material-icons-outlined">forum</span>ACARS</div>${log.slice(-3).map(acarsLine).join('')}</div>`;
+}
+function acarsLine(m) {
+    const da = currentLang === 'da';
+    return `<div class="acars-line ${m.up ? 'up' : 'down'}"><span class="acars-t">${acarsUtc(m.t)}Z ${m.up ? '↑' : '↓'}</span><span class="acars-x">${escapeAcars(m.text)}</span>${m.sim ? `<em>${da ? 'simuleret' : 'simulated'}</em>` : ''}</div>`;
+}
+const escapeAcars = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function askDivert(num, code) {
     const p = activePlaneMarkers[num];
     if (!p || p.landed || !code || code === p.destAirport.code) return;
@@ -79,6 +144,8 @@ function sendAcarsDivert(num) {
     if (!p || !a) return;
     a.state = 'sent'; renderAcars(p);
     playSound('click');
+    const alt0 = AIRPORT_DB.find(x => x.code === a.code);
+    acarsAdd(num, true, `DIVERT ${a.code}${alt0 ? ' – ' + alt0.name.toUpperCase() : ''}`);
     setTimeout(() => {                                   // the crew answers after a moment
         const q = activePlaneMarkers[num]; delete acars[num];
         if (!q || q.landed) { if (q) renderAcars(q); return; }
@@ -86,6 +153,8 @@ function sendAcarsDivert(num) {
         const ok = applyDivert(q, a.code, q.flownDistNm, Math.floor(Math.random() * 2 ** 31));
         if (!ok) { renderAcars(q); return; }
         playSound('chime');
+        if (typeof faReroute === 'function' && isFlyingAlong() && flyAlong.num === num) faReroute();   // the fly-along turns with it
+        acarsAdd(num, false, `WILCO DIVERTING ${a.code} ETA ${acarsUtc(Date.now() + Math.max(0, q.route.total - q.flownDistNm) / q.spd * 3600000)}Z`, true);
         showToast(currentLang === 'da' ? `ACARS fra ${q.flightNo}: WILCO – omdirigerer til ${a.code} (fra ${from})` : `ACARS from ${q.flightNo}: WILCO – diverting to ${a.code} (from ${from})`);
         if (focusedFlightNum === num) {                // refresh the panel, keeping it expanded on phones
             const panel = document.getElementById('flight-focus');
@@ -95,7 +164,7 @@ function sendAcarsDivert(num) {
         }
         updateFlightRoutesLayer(true);
         if (typeof saveGame === 'function') saveGame();
-    }, 2600);
+    }, ACARS_DELAY);
 }
 function renderAcars(p) {
     const box = document.querySelector('#flight-focus [data-ff="acars"]');

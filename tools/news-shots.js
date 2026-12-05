@@ -44,6 +44,34 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-04.6': async (b) => {
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 60); await sleep(1500);
+    await pg.evaluate(() => { const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 300 && q.ac.cat === 'narrow')[0] || Object.values(activePlaneMarkers).find(q => !q.landed);
+      p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(6000);
+    await pg.evaluate(() => { const P = flyAlong.path; faJumpTo(P.sTouch - 5); let best = -90;      // on the approach over the city, the sun high
+      for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, st = faState(flyAlong.s), el = sunAltitude(st.lat, st.lon, sunPosition(new Date(t))); if (el > best) { best = el; flyAlong.timeOverride = t; } } });
+    await sleep(16000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
+  '2026-12-04.5': async (b) => {
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 60); await sleep(1500);
+    await pg.evaluate(() => {      // a flight that is off its planned route right now (a shortcut or a detour round weather)
+      let best = null;
+      for (const q of Object.values(activePlaneMarkers).filter(x => !x.landed && x.route.total > 800))
+        for (let f = 0.25; f < 0.8; f += 0.02) { const nm = q.route.total * f, pos = routePosAt(q.route, nm), x = Math.abs(faXtk(pos[1], pos[0], q.route.planned)); if (x > 6 && x < 30 && (!best || x > best.x)) best = { q, nm, x }; }
+      const p = best ? best.q : Object.values(activePlaneMarkers).find(x => !x.landed);
+      p.flownDistNm = best ? best.nm : p.route.total * 0.4; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(6000);
+    await pg.evaluate(() => { let best = -90;      // daylight with the sun high
+      for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, st = faState(flyAlong.s), el = sunAltitude(st.lat, st.lon, sunPosition(new Date(t))); if (el > best) { best = el; flyAlong.timeOverride = t; } }
+      ACARS_DELAY = 400; toggleFlyAcars(true); acarsSend(flyAlong.num, 'pos'); });
+    await sleep(1500); await pg.evaluate(() => acarsSend(flyAlong.num, 'text', 'Ring til OCC efter landing')); await sleep(1500);
+    await pg.evaluate(() => acarsSend(flyAlong.num, 'wx')); await sleep(12000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-04.4': async (b) => {
     const { ctx, pg } = await open(b, DESK);
     await start(pg); await draw(pg, 60); await sleep(1500);
@@ -72,7 +100,7 @@ const SCENES = {
       faTaxiAppend(flyAlong.path, flyAlong.p); });
     await pg.evaluate(() => { const P = flyAlong.path, d = flyAlong.p.destAirport;
       let best = -90; for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, el = sunAltitude(d.lat, d.lon, sunPosition(new Date(t))); if (el > best) { best = el; flyAlong.timeOverride = t; } }   // highest sun of the day
-      flyAlongJump('landing'); setFlyAlongSpeed(1); });
+      faJumpTo(Math.max(flyAlong.path.sJ1, flyAlong.path.sTouch - 20)); setFlyAlongSpeed(1); });
     await sleep(8000);
     await pg.evaluate(() => { const P = flyAlong.path; faJumpTo(P.sRollEnd + (P.total - P.sRollEnd) * 0.55); });
     await sleep(40000);
@@ -101,7 +129,7 @@ const SCENES = {
       const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 150).sort((a, b) => score(b) - score(a))[0];
       p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
     await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(5000);
-    await pg.evaluate(() => { flyAlongJump('landing'); setFlyAlongSpeed(16); });
+    await pg.evaluate(() => { faJumpTo(Math.max(flyAlong.path.sJ1, flyAlong.path.sTouch - 20)); setFlyAlongSpeed(16); });
     await pg.waitForFunction(() => faState(flyAlong.s).dT < 4.6, null, { timeout: 180000 });
     await pg.evaluate(() => setFlyAlongSpeed(1)); await sleep(26000);
     const png = await pg.screenshot(); await ctx.close(); return png;

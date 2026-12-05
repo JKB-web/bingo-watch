@@ -155,7 +155,7 @@ let browser;
     endGadss(p); await w(400);
     const kept = (p.gadssLog || []).length === 1 && !!p.gadssLog[0].warn, drawn = document.querySelectorAll('#flight-profile-chart .pf-gh.warning').length;
     const q = Object.values(activePlaneMarkers).find(x => x !== p && !x.landed); q.flownDistNm = q.totalDistNm; await w(400);
-    const onMap = n => map.getSource('occ-flight-routes')._data.features.some(f => f.properties.num === n);
+    const onMap = n => (map.getSource('occ-flight-routes')._data.geojson || map.getSource('occ-flight-routes')._data).features.some(f => f.properties.num === n);
     const hidden = !onMap(q.num); selectFlightFromLog(q.num); await w(400); const shownSel = onMap(q.num);
     clearFlightSelection(); await w(300); p.gadssLog = []; return { pulse, kept, drawn, hidden, shownSel }; });
   check('GADSS', 'Advarsel giver pulserende ring om flyet', gd.pulse === 'gadssRing', JSON.stringify(gd));
@@ -165,7 +165,7 @@ let browser;
   const dv = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
     const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 800)[0] || Object.values(activePlaneMarkers).find(q => !q.landed);
     p.flownDistNm = Math.min(p.route.total * 0.4, p.route.total - 200); clearFlightSelection(); await w(300);
-    const numsOnMap = () => [...new Set(map.getSource('occ-routes-static')._data.features.concat(map.getSource('occ-flight-routes')._data.features).map(f => f.properties.num))];
+    const numsOnMap = () => [...new Set((map.getSource('occ-routes-static')._data.geojson || map.getSource('occ-routes-static')._data).features.concat((map.getSource('occ-flight-routes')._data.geojson || map.getSource('occ-flight-routes')._data).features).map(f => f.properties.num))];
     const noneUnselected = numsOnMap().length === 0;
     selectFlightFromLog(p.num); await w(1600);
     const onlySelected = numsOnMap().join() === String(p.num);
@@ -208,7 +208,8 @@ let browser;
     const s0 = flyAlong.s; for (let i = 0; i < 100 && !(flyAlong.fade >= 1 && +getComputedStyle(document.getElementById('fly-3d')).opacity > 0.5); i++) await w(100);
     const cv = document.getElementById('fly-3d');
     const on = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.querySelector('#fly-hud .fh-alt .fh-box'), sat: !!map.getLayer('flyalong-sat'), panelHidden: getComputedStyle(document.getElementById('flight-focus')).display === 'none',
-      model: FA3D.ok && !!cv && +getComputedStyle(cv).opacity > 0.5, realTime: flyAlong.s - s0 < 1, terrain: !!map.terrain, simClouds: /simuleret/.test(document.querySelector('#fly-hud .fh-note').textContent) };
+      model: FA3D.ok && !!cv && +getComputedStyle(cv).opacity > 0.5, realTime: flyAlong.s - s0 < 1, terrain: !!map.terrain, simClouds: /simuleret/.test(document.querySelector('#fly-hud .fh-note').textContent),
+      noJump: [...document.querySelectorAll('#fly-hud button')].every(b => !/flight_takeoff|flight_land/.test(b.textContent)) && typeof flyAlongJump === 'undefined' };
     // runway to runway: the path starts on a runway of the departure airport and ends on one at the destination
     const P = flyAlong.path, ends = ap => faRunwayEnds(ap).map(e => e.id), near = (a, b) => gHav(a[0], a[1], b[0], b[1]) < 0.05;
     const rw = { dep: ends(p.depAirport).includes(P.depR.id), arr: ends(p.destAirport).includes(P.arrR.id), start: near([P.pts[0].lat, P.pts[0].lon], P.depR.thr),
@@ -219,7 +220,7 @@ let browser;
     const clk = { real: CONSTANT_GROUND_SPEED_KT / (CONSTANT_NM_PER_SECOND * 3600) };
     clk.x1 = step(other()); clk.own = Math.abs(p.flownDistNm - faRouteNm()) < 0.05 && p.flownDistNm > 1;
     setFlyAlongSpeed(16); clk.x16 = step(other()); setFlyAlongSpeed(1);
-    flyAlongJump('takeoff'); await w(400);
+    faJumpTo(0); await w(400);
     let st = faState(flyAlong.s);
     const tko = { ph: st.ph, onRunwayElev: Math.abs(st.altFt - P.depR.elevFt) < 1, gear: flyAlong.gear, phase: document.querySelector('#fly-hud .fh-phase').textContent };
     // cameras (keys 1–5): the map's camera stands where the 3D renderer's camera is, for every view
@@ -303,12 +304,12 @@ let browser;
     const realFetch = fetchTimeout;
     fetchTimeout = async url => new Response(JSON.stringify(/wind_/.test(url) ? [{ current: { wind_speed_10m: 15, wind_direction_10m: 200 } }, { current: { wind_speed_10m: 18, wind_direction_10m: 90 } }]
       : Array.from({ length: 25 }, () => ({ current: { cloud_cover_low: 80, cloud_cover_mid: 20, cloud_cover_high: 50 } }))), { status: 200 });
-    faJumpTo(P.sJ1 + 5); flyAlong.wxTried = 0;
+    faJumpTo(P.sJ1 + 5); flyAlong.wxTried = 0; flyAlong.wxBusy = false;   // a request from the frame loop may still be pending
     try { await faFetchWx(p.lat, p.lon); await faFetchWind(p, p.num); } finally { fetchTimeout = realFetch; }
     renderFlyHud(p, false);
     const wx = { cover: flyAlong.wx ? faCloudCover(p.lat, p.lon).low : null, wind: flyAlong.wind && flyAlong.wind.dest.dir, note: document.querySelector('#fly-hud .fh-note').textContent };
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    for (let i = 0; i < 80 && (map.getPitch() > 0.01 || map.isMoving()); i++) await w(150);
+    for (let i = 0; i < 80 && map.isEasing(); i++) await w(150);
     const off = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat'), terrain: !!map.terrain, elev: map.transform.elevation };
     clk.after = step(other());                                  // back to the game's own pace
     clearFlightSelection(); await w(300);
@@ -316,7 +317,7 @@ let browser;
   check('Fly along', 'Kameraet kommer ned bag flyet: 3D-fly, instrumenter, satellit, virkelig tid', fa.on.flying && fa.on.pitch > 80 && fa.on.hud && fa.on.sat && fa.on.panelHidden && fa.on.model && fa.on.realTime, JSON.stringify(fa));
   check('Fly along', '3D-terræn er slået til, og uden vejrdata er skyerne mærket "simuleret"', fa.on.terrain && fa.on.simClouds, JSON.stringify(fa.on));
   check('Fly along', 'Turen går fra en bane i afgangslufthavnen til en bane i destinationen', fa.rw.dep && fa.rw.arr && fa.rw.start && fa.rw.end, JSON.stringify(fa.rw));
-  check('Fly along', '"Start" sætter flyet på banen med hjulene nede', fa.tko.ph === 'roll' && fa.tko.onRunwayElev && fa.tko.gear === 1 && /bane|runway/i.test(fa.tko.phase), JSON.stringify(fa.tko));
+  check('Fly along', 'Starten: flyet står på banen med hjulene nede', fa.tko.ph === 'roll' && fa.tko.onRunwayElev && fa.tko.gear === 1 && /bane|runway/i.test(fa.tko.phase), JSON.stringify(fa.tko));
   check('Fly along', 'Landing: touchdown på banen med hjul og flaps ude', fa.ldg.ph === 'rollout' && fa.ldg.gear === 1 && fa.ldg.flap > 0.3 && fa.ldg.onElev && /Touchdown/.test(fa.ldg.call || ''), JSON.stringify(fa.ldg));
   check('Fly along', 'Skyer og vind fra vejrdata (gemte svar) vises i instrumenterne', fa.wx.cover > 70 && fa.wx.wind === 90 && /vejrdata|weather/.test(fa.wx.note) && /200°\/15 kt/.test(fa.wx.note), JSON.stringify(fa.wx));
   check('Fly along', 'Fem kameraer (tast 1–5): kortets kamera står præcis hvor 3D-kameraet står', FA_OK(fa.cams), JSON.stringify(fa.cams));
@@ -353,7 +354,94 @@ let browser;
   check('Fly along', 'Hele spillet går i medflyvningens tid (1×/16× virkelig tid) og normalt tempo igen bagefter', Math.abs(fa.clk.x1 / fa.clk.real - 1) < 0.01 && Math.abs(fa.clk.x16 / fa.clk.real - 16) < 0.1 && fa.clk.own && Math.abs(fa.clk.after - 1) < 0.01, JSON.stringify(fa.clk));
   check('Fly along', 'Efter landing taxier flyet ad taxiveje (OpenStreetMap, gemt svar) til en stand og parkerer', fa.taxi.osm.ref === 'B12' && !fa.taxi.osm.sim && fa.taxi.osm.endM < 5 && /Taxi til stand B12/.test(fa.taxi.osm.phase) && /OpenStreetMap/.test(fa.taxi.osm.note) && fa.taxi.osm.flap === 0 && fa.taxi.osm.gear === 1 && fa.taxi.osm.gs <= 16 && /Parkeret · stand B12/.test(fa.taxi.parked.phase) && fa.taxi.parked.gs <= 3, JSON.stringify(fa.taxi));
   check('Fly along', 'Uden taxivejsdata: simuleret taxi til standplads, mærket "simuleret"', fa.taxi.sim.sim && fa.taxi.sim.len > 0.1 && /simuleret/.test(fa.taxi.sim.note) && /Taxi til stand/.test(fa.taxi.sim.phase), JSON.stringify(fa.taxi.sim));
-  check('Fly along', 'Esc bringer det normale kort tilbage (uden terræn, i jordhøjde)', !fa.off.flying && fa.off.pitch === 0 && !fa.off.hud && !fa.off.sat && !fa.off.terrain && fa.off.elev === 0, JSON.stringify(fa.off));
+  check('Fly along', 'Esc bringer det normale kort tilbage (uden terræn, i jordhøjde)', !fa.off.flying && !fa.off.hud && !fa.off.sat && !fa.off.terrain && fa.off.elev === 0, JSON.stringify(fa.off));
+  // Exit while airborne: back to the map view from before, following the aircraft as usual
+  const fx = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+    const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total - q.flownDistNm > 200).sort((a, b) => b.route.total - a.route.total)[0];
+    selectFlightFromLog(p.num); for (let i = 0; i < 40 && trackedFlightNum !== p.num; i++) await w(150);
+    const before = { tracked: trackedFlightNum === p.num, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+    document.querySelector('#flight-focus .ff-flyalong').click();
+    for (let i = 0; i < 40 && (!isFlyingAlong() || flyAlong.entering); i++) await w(150);
+    const during = { flying: isFlyingAlong(), tracked: trackedFlightNum };
+    document.querySelector('#fly-hud .fh-exit').click();
+    for (let i = 0; i < 40 && map.isEasing(); i++) await w(150);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const pt = map.project([p.lon, p.lat]), pad = map.getPadding(), cvs = map.getCanvas();
+    const r = { before, during, tracked: trackedFlightNum === p.num, landed: p.landed, panel: focusedFlightNum === p.num, follow: /Følger|Following/.test(document.querySelector('#flight-focus').textContent),
+      sameView: Math.abs(map.getZoom() - before.zoom) < 0.05 && Math.abs(map.getPitch() - before.pitch) < 0.5 && Math.abs(map.getBearing() - before.bearing) < 0.5,
+      offCentre: Math.round(Math.hypot(pt.x - (pad.left + (cvs.clientWidth - pad.left - pad.right) / 2), pt.y - (pad.top + (cvs.clientHeight - pad.top - pad.bottom) / 2))) };
+    clearFlightSelection(); await w(300); return r; });
+  check('Fly along', 'Afslut: kortet følger flyet igen som før (samme zoom og vinkel, flyet i midten, flypanelet åbent)', fx.before.tracked && fx.during.flying && fx.tracked && fx.panel && fx.follow && fx.sameView && fx.offCentre < 30, JSON.stringify(fx));
+  // Fly along: planned route and flown track (ground + navigation display), and ACARS to and from the aircraft
+  const ra = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+    const until = async (f, ms = 8000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await w(100); return f(); };
+    const realFetch = fetchTimeout, delay0 = ACARS_DELAY; ACARS_DELAY = 300;
+    fetchTimeout = async (url, ...a) => /api\.met\.no.*metar/.test(url) ? new Response(new URL(url).searchParams.get('icao') + ' 042120Z 24012KT 9999 FEW030 08/03 Q1012=\n', { status: 200 }) : realFetch(url, ...a);
+    try {
+      // cross-track: 10 NM to the right / left of a planned leg
+      const pl = [[10, 55], [12, 55]], R10 = gDest(55, 11, 90 + 90, 10), L10 = gDest(55, 11, 90 - 90, 10);
+      const xtk = { right: +faXtk(R10[0], R10[1], pl).toFixed(1), left: +faXtk(L10[0], L10[1], pl).toFixed(1), on: +faXtk(55, 11, pl).toFixed(2) };
+      const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total - q.flownDistNm > 300).sort((a, b) => b.route.total - a.route.total)[0];
+      selectFlightFromLog(p.num); await w(300); startFlyAlong(p.num);
+      await until(() => isFlyingAlong() && !flyAlong.entering);
+      faJumpTo(faSForNm(flyAlong.path, p.route.total * 0.4)); await w(1500);
+      const src = map.getSource('flyalong-route'), feats = src && src._data && (src._data.geojson || src._data).features || [];   // MapLibre 5.24 keeps the data under .geojson
+      const cv = document.querySelector('#fly-hud [data-h="nd"]'), px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let lit = 0; for (let k = 3; k < px.length; k += 16) if (px[k] > 0) lit++;
+      const route = { layers: !!map.getLayer('flyalong-planned') && !!map.getLayer('flyalong-flown'), planned: (feats.find(f => f.properties.k === 'planned') || { geometry: { coordinates: [] } }).geometry.coordinates.length === p.route.planned.length,
+        flown: (feats.find(f => f.properties.k === 'flown') || { geometry: { coordinates: [] } }).geometry.coordinates.length > 10, nd: lit > 50,
+        status: document.querySelector('#fly-hud [data-h="xtkS"]').textContent, range: document.querySelector('#fly-hud [data-h="ndR"]').textContent };
+      // instruments in simulator style: air data, engines, fuel, flaps/gear, selected altitude and altimeter setting (QNH from the stubbed METAR)
+      const H = k => (document.querySelector(`#fly-hud [data-h="${k}"]`) || {}).textContent || '';
+      const inst = () => ({ ias: +H('spd'), tas: +H('tas'), gs: +H('gs'), mach: H('mach'), n1: parseFloat(H('n1')), fuel: parseInt(H('fuelP')), fuelT: H('fuel'), sel: H('sel'), baro: H('baro'),
+        alt: +H('alt'), flap: H('flap'), gear: document.querySelectorAll('#fly-hud [data-h="gearL"] i.dn').length, crs: H('crs'), hdg: H('hdg'), band: !!document.querySelector('#fly-hud [data-h="band"] i.g') });
+      const s0 = flyAlong.s; await w(600);
+      const cruise = inst();
+      const P0 = flyAlong.path; faJumpTo(P0.sTouch - 1.5); await until(() => Math.abs(flyAlong.n1 - faN1Target(faState(flyAlong.s))) < 0.5, 8000); await w(300);
+      const appr = inst(); faJumpTo(s0); await w(600);
+      const scenery = { roads: !!map.getLayer('flyalong-roads'), buildings: (map.getLayer('flyalong-buildings') || {}).type === 'fill-extrusion', water: !!map.getLayer('flyalong-water'),
+        src: (map.getSource('flyalong-omt') || {}).type, zoom: map.getSource('flyalong-sat').maxzoom, credit: /OpenFreeMap/.test((document.querySelector('.fa-credit') || {}).textContent || '') };
+      // ACARS: position report, weather, free text; answers marked simulated; a dot on the button for news while the panel is closed
+      document.querySelector('#fly-hud .fh-acars-btn').click();
+      const log = () => acarsLog[p.num] || [];
+      const open = getComputedStyle(document.querySelector('#fly-hud .fh-acars')).display !== 'none';
+      document.querySelector('#fly-hud .fa-quick button:nth-child(1)').click();
+      await until(() => log().some(m => !m.up && /^POS /.test(m.text)));
+      document.querySelector('#fly-hud .fa-quick button:nth-child(2)').click();
+      await until(() => log().some(m => !m.up && /^ROGER WX/.test(m.text)));
+      const inp = document.querySelector('#fly-hud .fa-send input'); inp.value = 'Hello OCC'; document.querySelector('#fly-hud .fa-send').requestSubmit();
+      await until(() => log().some(m => !m.up && m.text === 'ROGER'));
+      const shown = document.querySelector('#fly-hud .fa-log').textContent;
+      toggleFlyAcars(false); acarsSend(p.num, 'pos'); await until(() => log().filter(m => /^POS /.test(m.text)).length >= 2);
+      const badge = document.querySelector('#fly-hud .fh-acars-btn').classList.contains('new');
+      const acarsR = { open, pos: (log().find(m => /^POS /.test(m.text)) || {}).text, metar: (log().find(m => m.up && /^METAR /.test(m.text)) || {}).text,
+        text: log().some(m => m.up && m.text === 'HELLO OCC'), sim: log().filter(m => !m.up).every(m => m.sim) && /simuleret/.test(shown), shown: /HELLO OCC/.test(shown) && /ROGER/.test(shown), badge };
+      // divert by ACARS while flying along: the fly-along turns to the new destination from where it is
+      toggleFlyAcars(true);
+      const st0 = faState(flyAlong.s), from = p.destAirport.code;
+      document.querySelector('#fly-hud .fa-div button').click(); const to = flyAlong.acarsDiv;
+      document.querySelector('#fly-hud .fa-div button.yes').click();
+      await until(() => p.destAirport.code === to && log().some(m => /^WILCO DIVERTING/.test(m.text)));
+      const st1 = faState(flyAlong.s);
+      const div = { from, to, dest: p.destAirport.code, flying: isFlyingAlong(), jumpNm: +gHav(st0.lat, st0.lon, st1.lat, st1.lon).toFixed(2), pathTot: Math.abs(flyAlong.path.tot - p.route.total) < 0.01,
+        hud: document.querySelector('#fly-hud .fh-id span').textContent.includes(to), up: log().some(m => m.up && m.text.startsWith('DIVERT ' + to)) };
+      stopFlyAlong(true); await w(300);
+      scenery.gone = !map.getLayer('flyalong-roads') && !map.getLayer('flyalong-buildings') && !map.getSource('flyalong-omt');
+      const panel = (document.querySelector('#flight-focus [data-ff="acars"]') || {}).textContent || '';
+      clearFlightSelection(); await w(300);
+      return { xtk, route, acars: acarsR, div, panel: /WILCO/.test(panel), inst: { cruise, appr }, scenery };
+    } finally { fetchTimeout = realFetch; ACARS_DELAY = delay0; } });
+  check('Fly along', 'Afvigelse fra planlagt rute måles rigtigt (10 NM højre/venstre)', Math.abs(ra.xtk.right - 10) < 0.2 && Math.abs(ra.xtk.left + 10) < 0.2 && ra.xtk.on < 0.05, JSON.stringify(ra.xtk));
+  check('Fly along', 'Planlagt rute og fløjet spor på jorden og på navigationsskærmen, med "på ruten"/"afviger"', ra.route.layers && ra.route.planned && ra.route.flown && ra.route.nd && /På ruten|Afviger \d/.test(ra.route.status) && /\d+ NM/.test(ra.route.range), JSON.stringify(ra.route));
+  check('Fly along', 'ACARS i flyv med flyet: positionsrapport, METAR, fri tekst; svar mærket simuleret; prik ved ny besked', ra.acars.open && /^POS [NS]\d\d°\d\d' [EW]\d{3}°\d\d' (FL\d{3}|\d+ FT) GS \d+ KT ETA [A-Z]{4} \d\d:\d\dZ/.test(ra.acars.pos || '') && /^METAR [A-Z]{4} 042120Z/.test(ra.acars.metar || '') && ra.acars.text && ra.acars.sim && ra.acars.shown && ra.acars.badge, JSON.stringify(ra.acars));
+  check('Fly along', 'Omdirigering via ACARS under flyv med flyet: flyet drejer mod den nye lufthavn uden at hoppe; beskeder også i flypanelet', ra.div.dest === ra.div.to && ra.div.to !== ra.div.from && ra.div.flying && ra.div.jumpNm < 1.5 && ra.div.pathTot && ra.div.hud && ra.div.up && ra.panel, JSON.stringify(ra.div));
+  check('Fly along', 'Man kan ikke springe til start eller landing (flyet flyver sin egen tur)', fa.on.noJump, JSON.stringify(fa.on));
+  { const c = ra.inst.cruise, a = ra.inst.appr;
+    check('Fly along', 'Instrumenter i marchhøjde: fart (IAS under TAS, Mach), farvebånd, motor ~83 %, brændstof, valgt højde FL, STD, hjul oppe', c.alt > 25000 && c.ias > 180 && c.ias < c.tas * 0.8 && c.tas === c.gs && /^M \.\d\d$/.test(c.mach) && c.band
+      && c.n1 > 80 && c.n1 < 86 && c.fuel > 5 && c.fuel <= 97 && /\d/.test(c.fuelT) && /^FL\d{3}$/.test(c.sel) && c.baro === 'STD' && c.gear === 0 && c.flap === 'UP' && /^\d{3}$/.test(c.crs) && /^\d{3}$/.test(c.hdg), JSON.stringify(c));
+    check('Fly along', 'Instrumenter på finalen: hjul nede, fuld flaps, motor ~58 %, mindre brændstof, QNH fra METAR, indflyvningshøjde valgt', a.gear === 3 && a.flap === 'FULL' && Math.abs(a.n1 - 58) < 1
+      && a.fuel < c.fuel && a.baro === 'QNH 1012' && /^\d{4,5}$/.test(a.sel) && +a.sel < 10000 && Math.abs(a.ias - a.tas) < 15 && a.mach === '', JSON.stringify(a)); }
+  check('Fly along', 'Landskab som i en flysimulator: veje, 3D-bygninger og vand (OpenFreeMap) på skarpere satellitbilleder, krediteret og fjernet igen', ra.scenery.roads && ra.scenery.buildings && ra.scenery.water && ra.scenery.src === 'vector' && ra.scenery.zoom === 18 && ra.scenery.credit && ra.scenery.gone, JSON.stringify(ra.scenery));
   check('Opsætning', 'Attract mode er fjernet', fa.attractGone);
   check('Fly', 'Fravælg lukker og zoomer ud', fl.closed && fl.zoom === '4.5', fl.zoom);
   const planeBox = await pg.evaluate(() => { const p = Object.values(activePlaneMarkers)[0]; map.jumpTo({ center: [p.lon, p.lat], zoom: 4 }); return p.num; });

@@ -14,7 +14,7 @@ const path = require('path'), fs = require('fs');
 const FIXTURE = path.join(__dirname, 'fixtures', 'network.json');
 const LOCAL_ML = path.join(__dirname, '..', 'node_modules', 'maplibre-gl', 'dist');
 const HAVE_ML = fs.existsSync(path.join(LOCAL_ML, 'maplibre-gl.js'));
-const TILE_HOSTS = ['server.arcgisonline.com', 'tilecache.rainviewer.com', 'gibs.earthdata.nasa.gov', 's3.amazonaws.com/elevation-tiles-prod'];
+const TILE_HOSTS = ['server.arcgisonline.com', 'tiles.openfreemap.org', 'tilecache.rainviewer.com', 'gibs.earthdata.nasa.gov', 's3.amazonaws.com/elevation-tiles-prod'];
 const PROXIES = [/^https:\/\/api\.allorigins\.win\/raw\?url=(.+)$/, /^https:\/\/corsproxy\.io\/\?(.+)$/, /^https:\/\/api\.codetabs\.com\/v1\/proxy\?quest=(.+)$/];
 
 const MODE = (process.env.NET || (process.env.OFFLINE ? 'offline' : 'replay')).toLowerCase();

@@ -414,6 +414,10 @@ function faApplyDaylight(sun, force, agl) {
             map.setPaintProperty('flyalong-sat', 'raster-brightness-min', 0.06 * L.day);
         }
         if (map.getLayer('flyalong-night')) map.setPaintProperty('flyalong-night', 'raster-opacity', 0.9 * L.night * low);
+        // roads: asphalt by day, sodium street lights at night; buildings and water darken with the light
+        if (map.getLayer('flyalong-roads')) { map.setPaintProperty('flyalong-roads', 'line-color', mix([0.42, 0.38, 0.36], [0.33, 0.34, 0.36], [1, 0.7, 0.36])); map.setPaintProperty('flyalong-roads', 'line-blur', 0.4 + 1.6 * L.night); }
+        if (map.getLayer('flyalong-buildings')) map.setPaintProperty('flyalong-buildings', 'fill-extrusion-color', mix([0.72, 0.6, 0.52], [0.84, 0.81, 0.76], [0.1, 0.1, 0.12]));
+        if (map.getLayer('flyalong-water')) map.setPaintProperty('flyalong-water', 'fill-color', mix([0.2, 0.25, 0.4], [0.11, 0.3, 0.45], [0.01, 0.02, 0.05]));
         if (map.getLayer('occ-background') && flyAlong.bg) map.setPaintProperty('occ-background', 'background-color', mix([0.24, 0.24, 0.26], [0.29, 0.35, 0.34], [0.03, 0.04, 0.05]));   // while tiles load
         if (map.getLayer('flyalong-hillshade')) map.setPaintProperty('flyalong-hillshade', 'hillshade-illumination-direction', Math.round(((sun.az % 360) + 360) % 360));
     } catch (e) { /* style not ready */ }
@@ -616,12 +620,12 @@ function startFlyAlong(num) {
     flyAlong.saved = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(),
         maxPitch: map.getMaxPitch(), globe: isGlobeMode, padding: map.getPadding(),
         clamp: typeof map.getCenterClampedToGround === 'function' ? map.getCenterClampedToGround() : true };
-    if (trackedFlightNum !== null) releaseTracking(true);           // the fly-along has its own camera and clock
+    if (trackedFlightNum !== null) releaseTracking(true);           // the fly-along has its own camera and clock (following resumes on exit)
     const r = p.route, tot = r.total, a = routePosAt(r, Math.min(10, tot * 0.3)), b = routePosAt(r, Math.max(0, tot - 10));
     const depR = faPickRunway(p.depAirport, gBearing(p.depAirport.lat, p.depAirport.lon, a[1], a[0]));
     const arrR = faPickRunway(p.destAirport, gBearing(b[1], b[0], p.destAirport.lat, p.destAirport.lon));
     Object.assign(flyAlong, { num, p, path: faBuildPath(p, depR, arrR), last: 0, fade: 0, t0: performance.now(), ground: null, touchAt: -1, landedAt: 0,
-        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [] });
+        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [], acarsOpen: false, acarsDiv: null, xtk: 0, routeAt: 0, qnh: null, n1: undefined, n1At: 0, crs: null });
     faSnd.ding = {};
     faLoadTaxi(p, num);
     flyAlong.s = faSForNm(flyAlong.path, p.flownDistNm);
@@ -648,7 +652,7 @@ function startFlyAlong(num) {
     map.flyTo({ ...faCamera(lead, lead.track, faPlaneVis(lead)), duration: 2600, essential: true });
     map.once('moveend', () => { flyAlong.entering = false; if (isFlyingAlong()) setFlyAlongTerrain(true); });
     faFetchWx(st.lat, st.lon);
-    faFetchWind(p, num);
+    faFetchWind(p, num); faFetchQnh(p, num);
     showToast(currentLang === 'da' ? `Flyver med ${p.flightNo} – Esc for at stoppe` : `Flying along with ${p.flightNo} – Esc to stop`);
 }
 
@@ -669,16 +673,25 @@ function stopFlyAlong(quiet) {
     map.stop();
     if (typeof map.setCenterClampedToGround === 'function') map.setCenterClampedToGround(s.clamp);
     if (typeof endFollowCamera === 'function') endFollowCamera();
-    const p = activePlaneMarkers[num];
-    const center = p && !p.landed ? [p.lon, p.lat] : s.center;
-    map.flyTo({ center, zoom: Math.min(s.zoom, 6), pitch: 0, bearing: 0, duration: 1600, essential: true });
+    // back to the map view from before, and to following the aircraft as usual (aimed where it will be when the flight ends)
+    const p = activePlaneMarkers[num], follow = !!(p && !p.landed && p.route), dur = 1600;
+    const center = follow ? routePosAt(p.route, Math.min(p.route.total, p.flownDistNm + (p.nmps || CONSTANT_NM_PER_SECOND) * dur / 1000)) : p ? [p.lon, p.lat] : s.center;
+    const focused = focusedFlightNum !== null && typeof focusPadding === 'function';
+    map.flyTo({ center, zoom: s.zoom, pitch: s.pitch, bearing: s.bearing, padding: focused ? focusPadding() : s.padding, duration: dur, essential: true });
     map.once('moveend', () => {
         map.jumpTo({ elevation: 0 });                                // the chase camera aimed at a point in the air; back on the ground
         map.setMaxPitch(s.maxPitch);
         if (s.globe && !isGlobeMode) { isGlobeMode = true; applyCurrentProjection(); }
-        if (typeof applyFocusPadding === 'function' && focusedFlightNum !== null) applyFocusPadding(false);
+        if (focused && typeof applyFocusPadding === 'function') applyFocusPadding(false);
     });
-    if (!quiet) showToast(currentLang === 'da' ? 'Tilbage til kortet' : 'Back to the map');
+    // follow the aircraft again straight away: the follow camera waits while the map is still flying back,
+    // and grabbing the map releases it as usual
+    if (follow && trackedFlightNum === null) {
+        trackedFlightNum = num; if (p.el) p.el.classList.add('selected-plane');
+        if (typeof updateTrackPill === 'function') updateTrackPill();
+        if (focusedFlightNum === num && typeof updateFlightFocus === 'function') updateFlightFocus();
+    }
+    if (!quiet) showToast(follow ? (currentLang === 'da' ? 'Følger flyet igen' : 'Following the aircraft again') : (currentLang === 'da' ? 'Tilbage til kortet' : 'Back to the map'));
 }
 
 function setFlyAlongSpeed(x) {
@@ -690,14 +703,9 @@ function faSnap(st) {
     flyAlong.camBrg = st.track; flyAlong.bank = st.bank; flyAlong.pitch = st.onGround ? 0 : Math.atan2(st.vs, st.gs * 101.27) * 180 / Math.PI + 2.2;
     const t = faConfig(st); flyAlong.gear = t.gear; flyAlong.flap = t.flap; flyAlong.flapExt = t.ext;
 }
-// Jump to the take-off roll or to about 20 NM before touchdown
-function flyAlongJump(where) {
-    if (!isFlyingAlong()) return;
-    const P = flyAlong.path, st = faJumpTo(where === 'takeoff' ? 0 : Math.max(P.sJ1, P.sTouch - 20));
-    flyAlong.wxTried = 0; faFetchWx(st.lat, st.lon);
-}
 // Put the aircraft at path distance s at once: attitude, gear, flaps and the ground under it follow straight away.
-// Every jump goes through here (moving s alone leaves the map's terrain behind, which MapLibre 5.0 does not cope with).
+// Only the tests and the news pictures jump (the player cannot: the aircraft flies its own flight); every jump goes
+// through here, because moving s alone leaves the map's terrain behind, which MapLibre 5.0 does not cope with.
 function faJumpTo(s) {
     flyAlong.s = s; flyAlong.touchAt = -1; flyAlong.landedAt = 0; flyAlong.calls = {};
     const st = faState(s); faSnap(st); faUpdateGround(st, 0, true);
@@ -724,6 +732,9 @@ function faCallout(key, text) {
     let el = hud.querySelector('.fh-call');
     if (!el) { el = document.createElement('div'); el.className = 'fh-call'; hud.appendChild(el); }
     el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    // the aircraft reports off / on / in by ACARS by itself (simulated)
+    const p = flyAlong.p, oooi = { pos: ['OFF', p && p.depAirport], td: ['ON', p && p.destAirport], welcome: ['IN', p && p.destAirport] }[key];
+    if (oooi && oooi[1] && typeof acarsAdd === 'function') acarsAdd(flyAlong.num, false, `${oooi[0]} ${oooi[1].code} ${acarsUtc()}Z`, true);
 }
 function faCallouts(st) {
     const da = currentLang === 'da', P = flyAlong.path, V = FA_V[faCat()];
@@ -781,6 +792,165 @@ function flyAlongFrame(now) {
     faChimes(st);
     if (!flyAlong.wx || Math.abs(flyAlong.wx.lat - st.lat) > 0.4 || Math.abs(flyAlong.wx.lon - st.lon) > 0.4 / Math.max(0.3, Math.cos(st.lat * Math.PI / 180))) faFetchWx(st.lat, st.lon);
     if (now - flyAlong.hudAt > 80) { flyAlong.hudAt = now; renderFlyHud(p, false, st); }
+    if (now - (flyAlong.routeAt || 0) > 1000) { flyAlong.routeAt = now; faRouteLines(); }
+}
+
+// ---------- the planned route and the flown track: on the ground below, and on the navigation display ----------
+const FA_ND_RANGES = [5, 10, 20, 40, 80, 160, 320];
+const faLonD = (lon, lon0) => ((lon - lon0 + 540) % 360) - 180;
+// Local flat coordinates in NM (east, north) around a point
+const faLocal = (lat0, lon0) => { const c = Math.cos(lat0 * D2R) * 60; return (lat, lon) => [faLonD(lon, lon0) * c, (lat - lat0) * 60]; };
+// Cross-track distance from the planned route: NM, positive = right of it, and how far along the plan the nearest point is
+function faXtk(lat, lon, planned) { return faXtkCrs(lat, lon, planned).xtk; }
+// ... and the planned course (true track of the nearest leg of the plan), for the CRS box and pointer
+function faXtkCrs(lat, lon, planned) {
+    const L = faLocal(lat, lon); let best = null;
+    for (let i = 1; i < planned.length; i++) {
+        const A = L(planned[i - 1][1], planned[i - 1][0]), B = L(planned[i][1], planned[i][0]);
+        const dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy || 1e-9;
+        const t = faClamp(-(A[0] * dx + A[1] * dy) / l2, 0, 1), px = A[0] + dx * t, py = A[1] + dy * t, d = Math.hypot(px, py);
+        if (!best || d < best.d) best = { d, side: Math.sign(dx * (0 - A[1]) - dy * (0 - A[0])) || 1, crs: (Math.atan2(dx, dy) / D2R + 360) % 360 };
+    }
+    return best ? { xtk: best.d * -best.side, crs: best.crs } : { xtk: 0, crs: null };   // the cross product is positive when the point lies to the left
+}
+// The flown part of the fly-along path (where the aircraft really went), as [lon, lat]
+function faFlown(maxPts) {
+    const P = flyAlong.path, a = P.pts, out = [];
+    let hi = a.findIndex(q => q.s > flyAlong.s); if (hi < 0) hi = a.length;
+    const step = Math.max(1, Math.ceil(hi / (maxPts || 1500)));
+    for (let i = 0; i < hi; i += step) out.push([a[i].lon, a[i].lat]);
+    const c = faPathAt(P, flyAlong.s); out.push([c.lon, c.lat]);
+    return out;
+}
+function faRouteLines() {
+    const src = map && map.getSource('flyalong-route'), p = flyAlong.p;
+    if (!src || !p || !p.route || !flyAlong.path) return;
+    src.setData({ type: 'FeatureCollection', features: [
+        { type: 'Feature', properties: { k: 'planned' }, geometry: { type: 'LineString', coordinates: p.route.planned } },
+        { type: 'Feature', properties: { k: 'flown' }, geometry: { type: 'LineString', coordinates: faFlown() } }] });
+}
+// Navigation display as a compass (HSI): track up, the aircraft in the middle, a rotating compass card around a moving map
+// with the planned route (magenta, dashed), the flown track (green), the airports and the planned course pointer (CRS).
+function faDrawNav(cv, st) {
+    const p = flyAlong.p; if (!cv || !p || !p.route) return null;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return null;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const xc = faXtkCrs(st.lat, st.lon, p.route.planned), xtk = xc.xtk, R = flyAlong.ndShown = faNdAuto(st, xtk);
+    flyAlong.crs = xc.crs;
+    const cx = W / 2, cy = H / 2, ring = Math.min(W, H) / 2 - 2, inner = ring - 24, k = inner / R, t = st.track * D2R, sn = Math.sin(t), cs = Math.cos(t);
+    const L = faLocal(st.lat, st.lon), xy = (lat, lon) => { const [e, n] = L(lat, lon); return [cx + (e * cs - n * sn) * k, cy - (e * sn + n * cs) * k]; };
+    const polar = (deg, r) => { const a = (deg - st.track) * D2R; return [cx + Math.sin(a) * r, cy - Math.cos(a) * r]; };
+    const line = (pts, col, dash, w) => { g.beginPath(); let on = false;
+        pts.forEach(([lon, lat]) => { if (Math.abs(lat - st.lat) > R / 30 + 1) { on = false; return; } const [x, y] = xy(lat, lon); if (on) g.lineTo(x, y); else g.moveTo(x, y); on = true; });
+        g.setLineDash(dash); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
+    // dial face
+    g.fillStyle = 'rgba(6, 10, 16, 0.62)'; g.beginPath(); g.arc(cx, cy, ring, 0, Math.PI * 2); g.fill();
+    // the map inside the card
+    g.save(); g.beginPath(); g.arc(cx, cy, inner, 0, Math.PI * 2); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 1; g.setLineDash([2, 4]); g.beginPath(); g.arc(cx, cy, inner / 2, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    line(p.route.planned, '#ff5ad9', [6, 4], 2);
+    line(faFlown(600), '#46e08a', [], 2.2);
+    g.font = '10px "JetBrains Mono", monospace'; g.textAlign = 'left';
+    [p.depAirport, p.destAirport].forEach(a => { const [x, y] = xy(a.lat, a.lon); if (Math.hypot(x - cx, y - cy) > inner + 6) return;
+        g.strokeStyle = '#7dd3fc'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.stroke(); g.fillStyle = '#7dd3fc'; g.fillText(a.code, x + 6, y + 3); });
+    g.restore();
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.textAlign = 'center'; g.fillText(String(R / 2), cx, cy - inner / 2 - 3);   // half range, straight ahead
+    // compass card: ticks every 5 degrees, numbers every 30 (N, 3, 6, E ...)
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    for (let d = 0; d < 360; d += 5) {
+        const big = d % 10 === 0, [x1, y1] = polar(d, ring - 1), [x2, y2] = polar(d, ring - (big ? 9 : 5));
+        g.lineWidth = big ? 1.4 : 1; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    }
+    g.font = '600 11px "JetBrains Mono", monospace'; g.textBaseline = 'middle';
+    for (let d = 0; d < 360; d += 30) {
+        const [x, y] = polar(d, ring - 17), lab = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] || String(d / 10);
+        g.save(); g.translate(x, y); g.rotate((d - st.track) * D2R); g.fillStyle = lab.length === 1 && isNaN(lab) ? '#fff' : 'rgba(255,255,255,0.85)'; g.fillText(lab, 0, 0); g.restore();
+    }
+    g.textBaseline = 'alphabetic';
+    // planned course pointer (magenta arrow across the card), shifted sideways by how far off the route the aircraft is
+    if (xc.crs !== null) {
+        const a = (xc.crs - st.track) * D2R, ux = Math.sin(a), uy = -Math.cos(a), dev = faClamp(-xtk / Math.max(1, R / 4), -1, 1) * inner * 0.45;
+        const ox = cx - uy * dev, oy = cy + ux * dev, r1 = inner - 6;
+        g.strokeStyle = '#ff5ad9'; g.fillStyle = '#ff5ad9'; g.lineWidth = 2.4;
+        g.beginPath(); g.moveTo(cx + ux * r1, cy + uy * r1); g.lineTo(cx + ux * r1 * 0.45, cy + uy * r1 * 0.45); g.moveTo(cx - ux * r1 * 0.45, cy - uy * r1 * 0.45); g.lineTo(cx - ux * r1, cy - uy * r1); g.stroke();
+        g.lineWidth = 2; g.beginPath(); g.moveTo(ox + ux * r1 * 0.4, oy + uy * r1 * 0.4); g.lineTo(ox - ux * r1 * 0.4, oy - uy * r1 * 0.4); g.stroke();   // deviation bar
+        const hx = cx + ux * ring, hy = cy + uy * ring; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - ux * 10 - uy * 6, hy - uy * 10 + ux * 6); g.lineTo(hx - ux * 10 + uy * 6, hy - uy * 10 - ux * 6); g.closePath(); g.fill();
+    }
+    // lubber line (the current track) at the top
+    g.fillStyle = '#fbbf24'; g.beginPath(); g.moveTo(cx, cy - ring + 11); g.lineTo(cx - 6, cy - ring - 1); g.lineTo(cx + 6, cy - ring - 1); g.closePath(); g.fill();
+    // own aircraft
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 2, cy - 2); g.lineTo(cx + 9, cy + 2); g.lineTo(cx + 2, cy + 2); g.lineTo(cx + 1.5, cy + 7); g.lineTo(cx + 4, cy + 9);
+    g.lineTo(cx - 4, cy + 9); g.lineTo(cx - 1.5, cy + 7); g.lineTo(cx - 2, cy + 2); g.lineTo(cx - 9, cy + 2); g.lineTo(cx - 2, cy - 2); g.closePath(); g.fill();
+    return xtk;
+}
+// Range: chosen by tapping the display, otherwise by height, and always wide enough to show the planned route
+function faNdAuto(st, xtk) {
+    if (flyAlong.ndRange) return flyAlong.ndRange;
+    const need = Math.max(st.altFt < 4000 ? 5 : st.altFt < 12000 ? 10 : 40, Math.abs(xtk) * 1.6);
+    return FA_ND_RANGES.find(r => r >= need) || FA_ND_RANGES[FA_ND_RANGES.length - 1];
+}
+function faNdRange() {
+    const cur = flyAlong.ndRange || flyAlong.ndShown || 40, i = FA_ND_RANGES.indexOf(cur);   // after the widest range: automatic again
+    flyAlong.ndRange = i + 1 < FA_ND_RANGES.length ? FA_ND_RANGES[i + 1] : null;
+    const p = flyAlong.p; if (p) renderFlyHud(p, false);
+}
+
+// ---------- ACARS in the fly-along: the same messages as in the flight panel ----------
+function toggleFlyAcars(on) {
+    flyAlong.acarsOpen = on === undefined ? !flyAlong.acarsOpen : !!on;
+    const hud = document.getElementById('fly-hud'); if (!hud) return;
+    hud.classList.toggle('acars-open', flyAlong.acarsOpen);
+    const b = hud.querySelector('.fh-acars-btn'); if (b) { b.setAttribute('aria-expanded', flyAlong.acarsOpen); if (flyAlong.acarsOpen) b.classList.remove('new'); }
+    flyAlong.acarsDiv = null; faAcarsRender();
+    if (flyAlong.acarsOpen && !isMobileUI()) { const i = hud.querySelector('.fa-send input'); if (i) i.focus({ preventScroll: true }); }
+}
+function faAcarsUpdate(num, up) {
+    if (!isFlyingAlong() || flyAlong.num !== num) return;
+    if (!flyAlong.acarsOpen && !up) { const b = document.querySelector('#fly-hud .fh-acars-btn'); if (b) b.classList.add('new'); }
+    faAcarsRender();
+}
+function faAcarsRender() {
+    const box = document.querySelector('#fly-hud .fh-acars'); if (!box || !flyAlong.p) return;
+    const p = flyAlong.p, da = currentLang === 'da', log = (typeof acarsLog !== 'undefined' && acarsLog[p.num]) || [];
+    const el = box.querySelector('.fa-log');
+    el.innerHTML = log.length ? log.map(acarsLine).join('') : `<div class="fa-empty">${da ? 'Ingen beskeder endnu. Send en forespørgsel til flyet herunder.' : 'No messages yet. Send a request to the aircraft below.'}</div>`;
+    el.scrollTop = el.scrollHeight;
+    const pending = typeof acars !== 'undefined' && acars[p.num] && acars[p.num].state === 'sent';
+    const alts = typeof nearestAlternates === 'function' && !p.landed ? nearestAlternates(p).filter(c => c !== p.destAirport.code) : [];
+    const dv = box.querySelector('.fa-div'), c = flyAlong.acarsDiv;
+    dv.innerHTML = pending ? `<span class="fa-wait">${da ? 'Omdirigering sendt – venter på svar…' : 'Diversion sent – waiting for an answer…'}</span>`
+        : c ? `<span>${da ? 'Send' : 'Send'} <b>DIVERT ${c}</b>?</span><button type="button" onclick="flyAlong.acarsDiv=null; faAcarsRender()">${da ? 'Annullér' : 'Cancel'}</button><button type="button" class="yes" onclick="faAcarsDivert('${c}')">${da ? 'Send' : 'Send'}</button>`
+        : alts.map((a, i) => `<button type="button" onclick="flyAlong.acarsDiv='${a}'; faAcarsRender()"><span class="material-icons-outlined">alt_route</span>${da ? 'Omdirigér' : 'Divert'} ALT${i + 1} ${a}</button>`).join('');
+}
+function faAcarsDivert(code) {
+    const p = flyAlong.p; if (!p) return;
+    flyAlong.acarsDiv = null;
+    acars[p.num] = { code, state: 'confirm' };
+    sendAcarsDivert(p.num);
+    faAcarsRender();
+}
+function faAcarsSubmit(e) {
+    e.preventDefault();
+    const i = e.target.querySelector('input'), p = flyAlong.p;
+    if (!p || !i.value.trim()) return;
+    acarsSend(p.num, 'text', i.value); i.value = '';
+}
+// After a diversion by ACARS the fly-along follows the new route: same position, a new approach at the new destination
+function faReroute() {
+    const p = flyAlong.p, P = flyAlong.path; if (!p || !P) return;
+    const nm = faPathAt(P, flyAlong.s).nm, r = p.route, b = routePosAt(r, Math.max(0, r.total - 10));
+    const arrR = faPickRunway(p.destAirport, gBearing(b[1], b[0], p.destAirport.lat, p.destAirport.lon));
+    const NP = faBuildPath(p, P.depR, arrR);
+    let s = flyAlong.s < P.sJ1 ? flyAlong.s : faSForNm(NP, nm);
+    const i = NP.pts.findIndex(q => q.ph === 'enroute' && q.nm >= nm);      // between two path points, not on the next one
+    if (flyAlong.s >= P.sJ1 && i > 0 && NP.pts[i - 1].ph === 'enroute') { const A = NP.pts[i - 1], B = NP.pts[i]; s = A.s + (B.s - A.s) * faClamp((nm - A.nm) / Math.max(1e-6, B.nm - A.nm), 0, 1); }
+    flyAlong.path = NP;
+    const st = faJumpTo(s);
+    faLoadTaxi(p, flyAlong.num); faFetchWind(p, flyAlong.num); faFetchQnh(p, flyAlong.num);
+    flyAlong.wxTried = 0; faFetchWx(st.lat, st.lon);
+    renderFlyHud(p, true); faRouteLines();
 }
 
 function renderFly3D(st, now, vis, V, sun) {
@@ -831,15 +1001,15 @@ function setFlyAlongImagery(on) {
         const badge = document.getElementById('cartoAttributionBadge');   // the imagery and elevation data must be credited while shown
         if (badge) {
             let im = badge.querySelector('.fa-credit');
-            if (on && !im) { im = document.createElement('span'); im.className = 'fa-credit'; im.textContent = ' · Imagery © Esri, Maxar, Earthstar Geographics · Terrain: Mapzen/AWS Terrain Tiles · Night lights: NASA Black Marble · Runways: OurAirports · Taxiways: © OpenStreetMap contributors · Weather: Open-Meteo'; badge.appendChild(im); }
+            if (on && !im) { im = document.createElement('span'); im.className = 'fa-credit'; im.textContent = ' · Imagery © Esri, Maxar, Earthstar Geographics · Terrain: Mapzen/AWS Terrain Tiles · Night lights: NASA Black Marble · Runways: OurAirports · Roads, buildings, taxiways: OpenFreeMap © OpenMapTiles © OpenStreetMap contributors · Weather: Open-Meteo'; badge.appendChild(im); }
             if (!on && im) im.remove();
         }
         if (!on) {
-            ['flyalong-night', 'flyalong-hillshade', 'flyalong-sat'].forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
-            ['flyalong-night', 'flyalong-sat', 'flyalong-hs'].forEach(id => { if (map.getSource(id)) map.removeSource(id); });
+            ['flyalong-flown', 'flyalong-planned', 'flyalong-buildings', 'flyalong-roads', 'flyalong-water', 'flyalong-night', 'flyalong-hillshade', 'flyalong-sat'].forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
+            ['flyalong-route', 'flyalong-omt', 'flyalong-night', 'flyalong-sat', 'flyalong-hs'].forEach(id => { if (map.getSource(id)) map.removeSource(id); });
             return;
         }
-        if (!map.getSource('flyalong-sat')) map.addSource('flyalong-sat', { type: 'raster', tileSize: 256, maxzoom: 16,
+        if (!map.getSource('flyalong-sat')) map.addSource('flyalong-sat', { type: 'raster', tileSize: 256, maxzoom: 18,
             tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
             attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' });
         const layers = map.getStyle().layers, i = layers.findIndex(l => l.id === 'occ-osm-layer');
@@ -862,6 +1032,30 @@ function setFlyAlongImagery(on) {
             tiles: ['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png'] });
         if (!map.getLayer('flyalong-night')) map.addLayer({ id: 'flyalong-night', type: 'raster', source: 'flyalong-night',
             paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 0 }, 'raster-contrast': 0.2 } }, before);
+        // sharper ground like a flight simulator: open vector data (OpenFreeMap) on the imagery – water, roads that light up at night, 3D buildings
+        if (!map.getSource('flyalong-omt')) map.addSource('flyalong-omt', { type: 'vector', url: 'https://tiles.openfreemap.org/planet',
+            attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' });
+        const omt = (def) => { if (!map.getLayer(def.id)) map.addLayer(Object.assign({ source: 'flyalong-omt' }, def), before); };
+        omt({ id: 'flyalong-water', type: 'fill', 'source-layer': 'water', minzoom: 6, paint: { 'fill-color': '#1d4d73', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.18, 12, 0.32] } });
+        // road width by class, growing with zoom (zoom must be the outermost expression, so the class match sits inside each stop)
+        const roadK = ['match', ['get', 'class'], ['motorway', 'trunk'], 1.6, ['primary', 'secondary'], 1.1, ['tertiary', 'minor'], 0.7, 0.45];
+        const roadW = ['interpolate', ['exponential', 1.6], ['zoom'], 10, ['*', 0.5, roadK], 13, ['*', 1.6, roadK], 16, ['*', 7, roadK], 18, ['*', 22, roadK]];
+        omt({ id: 'flyalong-roads', type: 'line', 'source-layer': 'transportation', minzoom: 10,
+            filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'], true, false],
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': '#55585c', 'line-blur': 0.4,
+                'line-width': roadW,
+                'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0, 11.5, 0.45, 15, 0.6] } });
+        omt({ id: 'flyalong-buildings', type: 'fill-extrusion', 'source-layer': 'building', minzoom: 13,
+            paint: { 'fill-extrusion-color': '#d6cfc2', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+                'fill-extrusion-opacity': 0.92, 'fill-extrusion-vertical-gradient': true } });
+        // the planned route (magenta, dashed) and the flown track (green) on the ground, as on the navigation display
+        if (!map.getSource('flyalong-route')) map.addSource('flyalong-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        if (!map.getLayer('flyalong-planned')) map.addLayer({ id: 'flyalong-planned', type: 'line', source: 'flyalong-route', filter: ['==', ['get', 'k'], 'planned'],
+            layout: { 'line-join': 'round' }, paint: { 'line-color': '#ff5ad9', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 10, 6, 14, 10], 'line-dasharray': [3, 2], 'line-opacity': 0.9 } });
+        if (!map.getLayer('flyalong-flown')) map.addLayer({ id: 'flyalong-flown', type: 'line', source: 'flyalong-route', filter: ['==', ['get', 'k'], 'flown'],
+            layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#46e08a', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 10, 6, 14, 10], 'line-opacity': 0.95 } });
+        faRouteLines();
     } catch (e) { console.warn('Fly-along imagery failed', e); }
 }
 // Real 3D terrain (mountains) from open elevation data
@@ -900,14 +1094,55 @@ function faTape(val, step, label, pxPer, half, fmt) {
     }
     return h;
 }
-function faHdgTape(hdg, pxPer, half) {
-    let h = '';
-    for (let d = Math.ceil((hdg - half / pxPer) / 5) * 5; d <= hdg + half / pxPer; d += 5) {
-        const x = half + (d - hdg) * pxPer, n = ((d % 360) + 360) % 360, big = n % 10 === 0;
-        const lab = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] || String(n / 10).padStart(2, '0');
-        h += `<i class="${big ? 'b' : ''}" style="left:${x.toFixed(1)}px"></i>` + (big ? `<em style="left:${x.toFixed(1)}px">${lab}</em>` : '');
-    }
-    return h;
+// Speed limits per type class: [Vmo kt, Mmo] (planning values)
+const FA_LIM = { prop: [250, 0.55], rj: [320, 0.82], biz: [340, 0.9], narrow: [340, 0.82], wide: [330, 0.89], quad: [365, 0.9] };
+// Standard atmosphere: Mach and calibrated airspeed (≈ indicated) from true airspeed at a pressure altitude
+function faSpeedOfSound(h) { return 661.47 * Math.sqrt(Math.max(0.75, 1 - 6.8756e-6 * Math.min(h, 36089))); }
+function faDelta(h) { return h < 36089 ? Math.pow(1 - 6.8756e-6 * h, 5.2559) : 0.22336 * Math.exp(-4.80634e-5 * (h - 36089)); }
+function faCasFromMach(M, h) { return 661.47 * Math.sqrt(5 * (Math.pow(faDelta(Math.max(0, h)) * (Math.pow(1 + 0.2 * M * M, 3.5) - 1) + 1, 2 / 7) - 1)); }
+// Air data shown on the instruments. Without winds aloft the true airspeed is taken as the ground speed.
+function faAir(st) {
+    const tas = st.gs, h = Math.max(0, st.altFt), M = tas / faSpeedOfSound(h), ias = st.onGround ? st.gs : faCasFromMach(M, h);
+    const [vmo, mmo] = FA_LIM[faCat()], vmax = Math.min(vmo, faCasFromMach(mmo, h));
+    const fl = flyAlong.flap || 0, vapp = FA_V[faCat()][1];
+    const vls = st.onGround ? 0 : vapp * (fl > 0.45 ? 0.92 : fl > 0.25 ? 1.02 : fl > 0.08 ? 1.12 : 1.28);
+    return { tas, M, ias, vmax, vls };
+}
+// Coloured band along the speed tape: red above the maximum speed, green in the normal range, amber below the lowest selectable speed
+function faSpdBand(ias, vmax, vls, pxPer, half) {
+    const y = v => half - (v - ias) * pxPer, seg = (from, to, cls) => { const a = y(to), b = y(from); return b < 0 || a > half * 2 ? '' : `<i class="${cls}" style="top:${Math.max(0, a).toFixed(1)}px;height:${(Math.min(half * 2, b) - Math.max(0, a)).toFixed(1)}px"></i>`; };
+    return seg(vmax, vmax + 400, 'r') + seg(Math.max(vls, 0), vmax, 'g') + (vls > 0 ? seg(0, vls, 'a') : '');
+}
+// Engine power (N1, or torque for turboprops) by phase, in percent
+function faN1Target(st) {
+    if (flyAlong.landedAt) return 0;
+    if (st.ph === 'taxi') return 24;
+    if (st.ph === 'roll') return 93;
+    if (st.ph === 'rollout') return (st.gs > 70 ? 72 : 28);
+    if (st.vs > 300) return st.altFt < 10000 ? 91 : 88;
+    if (st.ph === 'final' || st.dT < 8.2) return 58;
+    if (st.vs < -300) return st.dT < 25 ? 48 : 31;
+    return 83;
+}
+// The altitude set on the autopilot: cruise level on the way up and in the cruise, the approach altitude on the way down
+function faSelAlt(st) {
+    const P = flyAlong.path, p = flyAlong.p;
+    if (flyAlong.landedAt || st.ph === 'rollout' || st.ph === 'taxi') return null;
+    const peak = Math.round(Math.max(4000, flightProfile(p).peak) / 1000) * 1000;
+    if (flyAlong.s > P.total / 2 && (st.vs < -300 || st.dT < 30)) return Math.ceil((P.arrR.elevFt + 2500) / 1000) * 1000;
+    return peak;
+}
+// Real QNH from the airports' METARs (MET Norway); unknown until it arrives, then the altimeter shows it below the transition
+async function faFetchQnh(p, num) {
+    if (typeof acarsMetar !== 'function') return;
+    const parse = m => { if (!m) return null; const q = m.match(/\sQ(\d{4})\b/), a = m.match(/\sA(\d{4})\b/);
+        return q ? { txt: `QNH ${q[1]}`, hpa: +q[1] } : a ? { txt: `${(a[1] / 100).toFixed(2)} IN`, hpa: Math.round(a[1] / 100 * 33.8639) } : null; };
+    const [d, a] = await Promise.all([acarsMetar(p.depAirport.code), acarsMetar(p.destAirport.code)]);
+    if (flyAlong.num === num) flyAlong.qnh = { dep: parse(d), dest: parse(a) };
+}
+function faBaro(st) {
+    const q = flyAlong.qnh && (flyAlong.s < flyAlong.path.total / 2 ? flyAlong.qnh.dep : flyAlong.qnh.dest);
+    return st.altFt < 6000 && q ? q.txt : 'STD';
 }
 function faPhaseText(st) {
     const da = currentLang === 'da', P = flyAlong.path;
@@ -922,6 +1157,8 @@ function faPhaseText(st) {
     if (st.vs < -300) return da ? 'Nedstigning' : 'Descent';
     return da ? 'Marchhøjde' : 'Cruise';
 }
+// Vertical speed scale: fine around level flight, compressed above 1000 ft/min (−1..1)
+function faVsPos(v) { const a = Math.abs(v), f = a <= 1000 ? 0.6 * a / 1000 : a <= 2000 ? 0.6 + 0.25 * (a - 1000) / 1000 : 0.85 + 0.15 * Math.min(1, (a - 2000) / 4000); return Math.sign(v) * f; }
 function renderFlyHud(p, build, st) {
     let hud = document.getElementById('fly-hud');
     if (!p) { if (hud) hud.remove(); return; }
@@ -933,18 +1170,46 @@ function renderFlyHud(p, build, st) {
             <div class="fh-top"><div class="fh-bar">
                 <div class="fh-id"><b>${p.flightNo}</b><span>${p.ac ? p.ac.name || p.ac.code : ''} · ${p.depAirport.code} → ${p.destAirport.code}</span></div>
                 <div class="fh-kv"><small>ETA</small><b data-h="eta"></b></div><div class="fh-kv"><small>${da ? 'Tilbage' : 'To go'}</small><b data-h="rem"></b></div>
-                <div class="fh-jump"><button type="button" onclick="flyAlongJump('takeoff')" title="${da ? 'Fra start' : 'From take-off'}"><span class="material-icons-outlined">flight_takeoff</span><span class="fh-l">${da ? 'Start' : 'Take-off'}</span></button>
-                    <button type="button" onclick="flyAlongJump('landing')" title="${da ? 'Til landing' : 'To landing'}"><span class="material-icons-outlined">flight_land</span><span class="fh-l">${da ? 'Landing' : 'Landing'}</span></button></div>
                 <div class="fh-x" role="group" aria-label="${da ? 'Tid' : 'Time'}">${[1, 4, 16].map(x => `<button type="button" data-x="${x}" class="${flyAlong.speed === x ? 'on' : ''}" onclick="setFlyAlongSpeed(${x})">${x}×</button>`).join('')}</div>
                 <button type="button" class="fh-cam" onclick="cycleFlyAlongView()" title="${da ? 'Skift kamera (tast 1–5, eller træk for frit kamera)' : 'Change camera (keys 1–5, or drag for a free camera)'}"><span class="material-icons-outlined">videocam</span><b>${faViewName(flyAlong.view)}</b></button>
                 <button type="button" class="fh-snd" onclick="toggleFlyAlongSound()" title="${da ? 'Slå flyets lyd til/fra' : 'Turn the aircraft sound on/off'}" aria-pressed="${faSoundOn()}"><span class="material-icons-outlined">${faSoundOn() ? 'volume_up' : 'volume_off'}</span><span class="fh-l">${faSoundOn() ? (da ? 'Lyd til' : 'Sound on') : (da ? 'Lyd fra' : 'Sound off')}</span></button>
+                <button type="button" class="fh-acars-btn" onclick="toggleFlyAcars()" aria-expanded="${!!flyAlong.acarsOpen}" title="${da ? 'ACARS-beskeder til og fra flyet' : 'ACARS messages to and from the aircraft'}"><span class="material-icons-outlined">forum</span><span class="fh-l">ACARS</span></button>
                 <button type="button" class="fh-exit" onclick="stopFlyAlong()"><span class="material-icons-outlined">close_fullscreen</span>${da ? 'Afslut' : 'Exit'}</button>
             </div>
-            <div class="fh-hdg"><div class="fh-scale" data-h="hdgS"></div><b class="fh-box" data-h="hdg"></b></div>
             <div class="fh-phase" data-h="phase"></div></div>
-            <div class="fh-tape fh-spd"><small>GS KT</small><div class="fh-win"><div class="fh-scale" data-h="spdS"></div><b class="fh-box" data-h="spd"></b></div></div>
-            <div class="fh-tape fh-alt"><small>ALT FT</small><div class="fh-win"><div class="fh-scale" data-h="altS"></div><b class="fh-box" data-h="alt"></b></div></div>
-            <div class="fh-vs"><small>VS</small><div class="fh-vsbar"><i data-h="vsBar"></i></div><b data-h="vs"></b></div>
+            <div class="fh-nd fh-panel"><div class="fh-nd-head"><span class="fh-sel"><small>HDG</small><b data-h="hdg"></b></span><span class="fh-sel crs"><small>CRS</small><b data-h="crs"></b></span></div>
+                <canvas data-h="nd" onclick="faNdRange()" title="${da ? 'Tryk for at skifte rækkevidde' : 'Tap to change the range'}"></canvas>
+                <div class="fh-nd-top"><b><span data-h="ndR"></span><small data-h="ndA"></small></b><span class="fh-xtk" data-h="xtkS"></span></div>
+                <div class="fh-nd-key"><i class="pl"></i>${da ? 'Planlagt' : 'Planned'}<i class="fl"></i>${da ? 'Fløjet' : 'Flown'}</div></div>
+            <div class="fh-cl fh-left">
+                <div class="fh-tape fh-spd"><small>${da ? 'Fart' : 'Airspeed'}</small><div class="fh-win"><div class="fh-band" data-h="band"></div><div class="fh-scale" data-h="spdS"></div><b class="fh-box" data-h="spd"></b></div>
+                    <div class="fh-sub"><span>TAS <b data-h="tas"></b></span><span>GS <b data-h="gs"></b></span><b class="fh-mach" data-h="mach"></b></div></div>
+                <div class="fh-col">
+                    <div class="fh-panel fh-eng"><small>${p.ac && p.ac.cat === 'prop' ? (da ? 'Motor TRQ' : 'Engine TRQ') : (da ? 'Motor N1' : 'Engine N1')}</small>
+                        <svg viewBox="0 0 100 58" aria-hidden="true"><path class="bg" d="M12 50 A38 38 0 1 1 88 50"/><line class="hi" x1="84" y1="50" x2="92" y2="50"/><path class="v" data-h="n1Arc" d="M12 50 A38 38 0 0 1 12 50"/>
+                        <line class="nd" data-h="n1N" x1="50" y1="50" x2="16" y2="50"/></svg><b data-h="n1"></b></div>
+                    <div class="fh-panel fh-fuel"><small>${da ? 'Brændstof' : 'Fuel'}</small><div class="fh-gauge"><i data-h="fuelBar"></i></div><div class="fh-row"><b data-h="fuelP"></b><span data-h="fuel"></span></div></div>
+                    <div class="fh-panel fh-aoa"><small>AOA</small><div class="fh-aoa-bars" data-h="aoaB">${'<i></i>'.repeat(8)}</div><b data-h="aoa"></b></div>
+                </div></div>
+            <div class="fh-cl fh-right">
+                <div class="fh-col">
+                    <div class="fh-panel fh-flaps"><small>Flaps</small><div class="fh-flapscale"><span>UP</span><span>1</span><span>2</span><span>3</span><span>FULL</span><i data-h="flapP"></i></div><b data-h="flap"></b></div>
+                    <div class="fh-panel fh-gear"><small>${da ? 'Hjul' : 'Gear'}</small><div class="fh-lights" data-h="gearL"><i></i><i></i><i></i></div><b data-h="gear"></b></div>
+                </div>
+                <div class="fh-tape fh-alt"><small>${da ? 'Højde' : 'Altitude'}</small><b class="fh-selalt" data-h="sel" title="${da ? 'Valgt højde (autopilot)' : 'Selected altitude (autopilot)'}"></b><div class="fh-win"><div class="fh-scale" data-h="altS"></div><b class="fh-box" data-h="alt"></b></div>
+                    <div class="fh-sub"><b data-h="baro"></b></div></div>
+                <div class="fh-tape fh-vs"><small>VS</small><div class="fh-win"><div class="fh-scale">${[2, 1, 0.5, 0, -0.5, -1, -2].map(v => `<i class="${v % 1 ? '' : 'b'}" style="top:${50 - faVsPos(v * 1000) * 50}%"></i>${v % 1 ? '' : `<em style="top:${50 - faVsPos(v * 1000) * 50}%">${Math.abs(v)}</em>`}`).join('')}</div><b class="fh-ptr" data-h="vsP"></b></div>
+                    <div class="fh-sub"><b data-h="vs"></b></div></div>
+            </div>
+            <div class="fh-acars" role="dialog" aria-label="ACARS">
+                <div class="fa-head"><b>ACARS · ${p.flightNo}</b><small>${da ? 'svar fra besætningen simuleret' : 'crew answers simulated'}</small>
+                    <button type="button" class="fa-x" onclick="toggleFlyAcars(false)" aria-label="${da ? 'Luk' : 'Close'}"><span class="material-icons-outlined">close</span></button></div>
+                <div class="fa-log" aria-live="polite"></div>
+                <div class="fa-quick"><button type="button" onclick="acarsSend(${p.num}, 'pos')"><span class="material-icons-outlined">my_location</span>${da ? 'Positionsrapport' : 'Position report'}</button>
+                    <button type="button" onclick="acarsSend(${p.num}, 'wx')"><span class="material-icons-outlined">cloud</span>${da ? 'Vejr' : 'Weather'} ${p.destAirport.code}</button></div>
+                <div class="fa-div"></div>
+                <form class="fa-send" onsubmit="faAcarsSubmit(event)"><input type="text" maxlength="160" autocomplete="off" placeholder="${da ? 'Besked til flyet' : 'Message to the aircraft'}" aria-label="${da ? 'Besked til flyet' : 'Message to the aircraft'}">
+                    <button type="submit" aria-label="${da ? 'Send' : 'Send'}"><span class="material-icons-outlined">send</span></button></form></div>
             <div class="fh-note">${da ? 'Simuleret flyvning' : 'Simulated flight'} · <span data-h="x"></span> · <span data-h="wx"></span> · <span data-h="day"></span><span data-h="tfc"></span><span data-h="taxi"></span></div>
             <div class="fh-cockpit" aria-hidden="true"><svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
                 <path d="M-200 -60 L1200 -60 L1200 26 Q500 6 -200 26 Z" fill="#14181e"/>
@@ -952,19 +1217,59 @@ function renderFlyHud(p, build, st) {
                 <path class="fh-post" d="M493 -60 L507 -60 L504 462 L496 462 Z" fill="#14181e"/>
                 <path d="M-200 660 L-200 512 Q500 448 1200 512 L1200 660 Z" fill="#1b2027"/><path d="M-200 512 Q500 448 1200 512" stroke="#3a424d" stroke-width="4" fill="none"/></svg></div>`;
         document.body.appendChild(hud);
+        hud.classList.toggle('acars-open', !!flyAlong.acarsOpen);
+        faAcarsRender();
     }
     if (!flyAlong.path) return;
     st = st || faState(flyAlong.s);
     const q = k => hud.querySelector(`[data-h="${k}"]`), set = (k, v) => { const el = q(k); if (el && el.textContent !== String(v)) el.textContent = v; }, html = (k, v) => { const el = q(k); if (el) el.innerHTML = v; };
-    const winH = (q('spdS') && q('spdS').parentNode.clientHeight) || 220, half = winH / 2;
-    html('spdS', faTape(st.gs, 10, 20, 2.2, half)); set('spd', st.gs);
+    const winH = (q('spdS') && q('spdS').parentNode.clientHeight) || 220, half = winH / 2, air = faAir(st), ias = Math.round(air.ias);
+    html('spdS', faTape(air.ias, 10, 20, 2.2, half)); set('spd', ias); html('band', faSpdBand(air.ias, air.vmax, air.vls, 2.2, half));
+    q('spd').classList.toggle('warn', !st.onGround && (air.ias > air.vmax + 2 || (air.vls && air.ias < air.vls - 2)));
+    set('tas', Math.round(air.tas)); set('gs', st.gs); set('mach', air.M >= 0.4 ? 'M ' + air.M.toFixed(2).slice(1) : '');
     html('altS', faTape(st.altFt, 100, 500, 0.16, half, v => v >= 18000 ? 'FL' + String(v / 100).padStart(3, '0') : v)); set('alt', Math.round(st.altFt / 10) * 10);
-    const hw = (q('hdgS') && q('hdgS').clientWidth) || 320;
-    html('hdgS', faHdgTape(flyAlong.camBrg, 5, hw / 2)); set('hdg', String(Math.round(st.track) % 360 || 360).padStart(3, '0') + '°');
+    const sel = faSelAlt(st); set('sel', sel === null ? '-----' : sel >= 18000 ? 'FL' + sel / 100 : sel); set('baro', faBaro(st));
+    set('hdg', String(Math.round(st.track) % 360 || 360).padStart(3, '0'));
+    set('crs', flyAlong.crs === null || flyAlong.crs === undefined ? '---' : String(Math.round(flyAlong.crs) % 360 || 360).padStart(3, '0'));
     const vs = Math.round(st.vs / 50) * 50; set('vs', (vs > 0 ? '+' : '') + vs);
-    const bar = q('vsBar'); if (bar) { const f = Math.max(-1, Math.min(1, st.vs / 3000)); bar.style.height = Math.abs(f) * 50 + '%'; bar.style.top = f > 0 ? (50 - f * 50) + '%' : '50%'; }
+    const vp = q('vsP'); if (vp) { vp.style.top = (50 - faVsPos(st.vs) * 50) + '%'; vp.textContent = Math.abs(vs) < 100 ? '0' : (vs > 0 ? '+' : '−') + (Math.abs(vs) / 1000).toFixed(1); }
+    // engines: power follows the phase of flight, spooling up and down over a few seconds
+    const now = performance.now(), dtE = Math.min(1, (now - (flyAlong.n1At || now)) / 1000) * flyAlong.speed; flyAlong.n1At = now;
+    const tgt = faN1Target(st); flyAlong.n1 = flyAlong.n1 === undefined ? tgt : flyAlong.n1 + faClamp(tgt - flyAlong.n1, -dtE * 12, dtE * 9);
+    const n1 = Math.max(0, flyAlong.n1), ang = (180 + 1.8 * Math.min(100, n1)) * D2R, ex = 50 + Math.cos(ang) * 38, ey = 50 + Math.sin(ang) * 38;
+    set('n1', n1.toFixed(1) + '%');
+    const arc = q('n1Arc'); if (arc) arc.setAttribute('d', `M12 50 A38 38 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+    const nd = q('n1N'); if (nd) { nd.setAttribute('x2', (50 + Math.cos(ang) * 34).toFixed(1)); nd.setAttribute('y2', (50 + Math.sin(ang) * 34).toFixed(1)); }
+    // fuel on board: estimated from the remaining distance and the type's burn (the same model as the flight panel)
+    const fob = typeof fuelOnBoard === 'function' ? fuelOnBoard(p, st.remain) : null, cap = typeof fuelSpec === 'function' ? fuelSpec(p)[1] : null;
+    if (fob !== null && cap) {
+        const pc = Math.round(fob / cap * 100), fb = q('fuelBar'); set('fuelP', pc + '%'); set('fuel', fob >= 10000 ? (fob / 1000).toFixed(1) + ' T' : fob.toLocaleString('en-US').replace(/,/g, ' ') + ' KG');
+        if (fb) { fb.style.width = pc + '%'; fb.classList.toggle('low', pc < 12); }
+    }
+    // angle of attack: attitude minus the flight path
+    const aoa = st.onGround ? 0 : faClamp(flyAlong.pitch - Math.atan2(st.vs, st.gs * 101.27) / D2R + (flyAlong.flap || 0) * 4, 0, 16);
+    set('aoa', aoa.toFixed(1) + '°');
+    const bars = q('aoaB'); if (bars) [...bars.children].forEach((b, i) => b.className = aoa >= (i + 1) * 1.6 ? (i >= 6 ? 'on r' : i >= 4 ? 'on a' : 'on') : '');
+    // flaps and gear as they move
+    const fl = faClamp((flyAlong.flap || 0) / 0.6, 0, 1), fp = q('flapP'); if (fp) fp.style.top = `calc(6.5px + ${fl.toFixed(3)} * (100% - 13px))`;
+    set('flap', fl < 0.03 ? 'UP' : fl > 0.97 ? 'FULL' : String(Math.round(fl * 3 + 0.2)));
+    const gr = flyAlong.gear || 0, gl = q('gearL');
+    if (gl) [...gl.children].forEach(b => b.className = gr > 0.98 ? 'dn' : gr > 0.02 ? 'tr' : '');
+    set('gear', gr > 0.98 ? (da ? 'NEDE' : 'DOWN') : gr > 0.02 ? (da ? 'I BEVÆGELSE' : 'IN TRANSIT') : (da ? 'OPPE' : 'UP'));
     set('eta', hhmm(Date.now() + st.remain / Math.max(60, st.gs) * 3600000 / flyAlong.speed));
     set('rem', `${Math.round(st.remain)} NM`);
+    // navigation display: on the planned route, or how far off it (and to which side)
+    const xtk = faDrawNav(q('nd'), st);
+    set('ndR', `${flyAlong.ndShown} NM`); set('ndA', flyAlong.ndRange ? '' : ' AUTO');
+    if (xtk !== null) {
+        // near the airports the aircraft flies the departure / approach to the runway, not the plan's line to the airport
+        const off = Math.abs(xtk), xs = q('xtkS'), enroute = st.ph === 'enroute';
+        const phaseTxt = { roll: da ? 'Start' : 'Take-off', climb: da ? 'Udflyvning' : 'Departure', approach: da ? 'Indflyvning' : 'Approach', final: da ? 'Indflyvning' : 'Approach',
+            rollout: da ? 'På jorden' : 'On the ground', taxi: da ? 'På jorden' : 'On the ground' }[st.ph];
+        set('xtkS', !enroute && phaseTxt ? phaseTxt : off < 2 ? (da ? 'På ruten' : 'On route') : `${da ? 'Afviger' : 'Off route'} ${off < 10 ? off.toFixed(1) : Math.round(off)} NM ${xtk > 0 ? 'R' : 'L'}`);
+        if (xs) { xs.classList.toggle('off', enroute && off >= 2); xs.classList.toggle('ph', !enroute); }
+        flyAlong.xtk = xtk;
+    }
     set('phase', faPhaseText(st));
     set('x', flyAlong.speed === 1 ? (da ? 'virkelig tid' : 'real time') : (da ? `${flyAlong.speed}× hurtigere` : `${flyAlong.speed}× speed`));
     const w = flyAlong.wind && (flyAlong.s < flyAlong.path.total / 2 ? flyAlong.wind.dep : flyAlong.wind.dest);
@@ -980,7 +1285,7 @@ function renderFlyHud(p, build, st) {
 document.addEventListener('keydown', e => {
     if (!isFlyingAlong()) return;
     const tag = e.target && e.target.tagName;
-    if (e.key === 'Escape') { e.stopImmediatePropagation(); stopFlyAlong(); return; }
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); if (flyAlong.acarsOpen) toggleFlyAcars(false); else stopFlyAlong(); return; }
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
     const i = '12345'.indexOf(e.key);
     if (i >= 0) { e.stopImmediatePropagation(); e.preventDefault(); setFlyAlongView(FA_VIEWS[i]); }

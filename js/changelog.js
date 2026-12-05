@@ -12,6 +12,28 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-04.6', img: 'img/news/2026-12-04-6.webp',
+      da: { t: 'Flyv med flyet ligner nu en flysimulator', p: [
+          'Landskabet under flyet har fået <b>veje, 3D-bygninger og vand</b> fra OpenStreetMap oven på skarpere satellitbilleder. Om natten lyser vejene som gadelys.',
+          'Nye instrumenter som i en flysimulator: <b>fart</b> med farvebånd, TAS og Mach, <b>motor</b> (N1), <b>brændstof</b>, AOA, <b>flaps</b> og <b>hjul</b>, <b>højde</b> med valgt højde og rigtig QNH fra METAR, og stigning/fald.',
+          'Navigationsskærmen er nu et <b>kompas</b> øverst til venstre med kurs (HDG) og planlagt kurs (CRS), og stadig med ruten og det fløjne spor.',
+          'Fart, motor og brændstof er beregnet ud fra flytype og flyvningens fase – det er en simuleret flyvning.'] },
+      en: { t: 'Fly along now looks like a flight simulator', p: [
+          'The landscape below the aircraft has <b>roads, 3D buildings and water</b> from OpenStreetMap on sharper satellite imagery. At night the roads glow like street lights.',
+          'New instruments as in a flight simulator: <b>airspeed</b> with colour bands, TAS and Mach, <b>engine</b> (N1), <b>fuel</b>, AOA, <b>flaps</b> and <b>gear</b>, <b>altitude</b> with the selected altitude and real QNH from the METAR, and vertical speed.',
+          'The navigation display is now a <b>compass</b> at the top left with heading (HDG) and planned course (CRS), still with the route and the flown track.',
+          'Speed, engine and fuel are calculated from the type and the phase of flight – it is a simulated flight.'] } },
+    { id: '2026-12-04.5', img: 'img/news/2026-12-04-5.webp',
+      da: { t: 'Rute, navigationsskærm og ACARS i Flyv med flyet', p: [
+          'I <b>Flyv med flyet</b> ses den planlagte rute (lilla, stiplet) og det fløjne spor (grønt) nu både på jorden under flyet og på en lille navigationsskærm, som i cockpittet. Den viser, om flyet er <b>på ruten</b>, eller hvor mange NM det afviger – fx når det får en genvej eller flyver uden om vejr.',
+          'Knappen <b>ACARS</b> åbner beskederne til og fra flyet: bed om en positionsrapport, send METAR for destinationen (rigtigt vejr, når det kan hentes), skriv en besked – eller omdirigér til ALT1/ALT2. Så drejer flyet mod den nye lufthavn, mens du flyver med. Besætningens svar er simulerede, og det står der.',
+          'Når du trykker <b>Afslut</b>, er du tilbage på kortet, der følger flyet som før – samme zoom og vinkel.',
+          'Knapperne Start og Landing er fjernet: flyet flyver sin egen tur.'] },
+      en: { t: 'Route, navigation display and ACARS in Fly along', p: [
+          'In <b>Fly along</b> the planned route (magenta, dashed) and the flown track (green) are now shown on the ground below the aircraft and on a small navigation display, as in the cockpit. It tells you whether the aircraft is <b>on route</b>, or how many NM it is off – for example when it gets a shortcut or flies round weather.',
+          'The <b>ACARS</b> button opens the messages to and from the aircraft: ask for a position report, send the METAR for the destination (real weather when it can be fetched), write a message – or divert to ALT1/ALT2, and the aircraft turns towards the new airport while you fly along. The crew\'s answers are simulated, and it says so.',
+          'When you press <b>Exit</b>, you are back on the map, following the aircraft as before – same zoom and angle.',
+          'The Take-off and Landing buttons are gone: the aircraft flies its own flight.'] } },
     { id: '2026-12-04.4', img: 'img/news/2026-12-04-4.webp',
       da: { t: 'Hver flytype sin egen 3D-model', p: [
           'I <b>Flyv med flyet</b> har hver af spillets 21 flytyper (og fragtflyene) nu sin egen 3D-model i rigtig størrelse: 747 med pukkel (kort på fragtflyet), A380 med to dæk og to rækker vinduer, 737 MAX med delte winglets, 787 og 777 med skrå vingespidser, 777 med seks hjul på hvert hovedhjul, ATR med hjulkåber og Dash 8 med hjulene i motorerne.',

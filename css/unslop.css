@@ -266,35 +266,57 @@ body:not(.fly-along) #fly-3d { display: none; }
     border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: #fff; cursor: pointer; }
 #fly-hud .fh-exit .material-icons-outlined { font-size: 16px; }
 /* heading tape */
-#fly-hud .fh-hdg { position: relative; width: 320px; height: 38px; overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
-#fly-hud .fh-hdg .fh-scale { position: absolute; inset: 0; border-bottom: 1px solid var(--fh-line); }
-#fly-hud .fh-hdg i { position: absolute; bottom: 0; width: 1px; height: 6px; background: var(--fh-line); } #fly-hud .fh-hdg i.b { height: 11px; }
-#fly-hud .fh-hdg em { position: absolute; top: 2px; transform: translateX(-50%); font-size: 11px; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
-#fly-hud .fh-hdg .fh-box { position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 1px 6px; font-size: 13px; background: #0b0f16; border: 1px solid var(--fh-line); border-radius: 3px; }
-/* speed / altitude tapes */
-#fly-hud .fh-tape { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-#fly-hud .fh-spd { left: 18px; } #fly-hud .fh-alt { right: 64px; }
-#fly-hud .fh-win { position: relative; width: 78px; height: 240px; overflow: hidden; background: var(--fh-bg); border-radius: 6px; backdrop-filter: blur(4px); }
+/* instruments in flight-simulator style: grouped panels in the corners */
+#fly-hud .fh-panel { background: rgba(8, 12, 20, 0.62); border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; padding: 6px 8px; backdrop-filter: blur(6px); }
+#fly-hud .fh-cl { position: absolute; bottom: 58px; display: flex; align-items: flex-end; gap: 8px; }
+#fly-hud .fh-left { left: 18px; } #fly-hud .fh-right { right: 18px; }
+#fly-hud .fh-col { display: flex; flex-direction: column; gap: 6px; width: 132px; }
+#fly-hud .fh-cl small, #fly-hud .fh-nd small { display: block; font-size: 9.5px; font-weight: 600; opacity: 0.9; letter-spacing: 0.06em; }
+#fly-hud .fh-tape { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#fly-hud .fh-win { position: relative; width: 86px; height: 220px; overflow: hidden; background: rgba(14, 18, 26, 0.62); border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; backdrop-filter: blur(4px); }
 #fly-hud .fh-tape .fh-scale { position: absolute; inset: 0; }
 #fly-hud .fh-tape i { position: absolute; width: 8px; height: 1px; background: var(--fh-line); } #fly-hud .fh-tape i.b { width: 14px; }
 #fly-hud .fh-tape em { position: absolute; transform: translateY(-50%); font-size: 12px; }
-#fly-hud .fh-spd i { right: 0; } #fly-hud .fh-spd em { right: 18px; }
+#fly-hud .fh-spd i { right: 7px; } #fly-hud .fh-spd em { right: 25px; }
 #fly-hud .fh-alt i { left: 0; } #fly-hud .fh-alt em { left: 18px; }
 #fly-hud .fh-tape .fh-box { position: absolute; top: 50%; transform: translateY(-50%); left: 4px; right: 4px; text-align: center; padding: 3px 0; font-size: 16px;
-    background: #0b0f16; border: 1px solid #fff; border-radius: 4px; }
-#fly-hud .fh-vs { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-#fly-hud .fh-vsbar { position: relative; width: 10px; height: 160px; background: var(--fh-bg); border-radius: 5px; border: 1px solid rgba(255,255,255,0.25); }
-#fly-hud .fh-vsbar::after { content: ''; position: absolute; left: -3px; right: -3px; top: 50%; height: 1px; background: var(--fh-line); }
-#fly-hud .fh-vsbar i { position: absolute; left: 1px; right: 1px; background: #7fe3a0; border-radius: 3px; }
-#fly-hud .fh-vs b { font-size: 11px; }
+    background: #05070b; border: 1px solid #fff; border-radius: 4px; z-index: 1; }
+#fly-hud .fh-spd .fh-box { right: 10px; } #fly-hud .fh-spd .fh-box.warn { border-color: #f5a524; color: #fcd34d; }
+#fly-hud .fh-band { position: absolute; top: 0; bottom: 0; right: 0; width: 5px; }
+#fly-hud .fh-band i { position: absolute; left: 0; width: 5px !important; } #fly-hud .fh-band i.g { background: #35c759; } #fly-hud .fh-band i.a { background: #f5a524; }
+#fly-hud .fh-band i.r { background: repeating-linear-gradient(180deg, #ef4444 0 6px, #111 6px 12px); }
+#fly-hud .fh-sub { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; font-size: 10.5px; max-width: 110px; line-height: 1.35; padding: 1px 6px; border-radius: 4px; background: rgba(5, 7, 11, 0.55); }
+#fly-hud .fh-sub:empty, #fly-hud .fh-vs .fh-sub { background: none; } #fly-hud .fh-vs .fh-sub b { text-shadow: 0 1px 2px #000; }
+#fly-hud .fh-sub span { opacity: 0.85; } #fly-hud .fh-sub b { font-size: 11px; } #fly-hud .fh-mach { color: #fff; }
+#fly-hud .fh-mach:empty { display: none; }
+#fly-hud .fh-eng svg { display: block; width: 100%; height: 50px; overflow: visible; }
+#fly-hud .fh-eng path { fill: none; stroke-width: 5; } #fly-hud .fh-eng path.bg { stroke: rgba(255,255,255,0.2); } #fly-hud .fh-eng path.v { stroke: #35c759; }
+#fly-hud .fh-eng line.nd { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; } #fly-hud .fh-eng line.hi { stroke: #ef4444; stroke-width: 2.5; }
+#fly-hud .fh-eng b { display: block; text-align: center; font-size: 14px; margin-top: -4px; }
+#fly-hud .fh-gauge { height: 8px; margin: 4px 0 3px; border-radius: 4px; background: rgba(255,255,255,0.16); overflow: hidden; }
+#fly-hud .fh-gauge i { display: block; height: 100%; background: #35c759; border-radius: 4px; transition: width 0.4s; } #fly-hud .fh-gauge i.low { background: #f5a524; }
+#fly-hud .fh-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } #fly-hud .fh-row b { font-size: 13px; } #fly-hud .fh-row span { font-size: 11px; opacity: 0.85; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+#fly-hud .fh-aoa { display: flex; align-items: center; gap: 8px; } #fly-hud .fh-aoa small { flex: none; }
+#fly-hud .fh-aoa-bars { flex: 1; display: flex; gap: 2px; height: 9px; } #fly-hud .fh-aoa-bars i { flex: 1; border-radius: 1px; background: rgba(255,255,255,0.16); }
+#fly-hud .fh-aoa-bars i.on { background: #35c759; } #fly-hud .fh-aoa-bars i.on.a { background: #f5a524; } #fly-hud .fh-aoa-bars i.on.r { background: #ef4444; }
+#fly-hud .fh-aoa b { font-size: 11px; min-width: 3.4em; text-align: right; }
+#fly-hud .fh-flaps { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; } #fly-hud .fh-flaps small { grid-column: 1 / -1; }
+#fly-hud .fh-flapscale { position: relative; display: flex; flex-direction: column; padding-left: 18px; font-size: 9.5px; line-height: 13px; opacity: 0.9; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+#fly-hud .fh-flapscale::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: rgba(255,255,255,0.3); }
+#fly-hud .fh-flapscale i { position: absolute; left: 0; width: 14px; height: 4px; margin-top: -2px; border-radius: 2px; background: #fff; transition: top 0.3s; }
+#fly-hud .fh-flaps b, #fly-hud .fh-gear b { font-size: 13px; }
+#fly-hud .fh-gear { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; } #fly-hud .fh-gear small { grid-column: 1 / -1; } #fly-hud .fh-gear b { text-align: right; font-size: 11px; }
+#fly-hud .fh-lights { display: flex; gap: 4px; } #fly-hud .fh-lights i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.35); }
+#fly-hud .fh-lights i.dn { background: #35c759; border-color: #35c759; } #fly-hud .fh-lights i.tr { background: #f5a524; border-color: #f5a524; }
+#fly-hud .fh-alt .fh-win { width: 96px; }
+#fly-hud .fh-selalt { font-size: 14px; color: #3ee6f0; padding: 1px 8px; border-radius: 4px; background: rgba(5, 7, 11, 0.7); border: 1px solid rgba(62, 230, 240, 0.45); }
+#fly-hud .fh-alt .fh-sub b { color: #3ee6f0; font-size: 12px; }
+#fly-hud .fh-vs .fh-win { width: 46px; }
+#fly-hud .fh-vs .fh-scale i { left: 0; width: 6px; } #fly-hud .fh-vs .fh-scale i.b { width: 10px; } #fly-hud .fh-vs .fh-scale em { left: 13px; font-size: 10px; opacity: 0.85; }
+#fly-hud .fh-ptr { position: absolute; left: 3px; right: 3px; transform: translateY(-50%); text-align: center; font-size: 10.5px; padding: 2px 0; background: #05070b; border: 1px solid #fff; border-radius: 3px; transition: top 0.2s; }
 #fly-mist { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; background: radial-gradient(ellipse at center, rgba(244,246,249,0.9), rgba(226,232,240,0.97)); }
 html[data-theme="dark"] #fly-mist { background: radial-gradient(ellipse at center, rgba(70,80,96,0.9), rgba(52,60,74,0.97)); }
 body:not(.fly-along) #fly-mist { display: none; }
-#fly-hud .fh-jump { display: flex; gap: 4px; }
-#fly-hud .fh-jump button { display: flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; padding: 5px 8px; border-radius: var(--r-sm);
-    border: 1px solid rgba(255,255,255,0.3); background: transparent; color: #fff; cursor: pointer; }
-#fly-hud .fh-jump .material-icons-outlined { font-size: 16px; }
 #fly-hud .fh-phase { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
     padding: 2px 10px; border-radius: 999px; background: var(--fh-bg); white-space: nowrap; }
 #fly-hud .fh-call { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: 600; letter-spacing: 0.02em;
@@ -309,6 +331,58 @@ body:not(.fly-along) #fly-mist { display: none; }
 #fly-hud .fh-cam .material-icons-outlined, #fly-hud .fh-snd .material-icons-outlined { font-size: 16px; }
 /* other aircraft: a small tag above each */
 #fly-hud .fh-tfc { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* navigation display: planned route and flown track around the aircraft */
+#fly-hud .fh-nd { position: absolute; left: 18px; top: 64px; width: 236px; z-index: 2; pointer-events: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+#fly-hud .fh-nd canvas { display: block; width: 100%; aspect-ratio: 1; cursor: pointer; }
+#fly-hud .fh-nd-head { display: flex; justify-content: space-between; }
+#fly-hud .fh-sel { display: flex; align-items: center; gap: 6px; } #fly-hud .fh-sel small { opacity: 0.85; }
+#fly-hud .fh-sel b { font-size: 14px; padding: 1px 6px; border-radius: 4px; background: #05070b; border: 1px solid rgba(255,255,255,0.5); }
+#fly-hud .fh-sel.crs b { color: #ff7ae0; border-color: rgba(255, 90, 217, 0.55); }
+#fly-hud .fh-nd-top { display: flex; justify-content: space-between; align-items: center; pointer-events: none; font-size: 11px; }
+#fly-hud .fh-nd-top b { font-size: 10.5px; opacity: 0.8; white-space: nowrap; } #fly-hud .fh-nd-top b small { display: inline; font-size: 9px; }
+#fly-hud .fh-nd-top .fh-xtk { white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: rgba(70, 224, 138, 0.2); color: #8ff0b6; font-weight: 600; }
+#fly-hud .fh-nd-top .fh-xtk.ph { background: rgba(125, 211, 252, 0.18); color: #bae6fd; }
+#fly-hud .fh-nd-top .fh-xtk.off { background: rgba(251, 191, 36, 0.22); color: #fcd34d; }
+#fly-hud .fh-nd-key { display: flex; align-items: center; gap: 5px; font-size: 10px; opacity: 0.85; pointer-events: none; }
+#fly-hud .fh-nd-key i { display: inline-block; width: 14px; height: 0; border-top: 2px solid #46e08a; } #fly-hud .fh-nd-key i.pl { border-top: 2px dashed #ff5ad9; }
+#fly-hud .fh-nd-key i.fl { margin-left: 6px; }
+@media (max-height: 760px) and (min-width: 561px) {
+    #fly-hud .fh-win { height: 160px; } #fly-hud .fh-nd { width: 196px; } #fly-hud .fh-eng svg { height: 40px; }
+    #fly-hud .fh-nd-key { display: none; }
+}
+/* ACARS to and from the aircraft */
+#fly-hud .fh-acars-btn { position: relative; display: flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; padding: 5px 8px; border-radius: var(--r-sm);
+    border: 1px solid rgba(255,255,255,0.3); background: transparent; color: #fff; cursor: pointer; }
+#fly-hud .fh-acars-btn .material-icons-outlined { font-size: 16px; }
+#fly-hud .fh-acars-btn[aria-expanded="true"] { background: rgba(255,255,255,0.85); color: #111; }
+#fly-hud .fh-acars-btn.new::after { content: ''; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 0 2px rgba(12,18,28,0.8); }
+#fly-hud .fh-acars { display: none; position: absolute; right: 18px; top: 64px; width: 340px; max-height: calc(100% - 400px); min-height: 230px; z-index: 3; pointer-events: auto;
+    flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: var(--r-lg); background: rgba(10, 15, 24, 0.86); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+#fly-hud.acars-open .fh-acars { display: flex; }
+#fly-hud .fa-head { display: flex; align-items: center; gap: 8px; } #fly-hud .fa-head b { font-size: 13px; } #fly-hud .fa-head small { flex: 1; text-transform: none; letter-spacing: 0; }
+#fly-hud .fa-x { border: 0; background: transparent; color: #fff; cursor: pointer; padding: 2px; display: flex; } #fly-hud .fa-x .material-icons-outlined { font-size: 18px; }
+#fly-hud .fa-log { flex: 1; min-height: 70px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+#fly-hud .fa-empty { font-size: 12px; opacity: 0.7; }
+#fly-hud .acars-line, .acars-log .acars-line { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 12px; line-height: 1.35; }
+#fly-hud .acars-line { padding: 6px 8px; border-radius: var(--r-sm); background: rgba(255,255,255,0.07); }
+#fly-hud .acars-line.up { background: rgba(125, 211, 252, 0.12); }
+.acars-line .acars-t { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; opacity: 0.7; }
+.acars-line .acars-x { font-family: 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.02em; word-break: break-word; flex: 1 1 100%; }
+.acars-line em { font-style: normal; font-size: 10px; opacity: 0.65; }
+.acars-log .acars-line { padding: 4px 0; border-top: 1px solid var(--hairline); } .acars-log .acars-line:first-of-type { border-top: 0; }
+#fly-hud .fa-quick, #fly-hud .fa-div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#fly-hud .fa-div:empty { display: none; }
+#fly-hud .fa-quick button, #fly-hud .fa-div button { display: flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; padding: 5px 9px; border-radius: var(--r-sm);
+    border: 1px solid rgba(255,255,255,0.3); background: transparent; color: #fff; cursor: pointer; }
+#fly-hud .fa-quick .material-icons-outlined, #fly-hud .fa-div .material-icons-outlined { font-size: 15px; }
+#fly-hud .fa-div button.yes { background: #f59e0b; border-color: transparent; color: #111; font-weight: 600; }
+#fly-hud .fa-div span { font-size: 12px; } #fly-hud .fa-wait { opacity: 0.8; }
+#fly-hud .fa-send { display: flex; gap: 6px; }
+#fly-hud .fa-send input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.08); color: #fff; text-transform: uppercase; }
+#fly-hud .fa-send input::placeholder { color: rgba(255,255,255,0.55); text-transform: none; }
+#fly-hud .fa-send button { display: flex; align-items: center; padding: 0 10px; border-radius: var(--r-sm); border: 0; background: #7dd3fc; color: #0b1220; cursor: pointer; }
 #fly-hud .fh-tfc > div { position: absolute; left: 0; top: 0; margin: -30px 0 0 0; padding: 2px 7px; font: 500 11px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap;
     background: rgba(12, 18, 28, 0.6); border-radius: 4px; translate: -50% 0; }
 #fly-hud .fh-tfc > div::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 14px; background: rgba(255,255,255,0.6); }
@@ -320,14 +394,32 @@ body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
 #fly-hud .fh-note { position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%); font-size: 11px; padding: 3px 10px; border-radius: 999px; background: var(--fh-bg); opacity: 0.9; white-space: nowrap; }
 @media (max-width: 899px) {
     #fly-hud .fh-bar { gap: 10px; flex-wrap: wrap; justify-content: center; white-space: normal; }
-    #fly-hud .fh-hdg { width: 240px; }
 }
 @media (max-width: 560px) {
     #fly-hud .fh-id span, #fly-hud .fh-kv:nth-of-type(2) { display: none; }
     #fly-hud .fh-cam b, #fly-hud .fh-snd .fh-l { display: none; }
-    #fly-hud .fh-hdg { width: 220px; height: 34px; } #fly-hud .fh-bar { padding: 6px 8px; row-gap: 6px; } #fly-hud .fh-x button { padding: 5px 7px; } #fly-hud .fh-jump .fh-l { display: none; } #fly-hud .fh-call { font-size: 18px; }
+    #fly-hud .fh-bar { padding: 6px 8px; row-gap: 6px; } #fly-hud .fh-x button { padding: 5px 7px; } #fly-hud .fh-call { font-size: 18px; }
     #fly-hud .fh-note { font-size: 10px; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
-    #fly-hud .fh-win { width: 58px; height: 190px; } #fly-hud .fh-tape .fh-box { font-size: 13px; } #fly-hud .fh-tape em { font-size: 10.5px; }
-    #fly-hud .fh-spd { left: 8px; } #fly-hud .fh-alt { right: 34px; } #fly-hud .fh-vs { right: 8px; } #fly-hud .fh-vsbar { height: 130px; width: 8px; }
-    #fly-hud .fh-alt em { left: 14px; } #fly-hud .fh-spd em { right: 14px; }
+    /* phone: tapes at the sides, compass bottom left, engine/fuel/flaps/gear bottom right */
+    #fly-hud .fh-cl { display: contents; }
+    #fly-hud .fh-tape { position: absolute; top: 50%; transform: translateY(-58%); }
+    #fly-hud .fh-win { width: 58px; height: 168px; } #fly-hud .fh-tape .fh-box { font-size: 13px; } #fly-hud .fh-tape em { font-size: 10.5px; }
+    #fly-hud .fh-spd { left: 6px; } #fly-hud .fh-alt { right: 44px; } #fly-hud .fh-vs { right: 6px; }
+    #fly-hud .fh-alt .fh-win { width: 62px; } #fly-hud .fh-vs .fh-win { width: 34px; } #fly-hud .fh-vs .fh-scale em { left: 11px; font-size: 9px; }
+    #fly-hud .fh-alt em { left: 14px; } #fly-hud .fh-spd em { right: 20px; } #fly-hud .fh-spd .fh-box { right: 8px; }
+    #fly-hud .fh-spd .fh-sub span, #fly-hud .fh-tape > small { display: none; } #fly-hud .fh-selalt { font-size: 11.5px; padding: 1px 5px; } #fly-hud .fh-sub { max-width: 64px; }
+    #fly-hud .fh-ptr { font-size: 9px; left: 2px; right: 2px; }
+    #fly-hud .fh-nd { left: 6px; top: auto; bottom: 40px; width: 158px; padding: 6px; gap: 4px; } #fly-hud .fh-nd-key, #fly-hud .fh-nd-top b small { display: none; }
+    #fly-hud .fh-sel { gap: 3px; } #fly-hud .fh-sel b { font-size: 11px; padding: 0 4px; } #fly-hud .fh-sel small { font-size: 8.5px; }
+    #fly-hud .fh-nd-top { font-size: 10px; } #fly-hud .fh-nd-top .fh-xtk { padding: 1px 5px; font-size: 9.5px; }
+    #fly-hud .fh-col { position: absolute; right: 6px; width: 176px; flex-direction: row; }
+    #fly-hud .fh-col > * { flex: 1; min-width: 0; padding: 5px 6px; }
+    #fly-hud .fh-right .fh-col { bottom: 40px; } #fly-hud .fh-left .fh-col { bottom: 92px; }
+    #fly-hud .fh-aoa, #fly-hud .fh-flapscale { display: none; } #fly-hud .fh-eng svg { height: 30px; } #fly-hud .fh-eng b { font-size: 12px; margin-top: -2px; }
+    #fly-hud .fh-row { flex-direction: column; gap: 0; } #fly-hud .fh-row b { font-size: 12px; }
+    #fly-hud .fh-flaps { grid-template-columns: 1fr; } #fly-hud .fh-gear b { display: none; }
+    #fly-hud .fh-note { bottom: 6px; }
+    #fly-hud .fh-acars-btn .fh-l { display: none; }
+    #fly-hud .fh-acars { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 56%; }
+    #fly-hud.acars-open .fh-nd, #fly-hud.acars-open .fh-note, #fly-hud.acars-open .fh-col { display: none; }
 }

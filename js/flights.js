@@ -237,7 +237,7 @@ function selectFlightFromLog(num) {
     openFlightFocus(num);
     map.resize();                                  // the map area just got narrower: measure it BEFORE flying
     flyToAircraft(p, Math.max(map.getZoom(), isGlobeMode ? 3.2 : 5.2), 1100, () => {
-        if (!p.landed && focusedFlightNum === p.num) { trackedFlightNum = p.num; updateTrackPill(); }
+        if (!p.landed && focusedFlightNum === p.num && !flyingAlongNow()) { trackedFlightNum = p.num; updateTrackPill(); }
     });
 }
 
@@ -268,6 +268,8 @@ function clearFlightSelection() {
     if (hadSelection) zoomToDefaultView();
 }
 // Fly to where the aircraft WILL be when the animation ends, then hand over to frame-by-frame following.
+// a fly-along has its own camera: the map must not start following an aircraft meanwhile (stopFlyAlong resumes it)
+const flyingAlongNow = () => typeof isFlyingAlong === 'function' && isFlyingAlong();
 function flyToAircraft(p, zoom, duration, done) {
     const lead = p.landed || !p.route ? 0 : (p.nmps || CONSTANT_NM_PER_SECOND) * duration / 1000;
     const target = p.route ? routePosAt(p.route, Math.min(p.route.total, p.flownDistNm + lead)) : [p.lon, p.lat];
@@ -366,8 +368,18 @@ function liveState(p) {
     const vs = p.landed ? 0 : Math.round((dAlt * p.spd / 60) / 50) * 50;
     const simMs = (p.stdMs || Date.now()) + prog * (p.durMin || 60) * 60000;
     const remain = Math.max(0, p.totalDistNm - nm);
-    const fuelKg = p.landed ? null : Math.round(((remain / p.spd) * 2500 + 2200) / 100) * 100;
+    const fuelKg = p.landed ? null : fuelOnBoard(p, remain);
     return { nm, prog, alt, vs, simMs, remain, fuelKg };
+}
+// Estimated fuel (kg): burn per hour and tank size by aircraft size; what is left to fly plus 45 min reserve
+const FUEL_CAT = { prop: [650, 5000], rj: [1700, 13000], biz: [1300, 20000], narrow: [2400, 20500], wide: [5800, 101000], quad: [10500, 173000] };
+function fuelSpec(p) {
+    const c = (p.ac && FUEL_CAT[p.ac.cat]) || FUEL_CAT.narrow;
+    return p.ac && p.ac.code === 'A388' ? [12000, 250000] : c;
+}
+function fuelOnBoard(p, remainNm) {
+    const [burn, cap] = fuelSpec(p);
+    return Math.round(Math.min(cap * 0.97, (remainNm / Math.max(100, p.spd || 450) + 0.75) * burn + 300) / 100) * 100;
 }
 const hhmm = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const fmtFt = ft => ft.toLocaleString('en-US').replace(/,/g, ' ') + ' ft';
@@ -517,7 +529,7 @@ function toggleFollowFocused() {
     const p = activePlaneMarkers[focusedFlightNum];
     if (!p || p.landed) return;
     if (trackedFlightNum === p.num) releaseTracking(false, true);
-    else flyToAircraft(p, map.getZoom(), 700, () => { if (focusedFlightNum === p.num) { trackedFlightNum = p.num; updateTrackPill(); updateFlightFocus(); } });
+    else flyToAircraft(p, map.getZoom(), 700, () => { if (focusedFlightNum === p.num && !flyingAlongNow()) { trackedFlightNum = p.num; updateTrackPill(); updateFlightFocus(); } });
     updateFlightFocus();
 }
 function updateFlightFocus() {
