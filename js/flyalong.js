@@ -81,11 +81,15 @@ function faBuildPath(p, depR, arrR) {
             push([0, 1].map(k => b[0] * P0[k] + b[1] * P1[k] + b[2] * P2[k] + b[3] * P3[k]), ph, nm0 + (nm1 - nm0) * t);
         }
     };
+    // taxi out from the stand, when the flight started at one (js/taxi-out.js) – the same route the map shows
+    const TO = p.taxiOut && p.taxiOut.pts && p.taxiOut.rw && p.taxiOut.rw.id === depR.id ? p.taxiOut : null;
+    if (TO) TO.pts.forEach(q => push(q, 'taxiout', 0));
+    const iRoll = pts.length, r0 = TO ? TAXI_LINEUP_M / 1852 : 0;
     // take-off roll and climb-out on the runway heading
     const liftM = Math.min(depR.len * (heavy ? 0.62 : 0.5), heavy ? 2700 : 1800);
-    for (let d = 0; d <= liftM; d += 25) push(gDest(depR.thr[0], depR.thr[1], depR.hdg, d / 1852), 'roll', 0);
+    for (let d = 0; d <= liftM; d += 25) push(gDest(depR.thr[0], depR.thr[1], depR.hdg, r0 + d / 1852), 'roll', 0);
     const iLift = pts.length - 1;
-    for (let d = liftM / 1852 + 0.1; d <= 4; d += 0.1) push(gDest(depR.thr[0], depR.thr[1], depR.hdg, d), 'climb', 0);
+    for (let d = liftM / 1852 + 0.1; d <= 4; d += 0.1) push(gDest(depR.thr[0], depR.thr[1], depR.hdg, r0 + d), 'climb', 0);
     // turn onto the route
     let P0 = [pts[pts.length - 1].lat, pts[pts.length - 1].lon];
     const jp = at(J1), P3 = [jp[1], jp[0]], k1 = Math.max(1, gHav(P0[0], P0[1], P3[0], P3[1]) * 0.45);
@@ -106,14 +110,14 @@ function faBuildPath(p, depR, arrR) {
     pts[0].s = 0;
     for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + gHav(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
     const iTouch = pts.findIndex(q => q.ph === 'rollout');
-    const P = { pts, depR, arrR, liftM, sLift: pts[iLift].s, sJ1: pts[iJ1].s, sJ2: pts[iJ2].s, sFAF: pts[iFAF].s, sTouch: pts[iTouch].s, total: pts[pts.length - 1].s, J1, J2, tot };
+    const P = { pts, depR, arrR, liftM, sRoll: pts[iRoll].s, taxiOut: TO ? { ref: TO.ref, sim: TO.sim } : null, sLift: pts[iLift].s, sJ1: pts[iJ1].s, sJ2: pts[iJ2].s, sFAF: pts[iFAF].s, sTouch: pts[iTouch].s, total: pts[pts.length - 1].s, J1, J2, tot };
     P.sRollEnd = P.total;
     // altitudes (feet above sea level)
     const eD = depR.elevFt, eA = arrR.elevFt, A = Math.max(eD + 1500, altAtNm(p, J1)), B = Math.max(eA + 3000, altAtNm(p, J2));
     const F = eA + (P.sTouch - P.sFAF) * FA_GLIDE;
     const ease = u => u * u * (3 - 2 * u);
     pts.forEach(q => {
-        if (q.ph === 'roll') q.alt = eD;
+        if (q.ph === 'roll' || q.ph === 'taxiout') q.alt = eD;
         else if (q.ph === 'climb') { const u = faClamp((q.s - P.sLift) / Math.max(0.1, P.sJ1 - P.sLift), 0, 1); q.alt = eD + (A - eD) * (1 - Math.pow(1 - u, 1.8)); }
         else if (q.ph === 'enroute') q.alt = Math.max(altAtNm(p, q.nm), Math.min(A, B));
         else if (q.ph === 'approach') { const u = faClamp((q.s - P.sJ2) / Math.max(0.1, P.sFAF - P.sJ2), 0, 1); q.alt = B + (F - B) * ease(u); }
@@ -172,6 +176,15 @@ function faSmooth(pts, n) {
     }
     return pts;
 }
+// Points every ~stepM metres along a line (the first point kept)
+function faResample(pts, stepM) {
+    const out = [pts[0]];
+    for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1], q = pts[k], n = Math.max(1, Math.ceil(gHav(a[0], a[1], q[0], q[1]) * 1852 / stepM));
+        for (let i = 1; i <= n; i++) out.push([a[0] + (q[0] - a[0]) * i / n, a[1] + (q[1] - a[1]) * i / n]);
+    }
+    return out;
+}
 // Route from the end of the roll-out over the taxiways to a stand: [[lat, lon], ...] or null
 function faTaxiRoute(net, start, hdg, seed) {
     const { nodes, adj } = net, off = (q) => {             // metres from the runway centre line, and how far ahead
@@ -215,10 +228,7 @@ function faTaxiAppend(P, p) {
     P.pts.length = end;                                                       // drop an earlier taxi route
     const last = P.pts[P.pts.length - 1], start = [last.lat, last.lon], net = faTaxiNets[arr.code];
     const T = (net && typeof net.then !== 'function' && faTaxiRoute(net, start, P.arrR.hdg, (p.num || 1) * 0.618)) || faTaxiSim(start, P.arrR.hdg, arr);
-    let pts = faSmooth(T.pts, 3).slice(1);
-    // resample to ~10 m steps
-    const out = []; let prevQ = start;
-    pts.forEach(q => { const d = gHav(prevQ[0], prevQ[1], q[0], q[1]) * 1852, n = Math.max(1, Math.ceil(d / 10)); for (let i = 1; i <= n; i++) out.push([prevQ[0] + (q[0] - prevQ[0]) * i / n, prevQ[1] + (q[1] - prevQ[1]) * i / n]); prevQ = q; });
+    const out = faResample(faSmooth(T.pts, 3), 10).slice(1);
     out.forEach(q => { const s = P.pts[P.pts.length - 1].s + gHav(P.pts[P.pts.length - 1].lat, P.pts[P.pts.length - 1].lon, q[0], q[1]); P.pts.push({ lat: q[0], lon: q[1], ph: 'taxi', nm: P.tot, alt: P.arrR.elevFt, s }); });
     P.total = P.pts[P.pts.length - 1].s;
     P.taxi = { ref: T.ref, sim: T.sim };
@@ -239,7 +249,7 @@ function faPathAt(P, s) {
 }
 // Path distance for a distance flown on the route (where the aircraft is on the map)
 function faSForNm(P, nm) {
-    if (nm <= 0.3) return 0;
+    if (nm <= 0.3) return P.sRoll || 0;
     if (nm <= P.J1) return P.sLift + (P.sJ1 - P.sLift) * nm / P.J1;
     if (nm >= P.J2) return P.sJ2 + (P.sTouch - P.sJ2) * faClamp((nm - P.J2) / Math.max(0.1, P.tot - P.J2), 0, 1);
     const i = P.pts.findIndex(q => q.ph === 'enroute' && q.nm >= nm);
@@ -248,18 +258,22 @@ function faSForNm(P, nm) {
 
 // Flight state at path distance s
 function faState(s) {
-    const P = flyAlong.path, p = flyAlong.p, q = faPathAt(P, s), onGround = q.ph === 'roll' || q.ph === 'rollout' || q.ph === 'taxi';
+    const P = flyAlong.path, p = flyAlong.p, q = faPathAt(P, s), onGround = q.ph === 'roll' || q.ph === 'rollout' || q.ph === 'taxi' || q.ph === 'taxiout';
     const w = onGround ? 0.03 : 0.2, a = faPathAt(P, s - w), b = faPathAt(P, s + w);
     const track = gBearing(a.lat, a.lon, b.lat, b.lon);
     const V = FA_V[faCat()], peak = Math.max(4000, flightProfile(p).peak);
     const cruiseGs = alt => Math.max(170, p.spd * (0.42 + 0.58 * Math.min(1, alt / (peak * 0.8))));
     const dT = P.sTouch - s;
     let gs;
-    if (q.ph === 'roll') gs = Math.max(6, V[0] * Math.sqrt(Math.max(0, s * 1852) / P.liftM));
+    if (q.ph === 'roll') gs = Math.max(6, V[0] * Math.sqrt(Math.max(0, (s - (P.sRoll || 0)) * 1852) / P.liftM));
     else if (q.ph === 'rollout') gs = Math.max(16, V[1] * Math.sqrt(Math.max(0, 1 - (s - P.sTouch) / Math.max(0.05, P.sRollEnd - P.sTouch))));
     else if (q.ph === 'taxi') {                 // about 16 kt, slower in turns and into the stand
         const a = faPathAt(P, s - 0.02), b = faPathAt(P, s + 0.02), turn = Math.abs(faAngle(gBearing(q.lat, q.lon, b.lat, b.lon) - gBearing(a.lat, a.lon, q.lat, q.lon)));
         gs = Math.max(2, Math.min(16, turn > 25 ? 7 : turn > 10 ? 11 : 16, 2 + (P.total - s) * 1852 * 0.07));
+    }
+    else if (q.ph === 'taxiout') {              // out to the runway: away from the stand slowly, slower in turns and onto the runway
+        const a = faPathAt(P, s - 0.02), b = faPathAt(P, s + 0.02), turn = Math.abs(faAngle(gBearing(q.lat, q.lon, b.lat, b.lon) - gBearing(a.lat, a.lon, q.lat, q.lon)));
+        gs = Math.max(3, Math.min(TAXI_KT, turn > 25 ? 7 : turn > 10 ? 11 : TAXI_KT, 4 + s * 1852 * 0.06, 5 + (P.sRoll - s) * 1852 * 0.05));
     }
     else if (s < P.sJ1 + 2) gs = V[0] + (cruiseGs(q.alt) - V[0]) * faClamp((s - P.sLift) / 5, 0, 1);
     else if (dT < 20) gs = V[1] + Math.max(0, cruiseGs(q.alt) - V[1]) * faClamp((dT - 3) / 15, 0, 1);
@@ -431,15 +445,23 @@ function faTraffic(st, visAlt) {
     const out = [], cb = flyAlong.camBrg * D2R, cosL = Math.cos(st.lat * D2R);
     Object.values(activePlaneMarkers).forEach(q => {
         if (q.num === flyAlong.num || q.landed || !q.route) return;
+        if (q.taxiOut && q.taxiOut.state === 'wait') return;                // at the gate: not placed yet
+        const cat = FA_V[q.ac && q.ac.cat] ? FA3D.modelKey(q.ac) : 'narrow', taxi = isTaxiingOut(q);
         const nm = Math.min(q.route.total, q.flownDistNm);
         if (nm >= q.route.total - 0.2) return;
-        const pos = routePosAt(q.route, nm);
+        let pos, hdg, altFt, vs, z;
+        if (taxi) {                                                           // taxiing out to its runway, on the ground
+            const t = taxiOutPos(q); pos = [t.lon, t.lat]; hdg = taxiOutHeading(q); altFt = q.taxiOut.rw.elevFt || 0; vs = 0;
+            z = altFt * 0.3048 + FA3D.gearDrop(cat) - visAlt;
+        } else {
+            pos = planeRoutePos(q, nm);
+            const ahead = planeRoutePos(q, Math.min(q.route.total, nm + 0.5)); hdg = gBearing(pos[1], pos[0], ahead[1], ahead[0]);
+            altFt = altAtNm(q, nm); vs = altAtNm(q, Math.min(q.route.total, nm + 1)) - altFt; z = altFt * 0.3048 - visAlt;
+        }
         if (Math.abs(pos[1] - st.lat) > 1 || gHav(st.lat, st.lon, pos[1], pos[0]) > 50) return;
-        const ahead = routePosAt(q.route, Math.min(q.route.total, nm + 0.5)), hdg = gBearing(pos[1], pos[0], ahead[1], ahead[0]);
-        const altFt = altAtNm(q, nm), vs = altAtNm(q, Math.min(q.route.total, nm + 1)) - altFt;
         const ex = (pos[0] - st.lon) * 111320 * cosL, ny = (pos[1] - st.lat) * 110540;
-        out.push({ num: q.num, flightNo: q.flightNo, cat: FA_V[q.ac && q.ac.cat] ? FA3D.modelKey(q.ac) : 'narrow', altFt, nm: gHav(st.lat, st.lon, pos[1], pos[0]),
-            x: ex * Math.cos(cb) - ny * Math.sin(cb), y: ex * Math.sin(cb) + ny * Math.cos(cb), z: altFt * 0.3048 - visAlt,
+        out.push({ num: q.num, flightNo: q.flightNo, cat, altFt, nm: gHav(st.lat, st.lon, pos[1], pos[0]), ground: taxi,
+            x: ex * Math.cos(cb) - ny * Math.sin(cb), y: ex * Math.sin(cb) + ny * Math.cos(cb), z,
             yaw: faAngle(hdg - flyAlong.camBrg) * D2R, pitch: Math.atan2(vs, 6076) , livery: FA3D.livery(q.num, q.ac && q.ac.cargo), cruise: altFt > 26000 });
     });
     return out;
@@ -503,7 +525,7 @@ function faThrust(st) {
     if (flyAlong.landedAt) return 0.08;
     if (st.ph === 'roll') return 1;
     if (st.ph === 'rollout') return flyAlong.touchAt >= 0 && (performance.now() - flyAlong.touchAt) * flyAlong.speed < 9000 ? 0.85 : 0.15;   // reverse thrust
-    if (st.ph === 'taxi') return 0.22;
+    if (st.ph === 'taxi' || st.ph === 'taxiout') return 0.22;
     if (flyAlong.s < P.sJ1 + 3 || st.vs > 300) return 0.9;
     if (st.vs < -300) return 0.3;
     if (st.dT < 25) return 0.5;
@@ -623,13 +645,14 @@ function startFlyAlong(num) {
         clamp: typeof map.getCenterClampedToGround === 'function' ? map.getCenterClampedToGround() : true };
     if (trackedFlightNum !== null) releaseTracking(true);           // the fly-along has its own camera and clock (following resumes on exit)
     const r = p.route, tot = r.total, a = routePosAt(r, Math.min(10, tot * 0.3)), b = routePosAt(r, Math.max(0, tot - 10));
-    const depR = faPickRunway(p.depAirport, gBearing(p.depAirport.lat, p.depAirport.lon, a[1], a[0]));
+    if (p.taxiOut && p.taxiOut.state === 'wait') taxiOutBegin(p);          // still at the gate: its stand and taxi route are fixed now
+    const depR = p.taxiOut && p.taxiOut.rw ? p.taxiOut.rw : faPickRunway(p.depAirport, gBearing(p.depAirport.lat, p.depAirport.lon, a[1], a[0]));
     const arrR = faPickRunway(p.destAirport, gBearing(b[1], b[0], p.destAirport.lat, p.destAirport.lon));
     Object.assign(flyAlong, { num, p, path: faBuildPath(p, depR, arrR), last: 0, fade: 0, t0: performance.now(), ground: null, touchAt: -1, landedAt: 0,
         calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [], acarsOpen: false, acarsDiv: null, xtk: 0, routeAt: 0, qnh: null, n1: undefined, n1At: 0, crs: null, glint: false, glintAt: 0, poi: [], poiAt: 0 });
     faSnd.ding = {};
     faLoadTaxi(p, num);
-    flyAlong.s = faSForNm(flyAlong.path, p.flownDistNm);
+    flyAlong.s = isTaxiingOut(p) ? Math.min(p.taxiOut.done, flyAlong.path.sRoll) : faSForNm(flyAlong.path, p.flownDistNm);
     const st = faState(flyAlong.s);
     faSnap(st);
     if (isGlobeMode) { isGlobeMode = false; applyCurrentProjection(); }   // the chase view is drawn on the flat map
@@ -676,12 +699,15 @@ function stopFlyAlong(quiet) {
     if (typeof endFollowCamera === 'function') endFollowCamera();
     // back to the map view from before, and to following the aircraft as usual (aimed where it will be when the flight ends)
     const p = activePlaneMarkers[num], follow = !!(p && !p.landed && p.route), dur = 1600;
-    const center = follow ? routePosAt(p.route, Math.min(p.route.total, p.flownDistNm + (p.nmps || CONSTANT_NM_PER_SECOND) * dur / 1000)) : p ? [p.lon, p.lat] : s.center;
+    const center = isTaxiingOut(p) ? [p.lon, p.lat] : follow ? routePosAt(p.route, Math.min(p.route.total, p.flownDistNm + (p.nmps || CONSTANT_NM_PER_SECOND) * dur / 1000)) : p ? [p.lon, p.lat] : s.center;
     const focused = focusedFlightNum !== null && typeof focusPadding === 'function';
     map.flyTo({ center, zoom: s.zoom, pitch: s.pitch, bearing: s.bearing, padding: focused ? focusPadding() : s.padding, duration: dur, essential: true });
     map.once('moveend', () => {
         map.jumpTo({ elevation: 0 });                                // the chase camera aimed at a point in the air; back on the ground
         map.setMaxPitch(s.maxPitch);
+        // something stopped the flight back half way (a touch, a resize ...): still end up looking straight down, north up, as before
+        if (!isFlyingAlong() && (Math.abs(map.getPitch() - s.pitch) > 0.5 || Math.abs(angDiff(map.getBearing(), s.bearing)) > 0.5 || Math.abs(map.getZoom() - s.zoom) > 0.05))
+            map.easeTo({ zoom: s.zoom, pitch: s.pitch, bearing: s.bearing, duration: 500, essential: true });
         if (s.globe && !isGlobeMode) { isGlobeMode = true; applyCurrentProjection(); }
         if (focused && typeof applyFocusPadding === 'function') applyFocusPadding(false);
     });
@@ -734,11 +760,13 @@ function faCallout(key, text) {
     if (!el) { el = document.createElement('div'); el.className = 'fh-call'; hud.appendChild(el); }
     el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     // the aircraft reports off / on / in by ACARS by itself (simulated)
-    const p = flyAlong.p, oooi = { pos: ['OFF', p && p.depAirport], td: ['ON', p && p.destAirport], welcome: ['IN', p && p.destAirport] }[key];
+    const p = flyAlong.p, oooi = { out: ['OUT', p && p.depAirport], pos: ['OFF', p && p.depAirport], td: ['ON', p && p.destAirport], welcome: ['IN', p && p.destAirport] }[key];
     if (oooi && oooi[1] && typeof acarsAdd === 'function') acarsAdd(flyAlong.num, false, `${oooi[0]} ${oooi[1].code} ${acarsUtc()}Z`, true);
 }
 function faCallouts(st) {
     const da = currentLang === 'da', P = flyAlong.path, V = FA_V[faCat()];
+    if (st.ph === 'taxiout') { const T = P.taxiOut || {}; faCallout('out', (da ? 'Taxi til bane ' : 'Taxi to runway ') + P.depR.id + (T.ref ? (da ? ` fra stand ${T.ref}` : ` from stand ${T.ref}`) : '')); }
+    if (st.ph === 'taxiout' && P.sRoll - flyAlong.s < 0.1) faCallout('lineup', (da ? 'Line up, bane ' : 'Line up, runway ') + P.depR.id);
     if (st.ph === 'roll' && st.gs > V[0] * 0.85) faCallout('v1', 'V1');
     if (st.ph === 'climb' && st.agl < 60 && flyAlong.s < P.sJ1) faCallout('rot', da ? 'Rotate' : 'Rotate');
     if (st.ph === 'climb' && st.agl > 150 && flyAlong.s < P.sJ1) faCallout('pos', da ? 'Positive rate – hjul op' : 'Positive rate – gear up');
@@ -1196,7 +1224,7 @@ function faSpdBand(ias, vmax, vls, pxPer, half) {
 // Engine power (N1, or torque for turboprops) by phase, in percent
 function faN1Target(st) {
     if (flyAlong.landedAt) return 0;
-    if (st.ph === 'taxi') return 24;
+    if (st.ph === 'taxi' || st.ph === 'taxiout') return 24;
     if (st.ph === 'roll') return 93;
     if (st.ph === 'rollout') return (st.gs > 70 ? 72 : 28);
     if (st.vs > 300) return st.altFt < 10000 ? 91 : 88;
@@ -1229,6 +1257,7 @@ function faPhaseText(st) {
     const ref = P.taxi && P.taxi.ref ? ' ' + P.taxi.ref : '';
     if (flyAlong.landedAt) return (da ? 'Parkeret · stand' : 'Parked · stand') + ref;
     if (st.ph === 'taxi') return (da ? 'Taxi til stand' : 'Taxi to stand') + ref;
+    if (st.ph === 'taxiout') return (da ? 'Taxi til bane ' : 'Taxi to runway ') + P.depR.id;
     if (st.ph === 'roll') return (da ? 'Start · bane ' : 'Take-off · runway ') + P.depR.id;
     if (st.ph === 'rollout') return (da ? 'Landing · bane ' : 'Landing · runway ') + P.arrR.id;
     if (st.ph === 'final' || st.dT < 8.2) return (da ? 'Final · bane ' : 'Final · runway ') + P.arrR.id;
@@ -1356,7 +1385,7 @@ function renderFlyHud(p, build, st) {
     faSoundButton();   // also follows the app's mute button
     if (flyAlong.day) set('day', `${faDayWord(flyAlong.day)} (${da ? 'sol' : 'sun'} ${Math.round(flyAlong.day.el)}°)`);
     const n = flyAlong.labels.length; set('tfc', n ? ` · ${n} ${da ? 'fly i nærheden' : 'aircraft nearby'}` : '');
-    const T = flyAlong.path.taxi, onStand = st.ph === 'taxi' || flyAlong.landedAt;
+    const T = st.ph === 'taxiout' ? flyAlong.path.taxiOut : flyAlong.path.taxi, onStand = st.ph === 'taxi' || st.ph === 'taxiout' || flyAlong.landedAt;
     set('taxi', onStand && T ? ` · ${T.sim ? (da ? 'taxivej og stand simuleret' : 'taxi route and stand simulated') : (da ? 'taxiveje fra OpenStreetMap' : 'taxiways from OpenStreetMap')}` : '');
     set('wx', (flyAlong.wx ? (da ? 'skyer fra vejrdata' : 'clouds from weather data') : (da ? 'skyer simuleret' : 'clouds simulated'))
         + (w ? ` · ${da ? 'vind' : 'wind'} ${String(Math.round(w.dir / 10) * 10 % 360 || 360).padStart(3, '0')}°/${Math.round(w.kt)} kt` : ''));

@@ -12,6 +12,17 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-05.2', img: 'img/news/2026-12-05-2.webp',
+      da: { t: 'Flyene taxier ud fra gaten', p: [
+          'Et nyt fly starter nu ved en <b>standplads</b> i afgangslufthavnen og <b>taxier ud til banen</b>, før det letter – både på kortet og i Flyv med flyet. På kortet viser en orange stiplet linje resten af taxivejen, og mærket viser fx "TAXI 22R".',
+          'Taxiveje og standpladser kommer fra OpenStreetMap. Flyet venter lidt ved gaten, mens de hentes; kommer de ikke i tide, er taxien simuleret – og det står der ("SIM" / "simuleret").',
+          'Efter taxien starter flyet ad banen og drejer først derefter ind på ruten. Andre fly, der taxier i nærheden, ses også i Flyv med flyet.',
+          'Rettet: når man afsluttede Flyv med flyet på en telefon, kunne kortet blive hængende skråt og drejet og se gråt ud. Nu kommer det normale kort altid tilbage.'] },
+      en: { t: 'Aircraft taxi out from the gate', p: [
+          'A new flight now starts at a <b>stand</b> at its departure airport and <b>taxis out to the runway</b> before take-off – on the map and in Fly along. On the map a dashed orange line shows the rest of the taxi route, and the label reads e.g. "TAXI 22R".',
+          'Taxiways and stands come from OpenStreetMap. The aircraft waits at the gate for a moment while they load; if they do not arrive in time the taxi is simulated – and it says so ("SIM" / "simulated").',
+          'After the taxi the aircraft takes off along the runway and only then turns onto its route. Other aircraft taxiing nearby are shown in Fly along too.',
+          'Fixed: leaving Fly along on a phone could leave the map tilted, turned and grey. The normal map now always comes back.'] } },
     { id: '2026-12-05.1', img: 'img/news/2026-12-05-1.webp',
       da: { t: 'Mere detaljeret fly, vejr og landskab', p: [
           '<b>Skyerne</b> i Flyv med flyet er nu rigtige cumulus-skyer: bygget af mange klumper med flad, grålig bund og solbelyste toppe – plus lag i mellemhøjde og tynde cirrus højt oppe.',

@@ -607,7 +607,7 @@ void main() {
 
     // ---------- one frame ----------
     // st: { cat, lat, lon, visAlt (m), altFt, camBrg, relYaw, pitch, bank (radians), t (s), opacity, gear, flap, flapExt, lights, touch, gsMs,
-    //       wx, wxVer, groundM, toVis, eye, look, near, noModel, sunDir (frame), sunEl (deg), livery, titles, traffic: [{ num, cat, x, y, z, yaw, livery, cruise }] }
+    //       wx, wxVer, groundM, toVis, eye, look, near, noModel, sunDir (frame), sunEl (deg), livery, titles, traffic: [{ num, cat, x, y, z, yaw, livery, cruise, ground }] }
     function setLivery(Lv, text) {
         const u = (n, v) => gl.uniform3fv(progM.loc(n), hx(v));
         u('uBody', Lv.body); u('uBelly', Lv.belly); u('uTail', Lv.tail); u('uTail2', Lv.tail2); u('uCheat', Lv.cheat); u('uEng', Lv.eng); u('uTitle', Lv.title);
@@ -670,7 +670,7 @@ void main() {
             const c = M4.apply(vp, [t.x, t.y, t.z]), wq = vp[3] * t.x + vp[7] * t.y + vp[11] * t.z + vp[15];
             if (wq > 0) labels.push({ num: t.num, x: (c[0] / wq * 0.5 + 0.5) * cw, y: (0.5 - c[1] / wq * 0.5) * chh, dist });
             const tm = M4.mul(M4.trans(t.x, t.y, t.z), M4.mul(M4.rotZ(-t.yaw), M4.rotX(t.pitch || 0)));
-            if (dist < 150000) drawMesh(mesh(t.cat), vp, tm, eye, 0, 0, 0, t.livery || LIVERIES[0], false);
+            if (dist < 150000) drawMesh(mesh(t.cat), vp, tm, eye, t.ground ? 1 : 0, 0, 0, t.livery || LIVERIES[0], false);   // gear down on the ground
             tfc.push({ t, tm, dist });
         });
 

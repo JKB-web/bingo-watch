@@ -264,6 +264,8 @@ function updateFlightRoutesLayer(full) {
         if (p.num !== focusedFlightNum) return;                 // tracks are only shown for the selected flight (90 would be a tangle)
         const f = trackFeatures(p); for (let i = 0; i < f.length; i++) feats.push(f[i]);
     });
+    // the rest of the taxi route of aircraft taxiing out to their runway (js/taxi-out.js)
+    if (typeof taxiOutFeature === 'function') Object.values(activePlaneMarkers).forEach(p => { const f = p.taxiOut && taxiOutFeature(p); if (f) feats.push(f); });
     const geojson = { type: 'FeatureCollection', features: feats };
     if (!map.getSource('occ-flight-routes')) map.addSource('occ-flight-routes', { type: 'geojson', data: geojson, tolerance: 0.3 });
     else map.getSource('occ-flight-routes').setData(geojson);
@@ -282,6 +284,9 @@ function ensureRouteLayers() {
         paint: { 'line-color': altColorExpr(),
                  'line-width': ['case', ['==', ['get', 'num'], fnum], 5, 2.6],
                  'line-opacity': ['case', ['==', ['get', 'num'], fnum], 0.95, 0.92] } });
+    if (!map.getLayer('layer-flight-taxi')) map.addLayer({ id: 'layer-flight-taxi', type: 'line', source: 'occ-flight-routes', minzoom: 9,
+        filter: ['==', ['get', 'kind'], 'taxi'], layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#f59e0b', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.5, 14, 4], 'line-dasharray': [1.5, 1.2], 'line-opacity': 0.95 } });
 }
 function plannedColorExpr(isDark, fnum) { return ['case', ['==', ['get', 'num'], fnum], isDark ? '#e2e8f0' : '#14213d', isDark ? '#a8b6cc' : '#2b3f63']; }
 function setFocusRouteFilter() {

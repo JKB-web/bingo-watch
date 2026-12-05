@@ -44,6 +44,27 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-05.2': async (b) => {
+    // taxi out of Copenhagen on real taxiways (Overpass, fetched live): the map and Fly along, on a phone
+    const { ctx, pg } = await open(b, { ...devices['Pixel 7'] });
+    await start(pg);
+    await pg.evaluate(async () => { const ap = AIRPORT_DB.find(x => x.code === 'EKCH'); for (let i = 0; i < 4 && !(await faFetchTaxi(ap)); i++); });
+    await pg.evaluate(() => { const orig = pickRandomRoutePair; pickRandomRoutePair = () => ({ depAirport: AIRPORT_DB.find(x => x.code === 'EKCH'), destAirport: AIRPORT_DB.find(x => x.code === 'LFPG') });
+      try { finalize(); } finally { pickRandomRoutePair = orig; } window.__n = drawnNumbers[drawnNumbers.length - 1]; });
+    await sleep(1500);
+    await pg.evaluate(() => { const p = activePlaneMarkers[window.__n], f = taxiOutFrame;
+      taxiOutFrame = (q, dt, ts) => f(q, q.num === window.__n ? 0 : dt, ts);     // hold it on the taxiway for the picture
+      p.taxiOut.done = p.taxiOut.len * 0.45; focusFlightInLog(p.num); });
+    await sleep(2500);
+    await pg.evaluate(() => { const p = activePlaneMarkers[window.__n]; map.jumpTo({ center: [p.lon, p.lat], zoom: 14.6 }); });
+    await sleep(8000);
+    const mapPng = await pg.screenshot();
+    await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(4000);
+    await pg.evaluate(() => { let best = -90; const st = faState(flyAlong.s);
+      for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, el = sunAltitude(st.lat, st.lon, sunPosition(new Date(t))); if (el <= 35 && el > best) { best = el; flyAlong.timeOverride = t; } } });
+    await sleep(14000);
+    const faPng = await pg.screenshot(); await ctx.close(); return [mapPng, faPng];
+  },
   '2026-12-05.1': async (b) => {
     const { ctx, pg } = await open(b, DESK);
     await start(pg); await draw(pg, 60); await sleep(1500);

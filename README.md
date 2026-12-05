@@ -33,6 +33,7 @@ js/                 almindelige scripts, indlæst i denne rækkefølge fra index
   flights.js          flytyper, flydata, flypanel, højdeprofil, animation, træk/fortryd
   airport-card.js     lufthavnskortet: trafik, assistance ved landing, egne kontakter
   flyalong.js         "Flyv med flyet": flysimulator-visning (5 kameraer, eget ur, sol, trafik, lyd, instrumenter)
+  taxi-out.js         nye fly taxier fra en standplads ud til banen (kort og Flyv med flyet; OpenStreetMap eller simuleret)
   flyalong-3d.js      3D-flymodeller med bemaling, hjul og flaps, skyer, sol, stjerner og lys (WebGL)
   runways-data.js     banerne i lufthavnene (GENERERET af tools/runways-build.js)
   divert.js           omdirigering til ALT1/ALT2 via ACARS (ny rute, ETA og nedstigning)
@@ -52,7 +53,7 @@ tools/airspace-sources.json  hvilken EASA-advarsel der dækker hvilket luftrum (
 tools/runways-build.js  bygger js/runways-data.js fra OurAirports (offentlige data); kør igen når der kommer nye lufthavne
 .github/workflows/airspace.yml  tjekker EASA hver dag og laver en pull request ved ændringer
 img/news/               billeder til nyhederne
-tests/run.js            127 automatiske tests i en rigtig browser
+tests/run.js            131 automatiske tests i en rigtig browser
 tests/net.js            styrer netværket i testene (gemte svar / live / offline)
 tests/record.js         henter rigtige svar fra vejrtjenesterne og gemmer dem
 tests/fixtures/         de gemte svar (network.json)
@@ -99,7 +100,7 @@ Luftrumsgrænserne (FIR) kommer fra [VATSIM vatspy-data-project](https://github.
 ```bash
 npm install
 npx playwright install chromium   # første gang
-npm test                          # kører de 127 tests mod index.html – uden internet
+npm test                          # kører de 131 tests mod index.html – uden internet
 npm run build                     # laver dist/bingo-watch.html
 npm run test:single               # bygger og tester den samlede fil
 npm run record                    # henter manglende svar fra vejrtjenesterne (sjældent)

@@ -212,7 +212,7 @@ let browser;
       noJump: [...document.querySelectorAll('#fly-hud button')].every(b => !/flight_takeoff|flight_land/.test(b.textContent)) && typeof flyAlongJump === 'undefined' };
     // runway to runway: the path starts on a runway of the departure airport and ends on one at the destination
     const P = flyAlong.path, ends = ap => faRunwayEnds(ap).map(e => e.id), near = (a, b) => gHav(a[0], a[1], b[0], b[1]) < 0.05;
-    const rw = { dep: ends(p.depAirport).includes(P.depR.id), arr: ends(p.destAirport).includes(P.arrR.id), start: near([P.pts[0].lat, P.pts[0].lon], P.depR.thr),
+    const rw = { dep: ends(p.depAirport).includes(P.depR.id), arr: ends(p.destAirport).includes(P.arrR.id), start: near([faPathAt(P, P.sRoll || 0).lat, faPathAt(P, P.sRoll || 0).lon], P.depR.thr),
       end: gHav(P.pts[P.pts.length - 1].lat, P.pts[P.pts.length - 1].lon, P.arrR.thr[0], P.arrR.thr[1]) < 1.5 };
     // the whole game runs on the fly-along clock (real time × 1/4/16); the followed aircraft is where the fly-along is
     const other = () => Object.values(activePlaneMarkers).filter(x => x.num !== p.num && !x.landed).sort((a, b) => (b.route.total - b.flownDistNm) - (a.route.total - a.flownDistNm))[0];
@@ -220,7 +220,7 @@ let browser;
     const clk = { real: CONSTANT_GROUND_SPEED_KT / (CONSTANT_NM_PER_SECOND * 3600) };
     clk.x1 = step(other()); clk.own = Math.abs(p.flownDistNm - faRouteNm()) < 0.05 && p.flownDistNm > 1;
     setFlyAlongSpeed(16); clk.x16 = step(other()); setFlyAlongSpeed(1);
-    faJumpTo(0); await w(400);
+    faJumpTo((P.sRoll || 0) + 0.005); await w(400);
     let st = faState(flyAlong.s);
     const tko = { ph: st.ph, onRunwayElev: Math.abs(st.altFt - P.depR.elevFt) < 1, gear: flyAlong.gear, phase: document.querySelector('#fly-hud .fh-phase').textContent };
     // cameras (keys 1–5): the map's camera stands where the 3D renderer's camera is, for every view
@@ -308,9 +308,11 @@ let browser;
     try { await faFetchWx(p.lat, p.lon); await faFetchWind(p, p.num); } finally { fetchTimeout = realFetch; }
     renderFlyHud(p, false);
     const wx = { cover: flyAlong.wx ? faCloudCover(p.lat, p.lon).low : null, wind: flyAlong.wind && flyAlong.wind.dest.dir, note: document.querySelector('#fly-hud .fh-note').textContent };
+    const focusedNow = focusedFlightNum;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    for (let i = 0; i < 80 && map.isEasing(); i++) await w(150);
-    const off = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat'), terrain: !!map.terrain, elev: map.transform.elevation };
+    window.dispatchEvent(new Event('resize'));                   // a phone's address bar appears just as the map flies back
+    for (let i = 0; i < 80 && (map.isEasing() || map.getPitch() > 0.5); i++) await w(150);
+    const off = { focused: focusedNow, flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), bearing: Math.round(map.getBearing()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat'), terrain: !!map.terrain, elev: map.transform.elevation };
     clk.after = step(other());                                  // back to the game's own pace
     clearFlightSelection(); await w(300);
     return { clk, taxi, on, off, rw, tko, ldg, wx, cams, drag, sun, tfc, liv, snd, sndOff: !faSnd.nodes, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
@@ -354,7 +356,66 @@ let browser;
   check('Fly along', 'Hele spillet går i medflyvningens tid (1×/16× virkelig tid) og normalt tempo igen bagefter', Math.abs(fa.clk.x1 / fa.clk.real - 1) < 0.01 && Math.abs(fa.clk.x16 / fa.clk.real - 16) < 0.1 && fa.clk.own && Math.abs(fa.clk.after - 1) < 0.01, JSON.stringify(fa.clk));
   check('Fly along', 'Efter landing taxier flyet ad taxiveje (OpenStreetMap, gemt svar) til en stand og parkerer', fa.taxi.osm.ref === 'B12' && !fa.taxi.osm.sim && fa.taxi.osm.endM < 5 && /Taxi til stand B12/.test(fa.taxi.osm.phase) && /OpenStreetMap/.test(fa.taxi.osm.note) && fa.taxi.osm.flap === 0 && fa.taxi.osm.gear === 1 && fa.taxi.osm.gs <= 16 && /Parkeret · stand B12/.test(fa.taxi.parked.phase) && fa.taxi.parked.gs <= 3, JSON.stringify(fa.taxi));
   check('Fly along', 'Uden taxivejsdata: simuleret taxi til standplads, mærket "simuleret"', fa.taxi.sim.sim && fa.taxi.sim.len > 0.1 && /simuleret/.test(fa.taxi.sim.note) && /Taxi til stand/.test(fa.taxi.sim.phase), JSON.stringify(fa.taxi.sim));
-  check('Fly along', 'Esc bringer det normale kort tilbage (uden terræn, i jordhøjde)', !fa.off.flying && !fa.off.hud && !fa.off.sat && !fa.off.terrain && fa.off.elev === 0, JSON.stringify(fa.off));
+  check('Fly along', 'Esc bringer det normale kort tilbage (uden terræn, i jordhøjde, lige ovenfra med nord op – også når vinduet skifter størrelse)', !fa.off.flying && !fa.off.hud && !fa.off.sat && !fa.off.terrain && fa.off.elev === 0 && fa.off.pitch === 0 && fa.off.bearing === 0, JSON.stringify(fa.off));
+  // taxi out: a new flight waits at the gate, taxis from a stand to its runway and takes off along it – on the map and in Fly along
+  const to = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+    const free = []; for (let n = 1; n <= maxNumber; n++) if (!drawnNumbers.includes(n)) free.push(n);
+    const box = q => q.el.querySelector('.plane-info-box').innerText;
+    // 1) no taxiway data (the tests have no internet): a simulated route, labelled so
+    finalize(free[0]); const p = activePlaneMarkers[free[0]];
+    const sim = { wait: p.taxiOut && p.taxiOut.state === 'wait' && p.el.classList.contains('taxi-wait') };
+    for (let i = 0; i < 120 && p.taxiOut.state === 'wait'; i++) await w(100);
+    await w(400);
+    const T = p.taxiOut, rw = T.rw, lu = gDest(rw.thr[0], rw.thr[1], rw.hdg, TAXI_LINEUP_M / 1852), last = T.pts[T.pts.length - 1];
+    Object.assign(sim, { state: T.state, sim: T.sim, shown: !p.el.classList.contains('taxi-wait'), box: box(p), nm: p.flownDistNm, line: !!taxiOutFeature(p) && !!map.getLayer('layer-flight-taxi'),
+      fromStandM: Math.round(gHav(T.pts[0][0], T.pts[0][1], rw.thr[0], rw.thr[1]) * 1852), lineUpM: Math.round(gHav(last[0], last[1], lu[0], lu[1]) * 1852) });
+    selectFlightFromLog(p.num); await w(300); updateFlightFocus();
+    sim.panel = document.querySelector('#flight-focus [data-ff="status"]').textContent;
+    clearFlightSelection(); await w(200);
+    T.done = T.len - 0.001; for (let i = 0; i < 30 && T.state !== 'done'; i++) await w(50);
+    const b1 = planeRoutePos(p, 1), r6 = planeRoutePos(p, 6), q6 = routePosAt(p.route, 6);
+    Object.assign(sim, { after: T.state, rollHdg: Math.round(Math.abs(faAngle(gBearing(lu[0], lu[1], b1[1], b1[0]) - rw.hdg))), onRoute: gHav(r6[1], r6[0], q6[1], q6[0]) < 0.01 });
+    // 2) taxiways and stands from OpenStreetMap (a stored answer built around the departure runway)
+    const realFetchT = fetchTimeout, osmFor = r => {
+      const side = 1, H = gDest(r.thr[0], r.thr[1], r.hdg + 90 * side, 150 / 1852), M = gDest(H[0], H[1], r.hdg, 400 / 1852), A = gDest(H[0], H[1], r.hdg, 800 / 1852);
+      const B = gDest(H[0], H[1], r.hdg, 600 / 1852), C = gDest(A[0], A[1], r.hdg + 90 * side, 100 / 1852), D = gDest(A[0], A[1], r.hdg + 90 * side, 200 / 1852), S = gDest(D[0], D[1], r.hdg + 90 * side, 50 / 1852);
+      const wp = [H, M, B, A, C, D];
+      return { elements: [{ type: 'way', id: 9, nodes: wp.map((_, i) => 900 + i), geometry: wp.map(q => ({ lat: q[0], lon: q[1] })), tags: { aeroway: 'taxiway' } },
+        { type: 'node', id: 990, lat: S[0], lon: S[1], tags: { aeroway: 'parking_position', ref: 'A7' } }], S, M };
+    };
+    let osm = null;
+    fetchTimeout = async () => { const q = activePlaneMarkers[free[1]]; osm = osmFor(q.taxiOut.rw); return new Response(JSON.stringify({ elements: osm.elements }), { status: 200 }); };
+    let p2;
+    try {
+      finalize(free[1]); p2 = activePlaneMarkers[free[1]];
+      const code = p2.depAirport.code, n = faTaxiNets[code];
+      if (n && typeof n.then === 'function') await n;
+      else { delete taxiQ.failed[code]; osm = osmFor(p2.taxiOut.rw); faTaxiNets[code] = faTaxiNet({ elements: osm.elements }); }
+    } finally { fetchTimeout = realFetchT; }
+    for (let i = 0; i < 120 && p2.taxiOut.state === 'wait'; i++) await w(100);
+    const T2 = p2.taxiOut, viaM = T2.pts.some(q => gHav(q[0], q[1], osm.M[0], osm.M[1]) * 1852 < 8);
+    const real = { state: T2.state, sim: T2.sim, ref: T2.ref, standM: Math.round(gHav(T2.pts[0][0], T2.pts[0][1], osm.S[0], osm.S[1]) * 1852), viaM, label: taxiOutLabel(p2) };
+    // 3) fly along while it taxis: the same route, the game's aircraft is where the fly-along is
+    T2.done = Math.min(T2.done, 0.05); startFlyAlong(p2.num);
+    for (let i = 0; i < 60 && (!isFlyingAlong() || flyAlong.entering); i++) await w(150);
+    const P = flyAlong.path; let st = faState(flyAlong.s);
+    renderFlyHud(p2, false);
+    const fa = { ph: st.ph, sameS: Math.abs(flyAlong.s - T2.done) < 0.05, sRoll: Math.abs(P.sRoll - T2.len) < 0.01, gs: st.gs, gear: flyAlong.gear, flap: +flyAlong.flap.toFixed(2),
+      phase: document.querySelector('#fly-hud .fh-phase').textContent, note: document.querySelector('#fly-hud [data-h="taxi"]').textContent };
+    faJumpTo(P.sRoll * 0.6); animateActivePlanes(lastAnimTime + 16);
+    const g = faPathAt(P, flyAlong.s); fa.gameM = Math.round(gHav(p2.lat, p2.lon, g.lat, g.lon) * 1852);
+    faJumpTo(P.sRoll + 0.02); animateActivePlanes(lastAnimTime + 16);
+    fa.takeoff = { ph: faState(flyAlong.s).ph, state: T2.state };
+    stopFlyAlong(true); for (let i = 0; i < 60 && map.isEasing(); i++) await w(100);
+    clearFlightSelection(); await w(200);
+    removeNumber(free[1]); removeNumber(free[0]);                // the later tests count the flights
+    return { sim, real, fa }; });
+  check('Taxi', 'Nyt fly venter ved gaten og taxier fra en standplads ud til banen (uden data: simuleret, mærket SIM/simuleret)', to.sim.wait && to.sim.state === 'taxi' && to.sim.sim && to.sim.shown && to.sim.nm === 0 && to.sim.fromStandM > 150 && to.sim.lineUpM < 3
+    && /TAXI \w+ SIM/.test(to.sim.box) && /Taxi til bane .*simuleret/.test(to.sim.panel) && to.sim.line, JSON.stringify(to.sim));
+  check('Taxi', 'Efter taxien starter flyet ad banen og glider ind på ruten', to.sim.after === 'done' && to.sim.rollHdg <= 2 && to.sim.onRoute, JSON.stringify(to.sim));
+  check('Taxi', 'Taxiveje og standpladser fra OpenStreetMap (gemt svar): fra stand A7 via taxivejen', to.real.state === 'taxi' && !to.real.sim && to.real.ref === 'A7' && to.real.standM < 3 && to.real.viaM && /stand A7/.test(to.real.label) && !/simuleret/.test(to.real.label), JSON.stringify(to.real));
+  check('Taxi', 'Flyv med flyet under taxien: samme rute, hjul nede, flaps til start, og kortets fly følger med', to.fa.ph === 'taxiout' && to.fa.sameS && to.fa.sRoll && to.fa.gs <= 16 && to.fa.gear === 1 && to.fa.flap > 0.1
+    && /Taxi til bane/.test(to.fa.phase) && /OpenStreetMap/.test(to.fa.note) && to.fa.gameM < 15 && to.fa.takeoff.ph === 'roll' && to.fa.takeoff.state === 'done', JSON.stringify(to.fa));
   // Exit while airborne: back to the map view from before, following the aircraft as usual
   const fx = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
     const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total - q.flownDistNm > 200).sort((a, b) => b.route.total - a.route.total)[0];

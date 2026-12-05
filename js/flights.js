@@ -4,9 +4,11 @@
 // Beregner den præcise skærm-vinkel langs selve Mercator-ruten lige foran flyet, så næsen altid peger 100% langs stregen
 function computeTangentHeadingDeg(p) {
     if (!p.route) return p.headingDeg || 0;
+    if (typeof isTaxiingOut === 'function' && isTaxiingOut(p)) return p.taxiOut.state === 'wait' ? p.headingDeg || 0 : taxiOutScreenHeading(p);
     const nm = Math.min(p.route.total - 0.5, Math.max(0, p.flownDistNm));
-    const [lon1, lat1] = routePosAt(p.route, nm);
-    const [lon2, lat2] = routePosAt(p.route, Math.min(p.route.total, nm + 2.5));
+    const at = typeof planeRoutePos === 'function' ? n => planeRoutePos(p, n) : n => routePosAt(p.route, n);
+    const [lon1, lat1] = at(nm);
+    const [lon2, lat2] = at(Math.min(p.route.total, nm + (nm < 5 && p.taxiOut ? 0.4 : 2.5)));
     if (map && typeof map.project === 'function') {
         const pt1 = map.project([lon1, lat1]), pt2 = map.project([lon2, lat2]);
         const dx = pt2.x - pt1.x, dy = pt2.y - pt1.y;
@@ -206,11 +208,11 @@ function syncFlightRowUI(p) {
 
         if (statusEl) {
             statusEl.className = 'status-pill ' + (p.landed ? 'landed' : 'enroute') + ' detail-status';
-            statusEl.innerText = p.landed ? translations[currentLang].stLanded : translations[currentLang].stInFlight;
+            statusEl.innerText = p.landed ? translations[currentLang].stLanded : isTaxiingOut(p) ? 'TAXI' : translations[currentLang].stInFlight;
         }
         if (remEl) remEl.innerText = `${remainNm} / ${p.totalDistNm} NM (${progressPct}%)`;
         if (hdgEl) hdgEl.innerText = `${String(Math.round(p.headingDeg)).padStart(3, '0')}°`;
-        if (gsEl) gsEl.innerText = p.landed ? `0 KT (FL000)` : `${p.spd} KT (FL${p.fl})`;
+        if (gsEl) gsEl.innerText = p.landed ? `0 KT (FL000)` : isTaxiingOut(p) ? `${p.taxiOut.state === 'wait' ? 0 : TAXI_KT} KT · ${taxiOutLabel(p)}` : `${p.spd} KT (FL${p.fl})`;
         if (progEl) {
             progEl.style.width = `${progressPct}%`;
             if (p.landed) progEl.style.background = '#64748b';
@@ -272,7 +274,7 @@ function clearFlightSelection() {
 const flyingAlongNow = () => typeof isFlyingAlong === 'function' && isFlyingAlong();
 function flyToAircraft(p, zoom, duration, done) {
     const lead = p.landed || !p.route ? 0 : (p.nmps || CONSTANT_NM_PER_SECOND) * duration / 1000;
-    const target = p.route ? routePosAt(p.route, Math.min(p.route.total, p.flownDistNm + lead)) : [p.lon, p.lat];
+    const target = typeof isTaxiingOut === 'function' && isTaxiingOut(p) ? [p.lon, p.lat] : p.route ? routePosAt(p.route, Math.min(p.route.total, p.flownDistNm + lead)) : [p.lon, p.lat];
     map.stop();
     const started = Date.now();
     map.flyTo({ center: target, zoom, duration, essential: true, padding: focusPadding() });
@@ -299,6 +301,9 @@ function focusPadding() {
 }
 function applyFocusPadding(animate) {
     if (!map) return;
+    // setPadding is a jumpTo, which stops a running flight of the camera half way (e.g. back from Fly along when a
+    // phone's address bar appears): wait for the flight to end instead
+    if (map.isEasing()) { map.once('moveend', () => applyFocusPadding(animate)); return; }
     const pad = focusPadding();
     if (animate) map.easeTo({ padding: pad, duration: 300 }); else map.setPadding(pad);
 }
@@ -540,13 +545,14 @@ function updateFlightFocus() {
     set('altHead', fmtFt(st.alt)); set('alt', fmtFt(st.alt));
     set('vs', (st.vs > 0 ? '+' : '') + st.vs + ' fpm');
     set('trk', String(Math.round(p.headingDeg)).padStart(3, '0') + '°');
-    set('spd', p.landed ? '0 kts' : p.spd + ' kts');
+    const taxiing = isTaxiingOut(p);
+    set('spd', p.landed ? '0 kts' : taxiing ? (p.taxiOut.state === 'wait' ? 0 : TAXI_KT) + ' kts' : p.spd + ' kts');
     set('fuel', st.fuelKg === null ? '–' : st.fuelKg.toLocaleString('en-US').replace(/,/g, ' ') + ' kg');
     set('ltt', hhmm(st.simMs));
     set('rem', Math.round(st.remain) + ' NM');
     const dms = formatDMS(p.lat, p.lon).split(' ');
     set('lat', dms[0] || '–'); set('lon', dms[1] || '–');
-    const phase = p.landed ? L('Landet', 'Landed') : st.vs > 100 ? L('Stiger', 'Climbing') : st.vs < -100 ? L('Daler', 'Descending') : L('Marchhøjde', 'Cruise');
+    const phase = p.landed ? L('Landet', 'Landed') : taxiing ? taxiOutLabel(p) : st.vs > 100 ? L('Stiger', 'Climbing') : st.vs < -100 ? L('Daler', 'Descending') : L('Marchhøjde', 'Cruise');
     const stEl = panel.querySelector('[data-ff="status"]'); if (stEl) { stEl.innerText = phase; stEl.className = 'ff-status' + (p.landed ? ' landed' : ''); }
     const pf = panel.querySelector('[data-ff="prog"]'); if (pf) pf.style.width = (st.prog * 100).toFixed(1) + '%';
     const fb = panel.querySelector('[data-ff="followBtn"]');
@@ -762,6 +768,7 @@ function animateActivePlanes(now) {
         if (p.landed) continue;
 
         anyMoved = true;
+        if (p.taxiOut && p.taxiOut.state !== 'done' && taxiOutFrame(p, dtSec, timeScale)) continue;   // at the gate / taxiing out (js/taxi-out.js)
         if (fa && p.num === flyAlong.num) p.flownDistNm = faRouteNm();   // the aircraft flown along is where the fly-along is
         else p.flownDistNm += (p.nmps || CONSTANT_NM_PER_SECOND) * dtSec * timeScale;
 
@@ -781,7 +788,7 @@ function animateActivePlanes(now) {
             if (trackedFlightNum === p.num) releaseTracking(true);   // stay at the destination
             if (focusedFlightNum === p.num) setTimeout(updateFlightFocus, 0);
         } else {
-            const [nextLon, nextLat] = p.route ? routePosAt(p.route, p.flownDistNm)
+            const [nextLon, nextLat] = p.route ? planeRoutePos(p, p.flownDistNm)
                                                : interpolateMercatorPoint(p.startLon, p.startLat, p.destLon, p.destLat, p.flownDistNm / p.totalDistNm);
             p.lon = nextLon;
             p.lat = nextLat;
@@ -809,7 +816,8 @@ function animateActivePlanes(now) {
             if (p.landed) return;
             syncFlightRowUI(p);
             const ib = p.el && p.el.querySelector('.plane-info-box');
-            if (ib) ib.innerText = `${p.flightNo} ${p.ac ? p.ac.code : ''} FL${String(Math.round(altAtNm(p, p.flownDistNm) / 100)).padStart(3, '0')}`;
+            if (ib) ib.innerText = isTaxiingOut(p) ? `${p.flightNo} ${p.ac ? p.ac.code : ''} ${p.taxiOut.state === 'wait' ? 'GATE' : `TAXI ${p.taxiOut.rw.id}${p.taxiOut.sim ? ' SIM' : ''}`}`
+                : `${p.flightNo} ${p.ac ? p.ac.code : ''} FL${String(Math.round(altAtNm(p, p.flownDistNm) / 100)).padStart(3, '0')}`;
         });
         if (focusedFlightNum !== null) updateFlightFocus();
     }
@@ -874,6 +882,7 @@ function finalize(presetNum) {
         const flight = createFlightData(num);
         updateCommonUI();
         addRadarPlane(flight);
+        if (typeof taxiOutStart === 'function') taxiOutStart(flight);   // starts at a stand and taxis out to its runway
         updateLog(flight);
         playSound(drawSoundName());
         saveGame();
