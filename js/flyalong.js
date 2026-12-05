@@ -674,7 +674,8 @@ function startFlyAlong(num) {
     const lead = faState(Math.min(flyAlong.path.total, flyAlong.s + st.gs / 3600 * 2.6 * flyAlong.speed));
     map.stop();
     map.flyTo({ ...faCamera(lead, lead.track, faPlaneVis(lead)), duration: 2600, essential: true });
-    map.once('moveend', () => { flyAlong.entering = false; if (isFlyingAlong()) setFlyAlongTerrain(true); });
+    flyAlong.flat = faFlatOnly(); flyAlong.gcBad = 0; flyAlong.gcAt = 0;
+    map.once('moveend', () => { flyAlong.entering = false; if (isFlyingAlong() && !flyAlong.flat) setFlyAlongTerrain(true); });
     faFetchWx(st.lat, st.lon);
     faFetchWind(p, num); faFetchQnh(p, num);
     showToast(currentLang === 'da' ? `Flyver med ${p.flightNo} – Esc for at stoppe` : `Flying along with ${p.flightNo} – Esc to stop`);
@@ -1020,7 +1021,7 @@ function renderFly3D(st, now, vis, V, sun) {
         wx: flyAlong.wx ? faCloudCover : null, wxVer: flyAlong.wxVer, groundM: flyAlong.ground || 0, toVis: faVis, glint: faGlintCheck(st, sun, now) });
     const cv = FA3D.canvas; if (cv) cv.style.opacity = flyAlong.entering ? 0 : flyAlong.fade;
     faTrafficLabels(traffic, (res && res.labels) || [], st);
-    if (!flyAlong.entering) faPoiLabels(st, now);
+    if (!flyAlong.entering) { faPoiLabels(st, now); faGroundCheck(now); }
     const hud = document.getElementById('fly-hud'); if (hud) hud.style.setProperty('--fh-bank', flyAlong.bank.toFixed(2) + 'deg');
     flyAlong.mist += ((res ? res.mist : 0) - flyAlong.mist) * 0.15;
     faMist(flyAlong.entering ? 0 : flyAlong.mist);
@@ -1073,6 +1074,34 @@ function faPoiLabels(st, now) {
         el.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -100%)`;
     });
     [...box.children].forEach(el => { if (!seen.has(el.dataset.k)) el.remove(); });
+}
+// Some phones draw no ground at all with the 3D terrain on: only the sky, the clouds and the 3D buildings remain,
+// floating over the white page. Every 1.5 s look at a few pixels near the bottom of the map (always ground in the
+// views we have) and, when they stay empty, fall back to a flat landscape – remembered on this device for a week.
+const FA_FLAT_KEY = 'bingoFlyFlat';
+function faFlatOnly() { try { return Date.now() - (+localStorage.getItem(FA_FLAT_KEY) || 0) < 7 * 86400000; } catch (e) { return false; } }
+function faGroundCheck(now) {
+    if (!map.terrain || now - (flyAlong.gcAt || 0) < 1500) return;
+    flyAlong.gcAt = now;
+    map.once('render', () => {
+        const gl = map.painter && map.painter.context && map.painter.context.gl;
+        if (!gl || !isFlyingAlong() || !map.terrain) return;
+        const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(4);
+        let miss = 0, n = 0;
+        [0.1, 0.22].forEach(fy => [0.1, 0.3, 0.5, 0.7, 0.9].forEach(fx => {     // (WebGL counts rows from the bottom)
+            gl.readPixels(Math.round(W * fx), Math.round(H * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); n++;
+            if (px[3] < 128) miss++;
+        }));
+        flyAlong.gcBad = miss >= n * 0.8 ? (flyAlong.gcBad || 0) + 1 : 0;
+        if (flyAlong.gcBad >= 3) faTerrainOff();
+    });
+    map.triggerRepaint();
+}
+function faTerrainOff() {
+    flyAlong.flat = true; flyAlong.gcBad = 0;
+    try { localStorage.setItem(FA_FLAT_KEY, String(Date.now())); } catch (e) { /* private mode */ }
+    setFlyAlongTerrain(false);
+    showToast(currentLang === 'da' ? '3D-terræn virker ikke på denne enhed – viser fladt landskab' : '3D terrain does not work on this device – showing a flat landscape');
 }
 // White-out when flying through a cloud
 function faMist(v) {
@@ -1319,7 +1348,7 @@ function renderFlyHud(p, build, st) {
                 <div class="fa-div"></div>
                 <form class="fa-send" onsubmit="faAcarsSubmit(event)"><input type="text" maxlength="160" autocomplete="off" placeholder="${da ? 'Besked til flyet' : 'Message to the aircraft'}" aria-label="${da ? 'Besked til flyet' : 'Message to the aircraft'}">
                     <button type="submit" aria-label="${da ? 'Send' : 'Send'}"><span class="material-icons-outlined">send</span></button></form></div>
-            <div class="fh-note">${da ? 'Simuleret flyvning' : 'Simulated flight'} · <span data-h="x"></span> · <span data-h="wx"></span> · <span data-h="day"></span><span data-h="tfc"></span><span data-h="taxi"></span></div>
+            <div class="fh-note">${da ? 'Simuleret flyvning' : 'Simulated flight'} · <span data-h="x"></span> · <span data-h="wx"></span> · <span data-h="day"></span><span data-h="tfc"></span><span data-h="taxi"></span><span data-h="flat"></span></div>
             <div class="fh-cockpit" aria-hidden="true"><svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
                 <path d="M-200 -60 L1200 -60 L1200 26 Q500 6 -200 26 Z" fill="#14181e"/>
                 <path d="M-200 -60 L30 -60 L150 505 L-200 530 Z" fill="#14181e"/><path d="M1200 -60 L970 -60 L850 505 L1200 530 Z" fill="#14181e"/>
@@ -1386,6 +1415,7 @@ function renderFlyHud(p, build, st) {
     if (flyAlong.day) set('day', `${faDayWord(flyAlong.day)} (${da ? 'sol' : 'sun'} ${Math.round(flyAlong.day.el)}°)`);
     const n = flyAlong.labels.length; set('tfc', n ? ` · ${n} ${da ? 'fly i nærheden' : 'aircraft nearby'}` : '');
     const T = st.ph === 'taxiout' ? flyAlong.path.taxiOut : flyAlong.path.taxi, onStand = st.ph === 'taxi' || st.ph === 'taxiout' || flyAlong.landedAt;
+    set('flat', flyAlong.flat ? (da ? ' · fladt landskab (3D-terræn virker ikke på denne enhed)' : ' · flat landscape (3D terrain does not work on this device)') : '');
     set('taxi', onStand && T ? ` · ${T.sim ? (da ? 'taxivej og stand simuleret' : 'taxi route and stand simulated') : (da ? 'taxiveje fra OpenStreetMap' : 'taxiways from OpenStreetMap')}` : '');
     set('wx', (flyAlong.wx ? (da ? 'skyer fra vejrdata' : 'clouds from weather data') : (da ? 'skyer simuleret' : 'clouds simulated'))
         + (w ? ` · ${da ? 'vind' : 'wind'} ${String(Math.round(w.dir / 10) * 10 % 360 || 360).padStart(3, '0')}°/${Math.round(w.kt)} kt` : ''));

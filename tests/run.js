@@ -210,6 +210,16 @@ let browser;
     const on = { flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), hud: !!document.querySelector('#fly-hud .fh-alt .fh-box'), sat: !!map.getLayer('flyalong-sat'), panelHidden: getComputedStyle(document.getElementById('flight-focus')).display === 'none',
       model: FA3D.ok && !!cv && +getComputedStyle(cv).opacity > 0.5, realTime: flyAlong.s - s0 < 1, terrain: !!map.terrain, simClouds: /simuleret/.test(document.querySelector('#fly-hud .fh-note').textContent),
       noJump: [...document.querySelectorAll('#fly-hud button')].every(b => !/flight_takeoff|flight_land/.test(b.textContent)) && typeof flyAlongJump === 'undefined' };
+    // phones that draw no ground with 3D terrain: the self-check falls back to a flat landscape (and leaves working devices alone)
+    const gcheck = () => new Promise(r => { flyAlong.gcAt = 0; faGroundCheck(performance.now()); map.once('render', () => setTimeout(r, 0)); });
+    const flat = {}; for (let i = 0; i < 3; i++) await gcheck();
+    flat.ok = { bad: flyAlong.gcBad, flat: !!flyAlong.flat, terrain: !!map.terrain };
+    { const gl = map.painter.context.gl, realRP = gl.readPixels;
+      gl.readPixels = function (x, y, w, h, f, t, out) { out.fill(0); };            // nothing drawn under the horizon
+      try { for (let i = 0; i < 4 && map.terrain; i++) await gcheck(); } finally { gl.readPixels = realRP; }
+      renderFlyHud(p, false);
+      flat.broken = { flat: !!flyAlong.flat, terrain: !!map.terrain, saved: faFlatOnly(), note: document.querySelector('#fly-hud [data-h="flat"]').textContent };
+      localStorage.removeItem(FA_FLAT_KEY); flyAlong.flat = false; setFlyAlongTerrain(true); await w(300); renderFlyHud(p, false); }
     // runway to runway: the path starts on a runway of the departure airport and ends on one at the destination
     const P = flyAlong.path, ends = ap => faRunwayEnds(ap).map(e => e.id), near = (a, b) => gHav(a[0], a[1], b[0], b[1]) < 0.05;
     const rw = { dep: ends(p.depAirport).includes(P.depR.id), arr: ends(p.destAirport).includes(P.arrR.id), start: near([faPathAt(P, P.sRoll || 0).lat, faPathAt(P, P.sRoll || 0).lon], P.depR.thr),
@@ -315,9 +325,11 @@ let browser;
     const off = { focused: focusedNow, flying: isFlyingAlong(), pitch: Math.round(map.getPitch()), bearing: Math.round(map.getBearing()), hud: !!document.getElementById('fly-hud'), sat: !!map.getLayer('flyalong-sat'), terrain: !!map.terrain, elev: map.transform.elevation };
     clk.after = step(other());                                  // back to the game's own pace
     clearFlightSelection(); await w(300);
-    return { clk, taxi, on, off, rw, tko, ldg, wx, cams, drag, sun, tfc, liv, snd, sndOff: !faSnd.nodes, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
+    return { clk, taxi, on, off, flat, rw, tko, ldg, wx, cams, drag, sun, tfc, liv, snd, sndOff: !faSnd.nodes, attractGone: typeof startAttract === 'undefined' && !document.getElementById('attract-caption') }; });
   check('Fly along', 'Kameraet kommer ned bag flyet: 3D-fly, instrumenter, satellit, virkelig tid', fa.on.flying && fa.on.pitch > 80 && fa.on.hud && fa.on.sat && fa.on.panelHidden && fa.on.model && fa.on.realTime, JSON.stringify(fa));
   check('Fly along', '3D-terræn er slået til, og uden vejrdata er skyerne mærket "simuleret"', fa.on.terrain && fa.on.simClouds, JSON.stringify(fa.on));
+  check('Fly along', 'Selvtjek af jorden: virker terrænet, bliver det; tegnes jorden ikke (nogle telefoner), skiftes til fladt landskab og det står der', fa.flat.ok.bad === 0 && !fa.flat.ok.flat && fa.flat.ok.terrain
+    && fa.flat.broken.flat && !fa.flat.broken.terrain && fa.flat.broken.saved && /fladt landskab/.test(fa.flat.broken.note), JSON.stringify(fa.flat));
   check('Fly along', 'Turen går fra en bane i afgangslufthavnen til en bane i destinationen', fa.rw.dep && fa.rw.arr && fa.rw.start && fa.rw.end, JSON.stringify(fa.rw));
   check('Fly along', 'Starten: flyet står på banen med hjulene nede', fa.tko.ph === 'roll' && fa.tko.onRunwayElev && fa.tko.gear === 1 && /bane|runway/i.test(fa.tko.phase), JSON.stringify(fa.tko));
   check('Fly along', 'Landing: touchdown på banen med hjul og flaps ude', fa.ldg.ph === 'rollout' && fa.ldg.gear === 1 && fa.ldg.flap > 0.3 && fa.ldg.onElev && /Touchdown/.test(fa.ldg.call || ''), JSON.stringify(fa.ldg));

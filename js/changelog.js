@@ -12,6 +12,11 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-05.3',
+      da: { t: 'Rettet: hvid jord i Flyv med flyet', p: [
+          'På nogle telefoner blev jorden under flyet ikke tegnet, når 3D-terrænet var slået til – landskabet var helt hvidt, og bygningerne svævede. Flyv med flyet tjekker nu selv, om jorden bliver tegnet, og skifter ellers til <b>fladt landskab</b> (uden bjerge) og siger det. Valget huskes på enheden i en uge.'] },
+      en: { t: 'Fixed: white ground in Fly along', p: [
+          'On some phones the ground below the aircraft was not drawn when 3D terrain was on – the landscape was all white and the buildings floated. Fly along now checks by itself that the ground is drawn and otherwise switches to a <b>flat landscape</b> (no mountains) and says so. The choice is remembered on the device for a week.'] } },
     { id: '2026-12-05.2', img: 'img/news/2026-12-05-2.webp',
       da: { t: 'Flyene taxier ud fra gaten', p: [
           'Et nyt fly starter nu ved en <b>standplads</b> i afgangslufthavnen og <b>taxier ud til banen</b>, før det letter – både på kortet og i Flyv med flyet. På kortet viser en orange stiplet linje resten af taxivejen, og mærket viser fx "TAXI 22R".',
