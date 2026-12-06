@@ -784,6 +784,6 @@ void main() {
     function stats(key) { const m = buildMesh(key); return { verts: m.pos.length / 3, tris: m.idx.length / 3, L: m.S.L, span: m.S.span, gearDrop: m.gearDrop, cargoDoor: m.shade.cdoor[1] > 0, noseDoor: m.shade.ndoor !== 0 }; }
     // the puffs of one cloud cell (layer 0 low, 1 mid, 2 high), with a fixed cloud cover 0–100 % – for checking the cloud shapes
     function cloudCell(li, i, j, cover) { const L = LAYERS[li]; return cellClouds(L, li + 10, i, j, () => ({ [L.k]: cover })); }
-    return { init, render, clear, framing, gearDrop, bodyPoint, light, livery, LIVERIES, SHAPES, TYPES, shapeOf, modelKey, stats, cloudCell, TX,
+    return { init, render, clear, framing, gearDrop, bodyPoint, light, livery, LIVERIES, SHAPES, TYPES, shapeOf, modelKey, stats, cloudCell, TX, buildMesh,
         get canvas() { return canvas; }, get ok() { return !!gl; }, get shadow() { return lastShadow; } };
 })();

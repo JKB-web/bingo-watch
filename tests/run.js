@@ -364,6 +364,16 @@ let browser;
   check('3D-fly', `Alle ${mdl.n} flytyper har egen 3D-model i rigtig størrelse`, mdl.n >= 26 && !mdl.bad.length, JSON.stringify(mdl));
   check('3D-fly', 'Embraer med motorer under vingen, CRJ bagpå; 747 med pukkel (kort på fragtfly), A380 med to dæk; ikoner passer', mdl.ejet && mdl.crj && mdl.hump && mdl.a380 && mdl.icons && mdl.mapIcon, JSON.stringify(mdl));
   check('3D-fly', 'Fragtfly har fragt-bemaling uden vinduer, stor lastedør i siden og næsedør på 747F', mdl.cargo, JSON.stringify(mdl));
+  // the same aircraft as a glTF 2.0 asset (for the coming CesiumJS Fly along, see lab/cesium.html): valid buffers, size within 10 % (the wings are ~7 % too wide today – step 4 rebuilds the models), gear as its own node
+  const gltf = await pg.evaluate(() => {
+    const g = faGltf('narrow:A20N', FA3D.LIVERIES[1]), bin = atob(g.buffers[0].uri.split(',')[1]), A = g.accessors, n = A[0].count;
+    const views = g.bufferViews.every(v => v.byteOffset % 4 === 0 && v.byteOffset + v.byteLength <= g.buffers[0].byteLength);
+    const u8 = Uint8Array.from(bin, c => c.charCodeAt(0)), idx = [3, 4].map(i => new Uint16Array(u8.buffer, g.bufferViews[i].byteOffset, A[i].count));
+    return { v: g.asset.version, len: bin.length === g.buffers[0].byteLength, views, counts: A[1].count === n && A[2].count === n,
+      idxOk: idx.every(a => a.length > 0 && a.length % 3 === 0 && Math.max(...a) < n), span: +(A[0].max[0] - A[0].min[0]).toFixed(1), L: +(A[0].max[1] - A[0].min[1]).toFixed(1),
+      nodes: g.nodes.map(x => x.name).join(','), gearDrop: g.extras.gearDrop, tail: g.extras && Array.isArray(g.extras.cockpit) };
+  });
+  check('3D-fly', 'Flyet kan gemmes som glTF 2.0 (gyldige buffere, størrelse ±10 %, hjul som egen del)', gltf.v === '2.0' && gltf.len && gltf.views && gltf.counts && gltf.idxOk && Math.abs(gltf.span / 35.8 - 1) < 0.1 && Math.abs(gltf.L / 37.6 - 1) < 0.05 && gltf.nodes === 'airframe,gear' && gltf.gearDrop > 1 && gltf.tail, JSON.stringify(gltf));
   check('Fly along', 'Motorlyd kører, kan slås fra på flyets lyd-knap og følger appens lyd-knap (stopper ved afslut)', fa.snd.graph && fa.snd.on && fa.snd.icon === 'volume_up' && !fa.snd.mutedOn && fa.snd.mutedIcon === 'volume_off' && fa.snd.back && fa.snd.btnOff && fa.snd.btnOn && fa.sndOff, JSON.stringify(fa.snd));
   check('Fly along', 'Hele spillet går i medflyvningens tid (1×/16× virkelig tid) og normalt tempo igen bagefter', Math.abs(fa.clk.x1 / fa.clk.real - 1) < 0.01 && Math.abs(fa.clk.x16 / fa.clk.real - 16) < 0.1 && fa.clk.own && Math.abs(fa.clk.after - 1) < 0.01, JSON.stringify(fa.clk));
   check('Fly along', 'Efter landing taxier flyet ad taxiveje (OpenStreetMap, gemt svar) til en stand og parkerer', fa.taxi.osm.ref === 'B12' && !fa.taxi.osm.sim && fa.taxi.osm.endM < 5 && /Taxi til stand B12/.test(fa.taxi.osm.phase) && /OpenStreetMap/.test(fa.taxi.osm.note) && fa.taxi.osm.flap === 0 && fa.taxi.osm.gear === 1 && fa.taxi.osm.gs <= 16 && /Parkeret · stand B12/.test(fa.taxi.parked.phase) && fa.taxi.parked.gs <= 3, JSON.stringify(fa.taxi));

@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cesium-test</title>
+<!--
+  Bingo Watch – lab/cesium.html
+  Phone test for step 1 of moving Fly along to CesiumJS: can this device draw Cesium World Terrain, aerial imagery,
+  OSM 3D buildings and our aircraft (as glTF, js/fa-gltf.js) with sky, sun, haze and tone mapping – and how fast?
+  The flight is simulated (a scripted departure from Copenhagen 22R); nothing here is part of the game yet.
+  Positions are fed as timestamped telemetry samples ({ t, lat, lon, altFt, gsKt, hdg }) into a Cesium
+  SampledPositionProperty with Hermite interpolation, so real ADS-B tracks can be fed the same way later.
+-->
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Cesium.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Widgets/widgets.css">
+<script src="../js/runways-data.js"></script>
+<script src="../js/flyalong-3d.js"></script>
+<script src="../js/fa-gltf.js"></script>
+<style>
+  :root { --bg: rgba(12, 18, 28, 0.72); --fg: #eef3f8; --dim: #9fb0c2; --acc: #4cc3ff; --warn: #ffb547; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--fg); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #cz { position: fixed; inset: 0; }
+  .box { position: fixed; background: var(--bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 10px; padding: 8px 10px; }
+  #tag { top: max(10px, env(safe-area-inset-top)); left: 10px; font-size: 12px; color: var(--warn); }
+  #hud { top: max(10px, env(safe-area-inset-top)); right: 10px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; font-variant-numeric: tabular-nums; }
+  #hud b { color: var(--dim); font-weight: 500; font-size: 11px; letter-spacing: .03em; }
+  #hud .cs { grid-column: 1 / 3; font-weight: 700; }
+  #bar { left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #bar input[type=range] { flex: 1 1 140px; min-width: 120px; accent-color: var(--acc); }
+  button { background: rgba(255,255,255,0.1); color: var(--fg); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 6px 10px; font: inherit; min-height: 34px; cursor: pointer; }
+  button.on { background: var(--acc); color: #04121c; border-color: var(--acc); }
+  #info { top: 52px; left: 10px; width: min(360px, calc(100vw - 40px)); max-height: calc(100vh - 160px); overflow: auto; display: none; font-size: 12px; }
+  #info.open { display: block; }
+  #info pre { white-space: pre-wrap; margin: 6px 0; font: 11px/1.4 ui-monospace, Menlo, monospace; }
+  #info input { width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: var(--fg); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 6px; font: 12px ui-monospace, monospace; }
+  #info .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  #msg { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  @media (max-width: 600px) {
+    body { font-size: 12px; }
+    #tag { font-size: 10px; padding: 4px 7px; }
+    #hud { gap: 0 8px; padding: 5px 8px; max-width: 46vw; }
+    #tag { max-width: 40vw; }
+    #hud b { font-size: 9px; }
+    #bar { gap: 4px; padding: 6px; }
+    #bar button { padding: 4px 7px; min-height: 30px; }
+    #bar input[type=range] { order: -1; flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="cz"></div>
+<div id="tag" class="box">Testside · simuleret flyvning · Cesium</div>
+<div id="hud" class="box"><span class="cs" id="h-cs">BGW 101 (simuleret)</span>
+  <b>HØJDE</b><span id="h-alt">–</span><b>FART</b><span id="h-gs">–</span><b>KURS</b><span id="h-hdg">–</span>
+  <b>STIG/FALD</b><span id="h-vs">–</span><b>TIL MÅL</b><span id="h-dst">–</span><b>FPS</b><span id="h-fps">–</span></div>
+<div id="bar" class="box">
+  <button id="b-play">Pause</button>
+  <button data-x="1" class="on">1×</button><button data-x="5">5×</button><button data-x="10">10×</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Tidslinje">
+  <button data-cam="chase" class="on">Bag flyet</button><button data-cam="cockpit">Cockpit</button><button data-cam="orbit">Frit</button>
+  <button id="b-q">Kvalitet: –</button><button id="b-info">Info</button>
+</div>
+<div id="info" class="box">
+  <div><b>Rapport</b> – tryk "Kopiér" og send teksten til Claude.</div>
+  <pre id="rep"></pre>
+  <div class="row"><button id="b-copy">Kopiér rapport</button><button id="b-bld">3D-bygninger: til</button><button id="b-ter">Terræn: til</button></div>
+  <div class="row" style="align-items:center">Tid: <input id="tod" type="range" min="-12" max="12" step="0.25" value="0" style="flex:1"><span id="tod-l">nu</span></div>
+  <div>Egen Cesium ion-nøgle (valgfri, gemmes kun på denne enhed):</div>
+  <div class="row"><input id="tok" placeholder="eyJhbGciOi…" autocomplete="off"><button id="b-tok">Gem og genstart</button></div>
+</div>
+<div id="msg" class="box">Indlæser Cesium …</div>
+<script>
+'use strict';
+// ---------- small helpers ----------
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+const Q = new URLSearchParams(location.search);
+const R_E = 6371008.8, D2R = Math.PI / 180, FT = 0.3048, KT = 1852 / 3600;
+const wrap = a => ((a % 360) + 540) % 360 - 180;
+function dest(lat, lon, hdg, m) {
+    const d = m / R_E, h = hdg * D2R, p1 = lat * D2R, l1 = lon * D2R;
+    const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(h));
+    const l2 = l1 + Math.atan2(Math.sin(h) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+    return [p2 / D2R, l2 / D2R];
+}
+function bearing(a, b, c, d) { const p1 = a * D2R, p2 = c * D2R, dl = (d - b) * D2R; return (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / D2R + 360) % 360; }
+function hav(a, b, c, d) { const dp = (c - a) * D2R, dl = (d - b) * D2R, x = Math.sin(dp / 2) ** 2 + Math.cos(a * D2R) * Math.cos(c * D2R) * Math.sin(dl / 2) ** 2; return 2 * R_E * Math.asin(Math.sqrt(x)); }
+
+const report = { errors: [], terrain: '–', imagery: '–', buildings: '–', night: '–', model: '–', imgErr: 0, bldErr: 0 };
+window.addEventListener('error', e => report.errors.push(String(e.message || e)));
+window.addEventListener('unhandledrejection', e => report.errors.push('promise: ' + String(e.reason && e.reason.message || e.reason)));
+
+// ---------- simulated telemetry: a departure from Copenhagen (EKCH) runway 22R and a loop over the city and the Sound ----------
+// Same shape as an ADS-B track: { t (ISO UTC), lat, lon, altFt, gsKt, hdg }, one sample per second.
+function simulateTrack(start) {
+    const rw = RUNWAY_DB.EKCH.find(r => r[5] === '22R'), elevFt = rw[1];
+    const thr = [rw[6], rw[7]], hdg0 = bearing(rw[6], rw[7], rw[3], rw[4]);
+    let [lat, lon] = dest(thr[0], thr[1], hdg0, 60);
+    const s = { lat, lon, altFt: elevFt, kt: 0, hdg: hdg0, vs: 0 }, out = [];
+    const legs = [
+        { wait: 8 },
+        { roll: 150 },
+        { hdg: hdg0, alt: 2000, kt: 180, until: () => s.altFt >= 1500 },
+        { hdg: 320, alt: 3000, kt: 220, dur: 110 },
+        { hdg: 60, alt: 4500, kt: 240, dur: 110 },
+        { hdg: 160, alt: 6000, kt: 250, dur: 120 },
+        { hdg: 200, alt: 11000, kt: 290, dur: 180 }
+    ];
+    let t = 0;
+    const push = () => out.push({ t: new Date(start.getTime() + t * 1000).toISOString(), lat: s.lat, lon: s.lon, altFt: s.altFt, gsKt: s.kt, hdg: s.hdg, ground: s.altFt <= elevFt + 0.01 });
+    push();
+    for (const L of legs) {
+        let n = 0;
+        for (;;) {
+            if (L.wait) { if (n >= L.wait) break; }
+            else if (L.roll) { if (s.kt >= L.roll) break; s.kt = Math.min(L.roll, s.kt + 4.5); }
+            else {
+                if (L.until ? L.until() : n >= L.dur) break;
+                s.kt += Math.max(-1.5, Math.min(1.5, L.kt - s.kt));
+                const agl = s.altFt - elevFt;
+                if (agl > 400) { const d = wrap(L.hdg - s.hdg); s.hdg = (s.hdg + Math.max(-3, Math.min(3, d)) + 360) % 360; }
+                const want = Math.max(-1800, Math.min(2500, (L.alt - s.altFt) * 2));
+                s.vs += Math.max(-300, Math.min(300, want - s.vs));
+                s.altFt = Math.max(elevFt, s.altFt + s.vs / 60);
+            }
+            [s.lat, s.lon] = dest(s.lat, s.lon, s.hdg, s.kt * KT);
+            n++; t++; push();
+        }
+    }
+    return { samples: out, elevFt, thr };
+}
+
+// ---------- the scene ----------
+let nightLayer = null, viewer, scene, model, gl, track, offsetM = 0, gearDrop = 2.5, cockpit = [0, 15, 1.5], planeL = 38, tileset = null;
+const cam = { mode: 'chase', off: null, orbitH: 200 * D2R, orbitP: -12 * D2R, orbitR: 120 };
+const useTerrain = Q.get('terrain') !== '0' && store.get('bwCzTerrain') !== '0';
+const useBuildings = store.get('bwCzBld') !== '0';
+let quality = Q.get('q') || store.get('bwCzQ') || (matchMedia('(pointer: coarse)').matches ? 'low' : 'high'), qAuto = !Q.get('q') && !store.get('bwCzQ');
+
+async function main() {
+    const tok = Q.get('token') || store.get('bwIonToken');
+    if (tok) Cesium.Ion.defaultAccessToken = tok;
+    report.token = tok ? 'egen nøgle' : 'Cesiums prøvenøgle';
+
+    let terrainProvider;
+    if (useTerrain) {
+        try { terrainProvider = await Cesium.createWorldTerrainAsync({ requestWaterMask: true, requestVertexNormals: true }); report.terrain = 'Cesium World Terrain'; }
+        catch (e) { report.terrain = 'FEJL: ' + e.message; terrainProvider = new Cesium.EllipsoidTerrainProvider(); }
+    } else { terrainProvider = new Cesium.EllipsoidTerrainProvider(); report.terrain = 'slået fra (fladt)'; }
+
+    const base = Cesium.ImageryLayer.fromWorldImagery({ style: Cesium.IonWorldImageryStyle.AERIAL });
+    base.readyEvent.addEventListener(p => { report.imagery = 'Bing luftfoto (ion)'; p.errorEvent.addEventListener(() => report.imgErr++); });
+    base.errorEvent.addEventListener(e => { report.imagery = 'FEJL: ' + (e && e.message || e); });
+
+    viewer = new Cesium.Viewer('cz', {
+        terrainProvider, baseLayer: base, animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false,
+        sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false,
+        msaaSamples: quality === 'high' ? 4 : 1, requestRenderMode: false
+    });
+    scene = viewer.scene; gl = scene.context._gl;
+    scene.screenSpaceCameraController.enableInputs = false;      // our own cameras below
+
+    // night: city lights from NASA Black Marble (ion asset 3812), shown only on the dark side
+    // (faded in by the sun's elevation below – Cesium's own dayAlpha/nightAlpha blend turned the daytime ground white)
+    Cesium.IonImageryProvider.fromAssetId(3812).then(p => {
+        nightLayer = viewer.imageryLayers.addImageryProvider(p); nightLayer.show = false; nightLayer.contrast = 1.6; nightLayer.brightness = 0.85; nightLayer.gamma = 1.4; report.night = 'NASA Black Marble';
+    }).catch(e => { report.night = 'FEJL: ' + e.message; });
+
+    // sky, sun and haze
+    scene.globe.enableLighting = true;
+    scene.globe.dynamicAtmosphereLighting = true;
+    scene.globe.dynamicAtmosphereLightingFromSun = true;
+    scene.globe.showGroundAtmosphere = true;
+    scene.globe.depthTestAgainstTerrain = true;
+    scene.skyAtmosphere.show = true;
+    if (scene.moon) scene.moon.show = false;        // its texture often arrives late and it then shows as a black disc
+    scene.fog.enabled = true; scene.fog.density = 2.0e-4; scene.fog.minimumBrightness = 0.08;
+    if (scene.atmosphere && Cesium.DynamicAtmosphereLightingType) scene.atmosphere.dynamicLighting = Cesium.DynamicAtmosphereLightingType.SUNLIGHT;
+    scene.highDynamicRange = !!scene.highDynamicRangeSupported && Q.get('hdr') !== '0';
+    if (Cesium.Tonemapper && 'tonemapper' in scene.postProcessStages) scene.postProcessStages.tonemapper = Cesium.Tonemapper.ACES;
+
+    if (useBuildings) {
+        try { tileset = await Cesium.createOsmBuildingsAsync(); scene.primitives.add(tileset); report.buildings = 'Cesium OSM Buildings'; tileset.tileFailed.addEventListener(() => report.bldErr++); }
+        catch (e) { report.buildings = 'FEJL: ' + e.message; }
+    } else report.buildings = 'slået fra';
+
+    // the telemetry and the ground height at the runway (the terrain is ellipsoid height; altitudes are above sea level)
+    const start = new Date();                       // now: the real sun; ?h=11 starts at that UTC hour today instead
+    if (Q.get('h') !== null) start.setUTCHours(+Q.get('h'), 0, 0, 0);
+    track = simulateTrack(start);
+    try {
+        const c = await Cesium.sampleTerrainMostDetailed(terrainProvider, [Cesium.Cartographic.fromDegrees(track.thr[1], track.thr[0])]);
+        offsetM = (c[0].height || 0) - track.elevFt * FT;
+    } catch (e) { report.errors.push('terrænhøjde: ' + e.message); }
+
+    // our aircraft as glTF (A320neo, first livery)
+    const gltf = faGltf('narrow:A20N', FA3D.LIVERIES[4]);
+    gearDrop = gltf.extras.gearDrop; cockpit = gltf.extras.cockpit; planeL = gltf.extras.L;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(gltf)], { type: 'model/gltf+json' }));
+    try {
+        model = await Cesium.Model.fromGltfAsync({ url, upAxis: Cesium.Axis.Z, forwardAxis: Cesium.Axis.X, shadows: Cesium.ShadowMode.DISABLED });
+        scene.primitives.add(model); report.model = 'glTF fra js/fa-gltf.js';
+    } catch (e) { report.model = 'FEJL: ' + e.message; }
+
+    // positions: Hermite interpolation between the one-second samples
+    const t0 = Cesium.JulianDate.fromDate(start);
+    const pos = new Cesium.SampledPositionProperty();
+    pos.setInterpolationOptions({ interpolationDegree: 3, interpolationAlgorithm: Cesium.HermitePolynomialApproximation });
+    track.samples.forEach(q => pos.addSample(Cesium.JulianDate.fromIso8601(q.t), Cesium.Cartesian3.fromDegrees(q.lon, q.lat, q.altFt * FT + offsetM + gearDrop)));
+    track.pos = pos; track.t0 = t0; track.len = track.samples.length - 1;
+    const clock = viewer.clock;
+    clock.startTime = t0.clone(); clock.currentTime = t0.clone(); clock.stopTime = Cesium.JulianDate.addSeconds(t0, track.len, new Cesium.JulianDate());
+    clock.clockRange = Cesium.ClockRange.CLAMPED; clock.multiplier = 1; clock.shouldAnimate = true;
+
+    applyQuality();
+    scene.preRender.addEventListener(frame);
+    // keep Cesium's credits (required) and the HUD clear of the control bar
+    const fit = () => { const h = $('bar').offsetHeight; document.documentElement.style.setProperty('--barH', h + 'px'); const c = document.querySelector('.cesium-viewer-bottom'); if (c) c.style.setProperty('bottom', (h + 14) + 'px', 'important'); };
+    fit(); addEventListener('resize', fit);
+    scene.postRender.addEventListener(countFrame);
+    $('msg').remove();
+    wireUi();
+}
+
+// ---------- the aircraft's attitude from the telemetry (data untouched: heading, climb and turn rate give yaw, pitch, bank) ----------
+function sampleAt(sec) {
+    const S = track.samples, i = Math.max(0, Math.min(track.len - 1, Math.floor(sec))), f = Math.max(0, Math.min(1, sec - i)), a = S[i], b = S[i + 1];
+    return { altFt: a.altFt + (b.altFt - a.altFt) * f, gsKt: a.gsKt + (b.gsKt - a.gsKt) * f, hdg: (a.hdg + wrap(b.hdg - a.hdg) * f + 360) % 360, ground: a.ground && b.ground, vs: (b.altFt - a.altFt) * 60, lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
+}
+let att = { pitch: 0, bank: 0 };
+function attitude(sec, dt) {
+    const q = sampleAt(sec), qa = sampleAt(sec - 2), qb = sampleAt(sec + 2);
+    const turn = wrap(qb.hdg - qa.hdg) / 4 * D2R, v = Math.max(1, q.gsKt * KT);
+    const bank = q.ground ? 0 : Math.max(-30, Math.min(30, Math.atan(v * turn / 9.81) / D2R));
+    const gamma = Math.atan2(q.vs * FT / 60, v) / D2R, pitch = q.ground ? 0 : gamma + 2.5;
+    const k = 1 - Math.exp(-dt * 3);
+    att.pitch += (pitch - att.pitch) * k; att.bank += (bank - att.bank) * k;
+    return { q, hdg: q.hdg, pitch: att.pitch, bank: att.bank };
+}
+// right / forward / up of the aircraft in Earth-fixed coordinates
+function frameAt(P, hdg, pitch, bank) {
+    const enu = Cesium.Transforms.eastNorthUpToFixedFrame(P), E = Cesium.Matrix4.getColumn(enu, 0, new Cesium.Cartesian4()), N = Cesium.Matrix4.getColumn(enu, 1, new Cesium.Cartesian4()), U = Cesium.Matrix4.getColumn(enu, 2, new Cesium.Cartesian4());
+    const h = hdg * D2R, p = pitch * D2R, b = bank * D2R;
+    const f = [Math.sin(h) * Math.cos(p), Math.cos(h) * Math.cos(p), Math.sin(p)], r0 = [Math.cos(h), -Math.sin(h), 0];
+    const u0 = [r0[1] * f[2] - r0[2] * f[1], r0[2] * f[0] - r0[0] * f[2], r0[0] * f[1] - r0[1] * f[0]];
+    const r = r0.map((x, i) => x * Math.cos(b) - u0[i] * Math.sin(b)), u = u0.map((x, i) => x * Math.cos(b) + r0[i] * Math.sin(b));
+    const w = l => new Cesium.Cartesian3(E.x * l[0] + N.x * l[1] + U.x * l[2], E.y * l[0] + N.y * l[1] + U.y * l[2], E.z * l[0] + N.z * l[1] + U.z * l[2]);
+    return { R: w(r), F: w(f), U: w(u), Up: new Cesium.Cartesian3(U.x, U.y, U.z), E, N, enu };
+}
+// Sun elevation in degrees (NOAA approximation, good to a fraction of a degree)
+function sunElevation(date, lat, lon) {
+    const d = date.getTime() / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * D2R, q = 280.459 + 0.98564736 * d;
+    const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R, e = (23.439 - 0.00000036 * d) * D2R;
+    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+    const gmst = (18.697374558 + 24.06570982441908 * d) % 24, ha = ((gmst * 15 + lon) * D2R - ra);
+    return Math.asin(Math.sin(lat * D2R) * Math.sin(dec) + Math.cos(lat * D2R) * Math.cos(dec) * Math.cos(ha)) / D2R;
+}
+const add = (a, b, s) => new Cesium.Cartesian3(a.x + b.x * s, a.y + b.y * s, a.z + b.z * s);
+
+let lastWall = performance.now();
+function frame(sc, time) {
+    if (!track) return;
+    const now = performance.now(), dt = Math.min(0.1, (now - lastWall) / 1000); lastWall = now;
+    const sec = Cesium.JulianDate.secondsDifference(time, track.t0);
+    const P = track.pos.getValue(time); if (!P) return;
+    const a = attitude(sec, dt), Fr = frameAt(P, a.hdg, a.pitch, a.bank);
+    if (model) {
+        model.modelMatrix = Cesium.Matrix4.fromArray([Fr.R.x, Fr.R.y, Fr.R.z, 0, Fr.F.x, Fr.F.y, Fr.F.z, 0, Fr.U.x, Fr.U.y, Fr.U.z, 0, P.x, P.y, P.z, 1]);
+        model.show = cam.mode !== 'cockpit';
+        const g = model.ready && model.getNode && model.getNode('gear'); if (g) g.show = a.q.altFt - track.elevFt < 600 || sec < 60;
+    }
+    camera(P, a, Fr, dt);
+    hud(a.q, sec);
+    // light by the sun's elevation: city lights from civil dusk (sun 0° → −6°), a camera-like exposure and a dimmer
+    // sun on the aircraft at night (Cesium lights models with the full sun even when it is below the horizon)
+    const el = sunElevation(Cesium.JulianDate.toDate(time), a.q.lat, a.q.lon), dark = Math.max(0, Math.min(1, (4 - el) / 10));
+    if (nightLayer) { const al = Math.max(0, Math.min(1, -el / 6)); nightLayer.show = al > 0.01; nightLayer.alpha = al * 0.6; }   // ~500 m pixels: a warm glow
+    if ('exposure' in scene.postProcessStages) scene.postProcessStages.exposure = 1 - 0.55 * dark;
+    if (scene.light && 'intensity' in scene.light) scene.light.intensity = 2.0 * (1 - 0.9 * dark);
+    report.sun = el.toFixed(1) + '°';
+}
+
+// ---------- cameras: chase (damped), cockpit, free orbit; wider view at speed ----------
+function camera(P, a, Fr, dt) {
+    const c = scene.camera, fr = c.frustum;
+    if (cam.mode === 'orbit') {
+        c.lookAt(P, new Cesium.HeadingPitchRange(cam.orbitH, cam.orbitP, cam.orbitR));
+        fr.fov = 55 * D2R;
+        return;
+    }
+    c.lookAtTransform(Cesium.Matrix4.IDENTITY);
+    if (cam.mode === 'cockpit') {
+        const eye = add(add(add(P, Fr.R, cockpit[0]), Fr.F, cockpit[1]), Fr.U, cockpit[2] + 0.3);
+        c.position = eye; c.direction = Cesium.Cartesian3.normalize(add(Fr.F, Fr.U, -0.06), new Cesium.Cartesian3()); c.up = Fr.U.clone();
+        c.right = Cesium.Cartesian3.cross(c.direction, c.up, new Cesium.Cartesian3());
+        fr.fov = 68 * D2R;
+        return;
+    }
+    // chase: behind and above along the heading (not the bank), the offset follows with spring-like damping
+    const h = a.hdg * D2R, back = planeL * 1.55, up = planeL * 0.33;
+    const want = [-Math.sin(h) * back, -Math.cos(h) * back, up];
+    if (!cam.off) cam.off = want.slice();
+    const k = 1 - Math.exp(-dt * 2.2);
+    for (let i = 0; i < 3; i++) cam.off[i] += (want[i] - cam.off[i]) * k;
+    const o = cam.off, E = Fr.E, N = Fr.N, U = Fr.Up;
+    const eye = new Cesium.Cartesian3(P.x + E.x * o[0] + N.x * o[1] + U.x * o[2], P.y + E.y * o[0] + N.y * o[1] + U.y * o[2], P.z + E.z * o[0] + N.z * o[1] + U.z * o[2]);
+    const tgt = add(add(P, Fr.F, planeL * 0.5), U, planeL * 0.05);
+    c.position = eye;
+    c.direction = Cesium.Cartesian3.normalize(Cesium.Cartesian3.subtract(tgt, eye, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+    c.right = Cesium.Cartesian3.normalize(Cesium.Cartesian3.cross(c.direction, U, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+    c.up = Cesium.Cartesian3.cross(c.right, c.direction, new Cesium.Cartesian3());
+    const fovWant = (52 + Math.min(10, a.q.gsKt / 30)) * D2R;
+    fr.fov += (fovWant - fr.fov) * k;
+}
+
+// ---------- HUD ----------
+function hud(q, sec) {
+    const S = track.samples, end = S[S.length - 1], d = hav(q.lat, q.lon, end.lat, end.lon) / 1852, left = Math.max(0, track.len - sec);
+    $('h-alt').textContent = Math.round(q.altFt / 10) * 10 + ' ft';
+    $('h-gs').textContent = Math.round(q.gsKt) + ' kt';
+    $('h-hdg').textContent = String(Math.round(q.hdg) % 360).padStart(3, '0') + '°';
+    $('h-vs').textContent = (q.vs > 0 ? '+' : '') + Math.round(q.vs / 50) * 50 + ' fpm';
+    $('h-dst').textContent = d.toFixed(1) + ' NM · ' + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+    if (!scrubbing) $('scrub').value = Math.round(sec / track.len * 1000);
+}
+
+// ---------- quality: "high" on computers, "low" on phones; drops by itself when the frame rate is too low ----------
+const fps = { n: 0, t: performance.now(), v: 0, low: 0, hist: [] };
+function countFrame() {
+    fps.n++;
+    const now = performance.now();
+    if (now - fps.t < 1000) return;
+    fps.v = fps.n * 1000 / (now - fps.t); fps.n = 0; fps.t = now; fps.hist.push(Math.round(fps.v)); if (fps.hist.length > 30) fps.hist.shift();
+    $('h-fps').textContent = Math.round(fps.v);
+    if (qAuto && !document.hidden) {
+        fps.low = fps.v < (quality === 'high' ? 24 : 18) ? fps.low + 1 : 0;
+        if (fps.low >= 5) {
+            fps.low = 0;
+            if (quality === 'high') { quality = 'low'; applyQuality(); report.errors.push('auto: skiftede til Telefon-kvalitet (lav fps)'); }
+            else {
+                const floor = 1 / (window.devicePixelRatio || 1);
+                if (viewer.resolutionScale > floor + 0.01) { viewer.resolutionScale = Math.max(floor, viewer.resolutionScale * 0.8); report.errors.push('auto: opløsning ' + viewer.resolutionScale.toFixed(2)); }
+            }
+        }
+    }
+    if ($('info').classList.contains('open')) $('rep').textContent = reportText();
+}
+function applyQuality() {
+    const hi = quality === 'high', pp = scene.postProcessStages;
+    // resolution in device pixels per CSS pixel: up to 2 (high) or 1.5 (phone); the automatic step-down stops at 1
+    const dpr = window.devicePixelRatio || 1;
+    viewer.useBrowserRecommendedResolution = false;
+    viewer.resolutionScale = Math.min(hi ? 2 : 1.5, dpr) / dpr;
+    scene.msaaSamples = hi ? 4 : 1;
+    viewer.shadows = hi;
+    viewer.terrainShadows = hi ? Cesium.ShadowMode.RECEIVE_ONLY : Cesium.ShadowMode.DISABLED;
+    if (hi) { scene.shadowMap.softShadows = true; scene.shadowMap.maximumDistance = 3000; scene.shadowMap.darkness = 0.4; }
+    pp.bloom.enabled = hi && Q.get('bloom') === '1';   // whitened the sky near the horizon in tests: only on request for now
+    if (hi) { pp.bloom.uniforms.contrast = 119; pp.bloom.uniforms.brightness = -0.35; pp.bloom.uniforms.glowOnly = false; pp.bloom.uniforms.sigma = 2.2; }
+    pp.ambientOcclusion.enabled = hi && Q.get('ao') === '1';    // costly and noisy on terrain: only on request
+    pp.fxaa.enabled = !hi;
+    scene.globe.maximumScreenSpaceError = hi ? 1.5 : 3;
+    if (tileset) tileset.maximumScreenSpaceError = hi ? 8 : 24;
+    if (model) model.shadows = hi ? Cesium.ShadowMode.CAST_ONLY : Cesium.ShadowMode.DISABLED;   // on the ground, not on itself (shadow acne)
+    $('b-q').textContent = 'Kvalitet: ' + (hi ? 'Høj' : 'Telefon') + (qAuto ? ' (auto)' : '');
+}
+
+function glInfo() {
+    let r = '?';
+    try { const e = gl.getExtension('WEBGL_debug_renderer_info'); r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) {}
+    return r;
+}
+function reportText() {
+    const f = fps.hist.slice(-10), avg = f.length ? Math.round(f.reduce((a, b) => a + b, 0) / f.length) : 0;
+    return [
+        'Cesium ' + Cesium.VERSION + ' · ' + (scene.context.webgl2 ? 'WebGL2' : 'WebGL1') + ' · ' + report.token,
+        'GPU: ' + glInfo(),
+        'Skærm: ' + innerWidth + '×' + innerHeight + ' @' + (window.devicePixelRatio || 1) + ' · tegner ' + scene.canvas.width + '×' + scene.canvas.height,
+        'Kvalitet: ' + quality + (qAuto ? ' (auto)' : '') + ' · opløsning ' + viewer.resolutionScale + ' · HDR ' + (scene.highDynamicRange ? 'ja' : 'nej') + ' · skygger ' + (viewer.shadows ? 'ja' : 'nej'),
+        'FPS: ' + Math.round(fps.v) + ' (snit 10 s: ' + avg + ') · ' + f.join(' '),
+        'Terræn: ' + report.terrain + ' · fliser færdige: ' + (scene.globe.tilesLoaded ? 'ja' : 'nej'),
+        'Luftfoto: ' + report.imagery + (report.imgErr ? ' · fejl ' + report.imgErr : '') + ' · nat: ' + report.night,
+        '3D-bygninger: ' + report.buildings + (report.bldErr ? ' · fejl ' + report.bldErr : ''),
+        'Fly: ' + report.model + ' · sol ' + (report.sun || '–') + ' · eksponering ' + ('exposure' in scene.postProcessStages ? scene.postProcessStages.exposure.toFixed(2) : '–'),
+        'Browser: ' + navigator.userAgent,
+        'Fejl: ' + (report.errors.length ? report.errors.slice(-8).join(' | ') : 'ingen')
+    ].join('\n');
+}
+
+// ---------- controls ----------
+let scrubbing = false;
+function wireUi() {
+    const clock = viewer.clock;
+    $('b-play').onclick = () => { clock.shouldAnimate = !clock.shouldAnimate; $('b-play').textContent = clock.shouldAnimate ? 'Pause' : 'Afspil'; };
+    document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
+        clock.multiplier = +b.dataset.x; document.querySelectorAll('[data-x]').forEach(x => x.classList.toggle('on', x === b));
+    });
+    document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => {
+        cam.mode = b.dataset.cam; cam.off = null; document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('on', x === b));
+    });
+    const sc = $('scrub');
+    sc.oninput = () => { scrubbing = true; clock.currentTime = Cesium.JulianDate.addSeconds(track.t0, sc.value / 1000 * track.len, new Cesium.JulianDate()); cam.off = null; };
+    sc.onchange = () => { scrubbing = false; };
+    $('b-q').onclick = () => {
+        if (qAuto) { qAuto = false; } else quality = quality === 'high' ? 'low' : 'high';
+        store.set('bwCzQ', quality); applyQuality();
+    };
+    $('b-info').onclick = () => { $('info').classList.toggle('open'); $('rep').textContent = reportText(); };
+    $('b-copy').onclick = async () => {
+        const t = reportText();
+        try { await navigator.clipboard.writeText(t); $('b-copy').textContent = 'Kopieret ✓'; }
+        catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); $('b-copy').textContent = 'Kopieret ✓'; } catch (e2) {} ta.remove(); }
+    };
+    $('b-bld').textContent = '3D-bygninger: ' + (useBuildings ? 'til' : 'fra');
+    $('b-bld').onclick = () => { store.set('bwCzBld', useBuildings ? '0' : null); location.reload(); };
+    $('b-ter').textContent = 'Terræn: ' + (useTerrain ? 'til' : 'fra');
+    $('b-ter').onclick = () => { store.set('bwCzTerrain', useTerrain ? '0' : null); location.reload(); };
+    $('tok').value = store.get('bwIonToken') || '';
+    $('b-tok').onclick = () => { store.set('bwIonToken', $('tok').value.trim() || null); location.reload(); };
+    // time of day: shift the clock (and with it the sun) by up to ±12 hours
+    let shift = 0;
+    $('tod').oninput = () => {
+        const v = +$('tod').value, d = v - shift; shift = v;
+        ['startTime', 'stopTime', 'currentTime'].forEach(k => clock[k] = Cesium.JulianDate.addHours(clock[k], d, new Cesium.JulianDate()));
+        track.t0 = Cesium.JulianDate.addHours(track.t0, d, new Cesium.JulianDate());
+        const pos = new Cesium.SampledPositionProperty();
+        pos.setInterpolationOptions({ interpolationDegree: 3, interpolationAlgorithm: Cesium.HermitePolynomialApproximation });
+        track.samples.forEach((q, i) => pos.addSample(Cesium.JulianDate.addSeconds(track.t0, i, new Cesium.JulianDate()), Cesium.Cartesian3.fromDegrees(q.lon, q.lat, q.altFt * FT + offsetM + gearDrop)));
+        track.pos = pos;
+        $('tod-l').textContent = v === 0 ? 'nu' : (v > 0 ? '+' : '') + v + ' t';
+    };
+    // free camera: drag to turn around the aircraft, wheel or two fingers to zoom
+    const pts = new Map(); let pinch = 0;
+    const cv = scene.canvas;
+    cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointerup', e => { pts.delete(e.pointerId); pinch = 0; });
+    cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; });
+    cv.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (cam.mode !== 'orbit') return;
+        if (pts.size === 2) {
+            const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+            if (pinch) cam.orbitR = Math.max(planeL * 0.8, Math.min(20000, cam.orbitR * pinch / d));
+            pinch = d; return;
+        }
+        cam.orbitH += (e.clientX - prev[0]) * 0.006;
+        cam.orbitP = Math.max(-89 * D2R, Math.min(10 * D2R, cam.orbitP - (e.clientY - prev[1]) * 0.005));
+    });
+    cv.addEventListener('wheel', e => { if (cam.mode === 'orbit') { e.preventDefault(); cam.orbitR = Math.max(planeL * 0.8, Math.min(20000, cam.orbitR * Math.exp(e.deltaY * 0.001))); } }, { passive: false });
+}
+
+window.czTest = { get report() { return reportText(); }, get fps() { return fps.v; }, get ready() { return !!(track && model); }, get viewer() { return viewer; }, get model() { return model; }, cam, applyQuality, setQuality(q) { quality = q; qAuto = false; applyQuality(); } };
+if (typeof Cesium === 'undefined') $('msg').textContent = 'Cesium kunne ikke hentes (ingen forbindelse til cdn.jsdelivr.net).';
+else main().catch(e => { report.errors.push(String(e && e.message || e)); $('msg').textContent = 'Fejl: ' + (e && e.message || e); });
+</script>
+</body>
+</html>
