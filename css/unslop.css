@@ -106,7 +106,6 @@ body { letter-spacing: 0; }
 .ops-right-toolbar, .coord-pill, #hud-stats, #track-pill, #toast, .carto-osm-badge, .fab-btn,
 .display-container, .flight-detail-card { border-radius: var(--r-md); }
 .right-tool-btn[data-tip]:hover::before { border-radius: var(--r-sm); }
-.flight-table tbody tr.flight-row.expanded td:first-child { border-left-color: var(--accent); }
 
 /* ---------- 9. Motion ---------- */
 .lang-btn { transition: background-color 0.15s var(--ease), color 0.15s var(--ease); }
@@ -192,17 +191,39 @@ button.ff-chip.ff-ap:hover { border-color: var(--accent); color: var(--accent); 
 .ff-divert:hover { border-color: var(--accent); color: var(--accent); }
 .ff-diverted { font-style: normal; color: #b45309; font-weight: 500; }
 .divert-tag { margin-left: 3px; color: #b45309; font-weight: 700; }
-.ff-acars:empty { display: none; }
-.acars-box { margin: 8px 0; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.06); }
-.acars-box.sent { border-style: dashed; }
-.acars-title { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
-.acars-title .material-icons-outlined { font-size: 18px; color: var(--accent); }
-.acars-msg { margin: 6px 0 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.02em; }
-.acars-sub { font-size: 11.5px; color: var(--text-muted); }
-.acars-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-.acars-btns button { font: inherit; font-size: 12.5px; font-weight: 500; padding: 6px 12px; border-radius: var(--r-sm); cursor: pointer; border: 1px solid var(--hairline); background: transparent; color: inherit; }
-.acars-btns .acars-yes { background: var(--accent); color: #fff; border-color: transparent; }
-[data-theme="dark"] .acars-btns .acars-yes { background: #e9ecf1; color: #0c0d10; }
+.acars-card { margin: 8px 0; border-radius: var(--r-md); border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.06); }
+.acars-card .aw-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 9px 12px; font: inherit; font-size: 13px; background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left; }
+.acars-card .aw-head .material-icons-outlined { font-size: 18px; color: var(--accent); }
+.acars-card .aw-last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--text-muted); }
+.acars-card .aw-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; flex: none; }
+.acars-card.unread .aw-dot { display: block; }
+.acars-card .aw-chev { transition: transform 0.2s var(--ease); }
+.acars-card.open .aw-chev { transform: rotate(180deg); }
+.acars-card .acars-win { display: none; flex-direction: column; gap: 8px; padding: 0 12px 10px; }
+.acars-card.open .acars-win { display: flex; }
+.acars-card .aw-log { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.acars-card .aw-empty, .acars-card .aw-note, .acars-card .aw-wait { font-size: 11.5px; color: var(--text-muted); }
+.acars-card .acars-line { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 12px; line-height: 1.35; padding: 6px 8px; border-radius: var(--r-sm); background: rgba(127,127,127,0.09); margin-right: 22px; }
+.acars-card .acars-line.up { background: rgba(var(--accent-rgb), 0.14); margin: 0 0 0 22px; }
+.acars-card .aw-quick, .acars-card .aw-div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.acars-card .aw-div:empty { display: none; }
+.acars-card .aw-quick button, .acars-card .aw-div button { display: flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; padding: 5px 9px; border-radius: var(--r-sm);
+    border: 1px solid var(--hairline); background: transparent; color: inherit; cursor: pointer; }
+.acars-card .aw-quick .material-icons-outlined, .acars-card .aw-div .material-icons-outlined { font-size: 15px; }
+.acars-card .aw-div button.yes { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+[data-theme="dark"] .acars-card .aw-div button.yes { background: #e9ecf1; color: #0c0d10; }
+.aw-confirm { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.aw-confirm b { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.aw-confirm small { font-size: 11.5px; opacity: 0.8; }
+.aw-confirm .aw-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.acars-card .aw-send { display: flex; gap: 6px; }
+.acars-card .aw-send input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid var(--hairline);
+    background: var(--surface-2); color: inherit; text-transform: uppercase; }
+.acars-card .aw-send input::placeholder { color: var(--text-muted); text-transform: none; }
+.acars-card .aw-send button { display: flex; align-items: center; padding: 0 10px; border-radius: var(--r-sm); border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+[data-theme="dark"] .acars-card .aw-send button { background: #e9ecf1; color: #0c0d10; }
+.aw-landed .aw-quick, .aw-landed .aw-send { display: none !important; }
+@media (max-width: 768px) { .acars-card .aw-log { max-height: 24vh; } .acars-card .aw-note { display: none; } }
 
 /* cabin / cargo card in the flight panel */
 .pl-card .ff-title { display: flex; align-items: center; justify-content: space-between; }
@@ -362,27 +383,26 @@ body:not(.fly-along) #fly-mist { display: none; }
 #fly-hud.acars-open .fh-acars { display: flex; }
 #fly-hud .fa-head { display: flex; align-items: center; gap: 8px; } #fly-hud .fa-head b { font-size: 13px; } #fly-hud .fa-head small { flex: 1; text-transform: none; letter-spacing: 0; }
 #fly-hud .fa-x { border: 0; background: transparent; color: #fff; cursor: pointer; padding: 2px; display: flex; } #fly-hud .fa-x .material-icons-outlined { font-size: 18px; }
-#fly-hud .fa-log { flex: 1; min-height: 70px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
-#fly-hud .fa-empty { font-size: 12px; opacity: 0.7; }
-#fly-hud .acars-line, .acars-log .acars-line { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 12px; line-height: 1.35; }
+#fly-hud .aw-log { flex: 1; min-height: 70px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+#fly-hud .aw-empty { font-size: 12px; opacity: 0.7; }
+#fly-hud .acars-line { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 12px; line-height: 1.35; }
 #fly-hud .acars-line { padding: 6px 8px; border-radius: var(--r-sm); background: rgba(255,255,255,0.07); }
 #fly-hud .acars-line.up { background: rgba(125, 211, 252, 0.12); }
 .acars-line .acars-t { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; opacity: 0.7; }
 .acars-line .acars-x { font-family: 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.02em; word-break: break-word; flex: 1 1 100%; }
 .acars-line em { font-style: normal; font-size: 10px; opacity: 0.65; }
-.acars-log .acars-line { padding: 4px 0; border-top: 1px solid var(--hairline); } .acars-log .acars-line:first-of-type { border-top: 0; }
-#fly-hud .fa-quick, #fly-hud .fa-div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-#fly-hud .fa-div:empty { display: none; }
-#fly-hud .fa-quick button, #fly-hud .fa-div button { display: flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; padding: 5px 9px; border-radius: var(--r-sm);
+#fly-hud .aw-quick, #fly-hud .aw-div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#fly-hud .aw-div:empty { display: none; }
+#fly-hud .aw-quick button, #fly-hud .aw-div button { display: flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; padding: 5px 9px; border-radius: var(--r-sm);
     border: 1px solid rgba(255,255,255,0.3); background: transparent; color: #fff; cursor: pointer; }
-#fly-hud .fa-quick .material-icons-outlined, #fly-hud .fa-div .material-icons-outlined { font-size: 15px; }
-#fly-hud .fa-div button.yes { background: #f59e0b; border-color: transparent; color: #111; font-weight: 600; }
-#fly-hud .fa-div span { font-size: 12px; } #fly-hud .fa-wait { opacity: 0.8; }
-#fly-hud .fa-send { display: flex; gap: 6px; }
-#fly-hud .fa-send input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid rgba(255,255,255,0.3);
+#fly-hud .aw-quick .material-icons-outlined, #fly-hud .aw-div .material-icons-outlined { font-size: 15px; }
+#fly-hud .aw-div button.yes { background: #f59e0b; border-color: transparent; color: #111; font-weight: 600; }
+#fly-hud .aw-div span, #fly-hud .aw-div small { font-size: 12px; } #fly-hud .aw-wait { opacity: 0.8; }
+#fly-hud .aw-send { display: flex; gap: 6px; }
+#fly-hud .aw-send input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid rgba(255,255,255,0.3);
     background: rgba(255,255,255,0.08); color: #fff; text-transform: uppercase; }
-#fly-hud .fa-send input::placeholder { color: rgba(255,255,255,0.55); text-transform: none; }
-#fly-hud .fa-send button { display: flex; align-items: center; padding: 0 10px; border-radius: var(--r-sm); border: 0; background: #7dd3fc; color: #0b1220; cursor: pointer; }
+#fly-hud .aw-send input::placeholder { color: rgba(255,255,255,0.55); text-transform: none; }
+#fly-hud .aw-send button { display: flex; align-items: center; padding: 0 10px; border-radius: var(--r-sm); border: 0; background: #7dd3fc; color: #0b1220; cursor: pointer; }
 #fly-hud .fh-tfc > div { position: absolute; left: 0; top: 0; margin: -30px 0 0 0; padding: 2px 7px; font: 500 11px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap;
     background: rgba(12, 18, 28, 0.6); border-radius: 4px; translate: -50% 0; }
 #fly-hud .fh-tfc > div::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 14px; background: rgba(255,255,255,0.6); }

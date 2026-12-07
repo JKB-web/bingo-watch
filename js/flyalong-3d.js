@@ -124,12 +124,13 @@ const FA3D = (() => {
 
         // --- fuselage: tail cone rises, rounded nose; 747 hump and A380 upper deck raise the top half ---
         const L = S.L, R = S.R, NR = 28, fus = [], ts = [];
-        const [noseF, noseP] = S.nose || [0.14, 2.2];
+        const [noseF, noseP] = S.nose || [0.14, 2.2], NOSE_DROOP = S.prop ? 0.3 : 0.36;
         for (let i = 0; i <= 40; i++) { const u = i / 40; ts.push(u < 0.5 ? 0.5 * Math.pow(u * 2, 1.25) : 1 - 0.5 * Math.pow((1 - u) * 2, 1.6)); }
         const bodyAt = t => {               // t: 0 = tail, 1 = nose
             let r = R, zc = 0, top = 1;
             if (t < 0.24) { const s = t / 0.24, e = s * s * (3 - 2 * s); r = R * (0.16 + 0.84 * e); zc = R * 0.62 * (1 - e); }
-            if (t > 1 - noseF) { const s = (t - 1 + noseF) / noseF; r = R * Math.sqrt(Math.max(0, 1 - Math.pow(s, noseP))); zc = -R * 0.18 * s * s; }
+            // nose: the underside stays fairly flat while the top slopes down to a radome below the centre line (a real airliner nose)
+            if (t > 1 - noseF) { const s = (t - 1 + noseF) / noseF; r = R * Math.sqrt(Math.max(0, 1 - Math.pow(s, noseP))); zc = -(R - r) * NOSE_DROOP; }
             if (S.hump) top = 1 + 0.42 * sm(1 - S.hump - 0.07, 1 - S.hump, t) * (1 - 0.85 * sm(0.94, 1, t));
             if (S.deck2) top = 1 + 0.3 * sm(0.05, 0.3, t) * (1 - 0.6 * sm(0.92, 1, t));
             return { r: Math.max(r, 0.02), zc, top };
@@ -155,7 +156,9 @@ const FA3D = (() => {
         const half = S.span / 2, wz = R * S.wz, x0 = R * 0.7, tanS = Math.tan(S.sweep * Math.PI / 180), tanD = Math.tan(S.dih * Math.PI / 180);
         const yRootLE = L * (S.prop ? 0.1 : 0.06) + S.root * 0.5;
         const tipK = S.tipKind || (S.winglet ? 'blended' : 'none'), raked = tipK === 'raked';
-        const wingEnd = raked ? half - S.span * 0.035 : half;          // raked tips add the last few metres
+        // the wing stops short by whatever the tip adds outward, so the overall span matches the real type
+        const tipOut = { sharklet: 0.5, winglet: 0.26, blended: 0.32, split: 0.32 }[tipK] * (S.winglet || 0) || (tipK === 'fence' ? 0.12 : 0);
+        const wingEnd = raked ? half - S.span * 0.035 : half - tipOut;   // raked tips add the last few metres
         const wingSec = s => { const x = x0 + s * (wingEnd - x0); return { x, le: yRootLE - (x - x0) * tanS, z: wz + (x - x0) * tanD, c: S.root + (S.tip - S.root) * Math.pow(s, 0.85), tc: 0.13 - 0.04 * s }; };
         const wt = wingSec(1), h = S.winglet || 0, deg = Math.PI / 180;
         let tipPt = [wt.x + 0.3, wt.le - wt.c * 0.5, wt.z];
@@ -286,7 +289,14 @@ const FA3D = (() => {
         for (let i = 0; i < nrm.length; i += 3) { const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1; nrm[i] /= l; nrm[i + 1] /= l; nrm[i + 2] /= l; }
         // where the shader paints doors, windows, the windscreen and the titles (metres along the body, angle around it)
         const ck = bodyAt(1 - noseF * 0.5), upper = S.hump || S.deck2, cd = CARGO_DOOR[S.code.replace(/F$/, '')];
-        const wsY1 = -L / 2 + (1 - noseF + Math.pow(1 - 0.8 * 0.8, 1 / noseP) * noseF) * L;    // the windscreen ends where the nose has narrowed to 80 %
+        // Cockpit windows: a horizontal band (sill and top heights) cut out of the nose. Where the band crosses the sloping top of the nose it
+        // gives the forward-facing windscreen; on the sides it gives the side windows. The A-pillar sits at a fixed angle around the nose.
+        const zTopMax = R * 1.04 * bodyAt(1 - noseF).top;
+        const [wsSill, wsTop] = S.hump ? [zTopMax - R * 0.72, zTopMax - R * 0.36] : S.deck2 ? [R * 0.4, R * 0.74] : [R * 0.3, R * 0.64];
+        const aPil = S.hump ? 0.6 : S.deck2 ? 0.8 : 0.76;
+        const zAt = (t, a) => { const b = bodyAt(t), c = Math.cos(a); return b.zc + c * b.r * 1.04 * (c > 0 ? b.top : 1); };
+        const yWhere = (a, z) => { for (let i = 0; i <= 400; i++) { const t = 1 - i / 400 * noseF * 1.2; if (zAt(t, a) >= z) return -L / 2 + t * L; } return L / 2 - L * noseF; };
+        const yPilSill = yWhere(aPil, wsSill), yPilTop = yWhere(aPil, wsTop), wsLen = Math.min(R * 1.0, L * noseF * 0.7);
         const yFront = L / 2 - L * noseF - 1.4, yRear = -L / 2 + L * 0.19;
         const nDoors = S.doors || (L < 26 ? 1 : cat === 'quad' ? 5 : cat === 'wide' ? 4 : 2), doorA = Math.min(0.62, 0.95 / R);
         const deckY0 = S.hump ? L / 2 - L * S.hump + 1.5 : -L * 0.33, deckY1 = S.hump ? L / 2 - L * noseF - 1.5 : L * 0.36;
@@ -296,7 +306,9 @@ const FA3D = (() => {
             deck: upper ? [deckY0, deckY1, S.deck2 ? 0.98 : 0.74, 1] : [0, 0, 0, 0],
             title: S.deck2 ? [titleY0, titleY1, 0.42, 0.78] : [titleY0, titleY1, 0.56, 1.08],
             doors: [yFront, yRear, nDoors, R > 2.5 ? 0.55 : 0.48], doorA: [S.deck2 ? 1.42 : 1.32, doorA],
-            ws: [wsY1 - R * 0.95, wsY1, S.hump ? 0.4 : S.deck2 ? 0.86 : 0.64, S.hump ? 0.72 : S.deck2 ? 1.12 : 0.98],
+            // [rear end of the side windows, divider between the two side windows, sill height, top height],
+            // [y of the A-pillar at the top edge, A-pillar angle, how much the top edge drops towards the rear (m per m), frame width (m)]
+            ws: [yPilSill - wsLen, yPilSill - wsLen * 0.48, wsSill, wsTop], ws2: [yPilTop, aPil, 0.22, Math.max(0.05, R * 0.03)],
             // freighter: [door centre y, half width, centre angle (negative = left side), half height as angle], nose-door seam y (0 = none)
             cdoor: cd ? [L / 2 - cd[0] * L, cd[1] / 2, -1.25, 1.45 / R] : [0, 0, 0, 0], ndoor: cd && cd[2] ? L / 2 - L * noseF * 0.55 : 0
         };
@@ -334,8 +346,9 @@ varying vec3 vN; varying vec3 vAux; varying vec3 vP; varying vec3 vW;
 uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uEye; uniform vec3 uSky; uniform vec3 uGround; uniform float uL; uniform float uR; uniform float uDim;
 uniform vec3 uBody; uniform vec3 uBelly; uniform vec3 uTail; uniform vec3 uTail2; uniform vec3 uCheat; uniform vec3 uEng; uniform vec3 uTitle;
 uniform float uStyle; uniform float uFinStyle; uniform vec4 uFin; uniform float uWin; uniform float uText; uniform sampler2D uTexT;
-uniform vec4 uWinP; uniform vec4 uDeck; uniform vec4 uTitleB; uniform vec4 uDoors; uniform vec2 uDoorA; uniform vec4 uWS; uniform vec4 uCDoor; uniform float uNDoor;
+uniform vec4 uWinP; uniform vec4 uDeck; uniform vec4 uTitleB; uniform vec4 uDoors; uniform vec2 uDoorA; uniform vec4 uWS; uniform vec4 uWS2; uniform vec4 uCDoor; uniform float uNDoor;
 uniform float uShadowA;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   if (uShadowA > 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, uShadowA); return; }   // the aircraft's shadow on the ground
   int part = int(vAux.x + 0.5);
@@ -371,10 +384,17 @@ void main() {
     float side = abs(aa - uWinP.w), wf = fract(y / uWinP.x);
     if (!door && uWin > 0.5 && side < uWinP.z && y > -uL * 0.33 && y < uDoors.x - uDoors.w - 0.15 && wf < uWinP.y) { base = vec3(0.06, 0.08, 0.11); spec = 0.9; }
     if (uWin > 0.5 && uDeck.w > 0.5 && abs(aa - uDeck.z) < uWinP.z * 0.9 && y > uDeck.x && y < uDeck.y && wf < uWinP.y) { base = vec3(0.06, 0.08, 0.11); spec = 0.9; }
-    if (y > uWS.x && y < uWS.y) {                    // cockpit: windscreen in front, two side windows; the front pane reaches higher
-      float u = (y - uWS.x) / (uWS.y - uWS.x), lo = uWS.z - (u > 0.66 ? 0.22 * (u - 0.66) / 0.34 : 0.0), hi = uWS.w - u * 0.08;
-      bool post = abs(u - 0.33) < 0.035 || abs(u - 0.66) < 0.035 || u < 0.03 || u > 0.985;
-      if (aa > lo && aa < hi && !post) { base = mix(vec3(0.03, 0.04, 0.06), vec3(0.12, 0.16, 0.22), (aa - lo) / max(0.01, hi - lo)); spec = 1.0; }
+    if (y > uWS.x - 0.2 && vP.z > uWS.z - 0.2) {      // cockpit: a band cut out of the nose; two windscreen panes in front, two side windows
+      float fw = uWS2.w, zt = uWS.w - uWS2.z * max(0.0, uWS2.x - y);           // the top edge drops a little over the side windows
+      float dz = min(vP.z - uWS.z, zt - vP.z), dy = y - uWS.x;                     // distance inside the band (m)
+      float dp = (aa - uWS2.y) * uR, ds = abs(y - uWS.y), dc = abs(vP.x);          // from the A-pillar, the side-window divider, the centre post
+      float inner = min(dz, dy);
+      if (aa < uWS2.y) inner = min(dz, min(-dp, dc));                              // windscreen pane: bounded by the A-pillar and the centre post
+      else inner = min(inner, min(dp, ds));                                        // side window: A-pillar in front, divider in the middle
+      if (inner > fw * 0.5) {
+        float g = clamp((vP.z - uWS.z) / max(0.1, uWS.w - uWS.z), 0.0, 1.0);
+        base = mix(vec3(0.025, 0.03, 0.045), vec3(0.10, 0.13, 0.18), g); spec = 1.0;
+      } else if (inner > -fw * 0.5) base *= 0.5;                                  // rubber seal and frame around each pane
     }
     if (uText > 0.5 && aa > uTitleB.z && aa < uTitleB.w) {    // titles (front) and registration (rear); mirrored so both sides read correctly
       float v = (aa - uTitleB.z) / (uTitleB.w - uTitleB.z), y0 = uTitleB.x, y1 = uTitleB.y, r0 = -uL * 0.39, r1 = -uL * 0.27;
@@ -383,9 +403,21 @@ void main() {
     }
     // panel seams: frames around the fuselage and a lap joint along it (very faint, like a real skin)
     if (abs(fract(y / 2.55) - 0.5) > 0.493 || abs(aa - 1.05) < 0.006) base *= 0.94;
+    // skin: every sheet reflects a little differently (a real airframe is never one even colour)
+    float pv = hash(vec2(floor(y / 2.55), floor(vP.z / (uR * 0.55)) + (vP.x < 0.0 ? 17.0 : 0.0)));
+    base *= 0.975 + 0.05 * pv; spec *= 0.8 + 0.4 * pv;
+    // the belly behind the wing collects a grey film, streaked backwards by the airflow; the tail cone gets APU soot
+    float grime = smoothstep(-uR * 0.45, -uR * 0.95, vP.z) * smoothstep(uL * 0.12, -uL * 0.02, y) * smoothstep(-uL * 0.48, -uL * 0.22, y);
+    grime *= 0.55 + 0.45 * hash(vec2(floor(vP.x / 0.22), 5.0));
+    grime += smoothstep(-uL * 0.44, -uL * 0.5, y) * 0.7;
+    base = mix(base, base * vec3(0.74, 0.73, 0.71), grime * 0.55); spec *= 1.0 - grime * 0.5;
   } else if (part == 1) {                           // wing: slat line, spoiler panels and the aileron on the upper surface
     base = vec3(0.80, 0.82, 0.85); spec = 0.55;
     float u = vAux.y, sp = vAux.z;
+    if (u < 0.045 && abs(sp) > 0.03) { base = vec3(0.70, 0.72, 0.75); spec = 1.1; }   // bare metal leading edge (slats, de-icing strip)
+    if (sp < 0.0) base *= 0.94;                                                       // underside: a shade darker, less polished
+    float wv = hash(vec2(floor(abs(sp) * 14.0), floor(u * 5.0) + (vP.x < 0.0 ? 9.0 : 0.0)));
+    base *= 0.988 + 0.02 * wv; spec *= 0.85 + 0.3 * wv;                               // panels
     if (sp > 0.0 && sp < 1.0) {
       if (sp < 0.96 && abs(u - 0.12) < 0.006) base *= 0.84;
       if (sp > 0.1 && sp < 0.62 && (abs(u - 0.7) < 0.006 || (u > 0.7 && fract(sp * 10.0) < 0.05))) base *= 0.8;
@@ -622,7 +654,7 @@ void main() {
         gl.uniform4fv(progM.loc('uFin'), [m.fin.y, m.fin.z, m.fin.h, m.fin.c]);
         const sh = m.shade;
         gl.uniform4fv(progM.loc('uWinP'), sh.winP); gl.uniform4fv(progM.loc('uDeck'), sh.deck); gl.uniform4fv(progM.loc('uTitleB'), sh.title);
-        gl.uniform4fv(progM.loc('uDoors'), Lv.cargo ? [sh.doors[0], sh.doors[1], 1, sh.doors[3]] : sh.doors); gl.uniform2fv(progM.loc('uDoorA'), sh.doorA); gl.uniform4fv(progM.loc('uWS'), sh.ws); gl.uniform4fv(progM.loc('uCDoor'), sh.cdoor); gl.uniform1f(progM.loc('uNDoor'), sh.ndoor);
+        gl.uniform4fv(progM.loc('uDoors'), Lv.cargo ? [sh.doors[0], sh.doors[1], 1, sh.doors[3]] : sh.doors); gl.uniform2fv(progM.loc('uDoorA'), sh.doorA); gl.uniform4fv(progM.loc('uWS'), sh.ws); gl.uniform4fv(progM.loc('uWS2'), sh.ws2); gl.uniform4fv(progM.loc('uCDoor'), sh.cdoor); gl.uniform1f(progM.loc('uNDoor'), sh.ndoor);
         setLivery(Lv, text);
         gl.uniform1f(progM.loc('uGear'), gear); gl.uniform1f(progM.loc('uFlap'), flap); gl.uniform1f(progM.loc('uFlapExt'), flapExt);
         gl.uniform1f(progM.loc('uShadowA'), shadowA || 0);
@@ -711,9 +743,11 @@ void main() {
         const glowK = 1 + night * 0.9;
         const lights = (mm, mat, scale, own) => {
             const L = (p, size, c, a) => { const q = M4.apply(mat, p); spr.push([q[0], q[1], q[2], size * scale * glowK, ...c, a, TX.glow, sd(q)]); };
-            L(mm.tips.r, 1.6, [0.2, 1, 0.35], 1); L(mm.tips.l, 1.6, [1, 0.15, 0.12], 1); L(mm.tail, 1.3, [1, 1, 1], 0.9);
-            if (blink(1.2, 0.08, own ? 0 : 0.37)) { L(mm.tips.r, 4.2, [1, 1, 1], 1); L(mm.tips.l, 4.2, [1, 1, 1], 1); }
-            if (blink(1.0, 0.15, own ? 0.5 : 0.11)) { L(mm.top, 2.6, [1, 0.12, 0.08], 1); L(mm.belly, 2.6, [1, 0.12, 0.08], 1); }
+            // in daylight the position lights are small points and the strobes short sharp flashes, not big halos
+            const nav = 0.3 + 0.7 * night, flash = 0.45 + 0.55 * night;
+            L(mm.tips.r, 1.6 * nav, [0.2, 1, 0.35], 1); L(mm.tips.l, 1.6 * nav, [1, 0.15, 0.12], 1); L(mm.tail, 1.3 * nav, [1, 1, 1], 0.9);
+            if (blink(1.2, 0.08, own ? 0 : 0.37)) { L(mm.tips.r, 4.2 * flash, [1, 1, 1], 1); L(mm.tips.l, 4.2 * flash, [1, 1, 1], 1); }
+            if (blink(1.0, 0.15, own ? 0.5 : 0.11)) { L(mm.top, 2.6 * flash, [1, 0.12, 0.08], 1); L(mm.belly, 2.6 * flash, [1, 0.12, 0.08], 1); }
             return L;
         };
         if (!st.noModel) {
@@ -781,7 +815,13 @@ void main() {
         return M4.apply(M4.mul(M4.rotZ(-relYaw), M4.mul(M4.rotX(pitch), M4.rotY(bank))), pt);
     }
     // size of a model (vertices must stay below 65536: the index buffer is 16-bit)
-    function stats(key) { const m = buildMesh(key); return { verts: m.pos.length / 3, tris: m.idx.length / 3, L: m.S.L, span: m.S.span, gearDrop: m.gearDrop, cargoDoor: m.shade.cdoor[1] > 0, noseDoor: m.shade.ndoor !== 0 }; }
+    function stats(key) {
+        const m = buildMesh(key), S = m.S, ws = m.shade.ws, ws2 = m.shade.ws2, noseY = S.L / 2 - S.L * (S.nose || [0.14])[0];
+        let half = 0; for (let i = 0; i < m.pos.length; i += 3) half = Math.max(half, Math.abs(m.pos[i]));
+        // the cockpit windows: sill below the top, all of them on the nose, well behind the radome
+        const cockpitOk = ws[2] < ws[3] && ws[0] < ws[1] && Math.max(ws[1], ws2[0]) < S.L / 2 - S.R * 0.5 && ws[0] > noseY - S.R * 1.2;
+        return { verts: m.pos.length / 3, tris: m.idx.length / 3, L: S.L, span: S.span, meshSpan: half * 2, cockpitOk, gearDrop: m.gearDrop, cargoDoor: m.shade.cdoor[1] > 0, noseDoor: m.shade.ndoor !== 0 };
+    }
     // the puffs of one cloud cell (layer 0 low, 1 mid, 2 high), with a fixed cloud cover 0–100 % – for checking the cloud shapes
     function cloudCell(li, i, j, cover) { const L = LAYERS[li]; return cellClouds(L, li + 10, i, j, () => ({ [L.k]: cover })); }
     return { init, render, clear, framing, gearDrop, bodyPoint, light, livery, LIVERIES, SHAPES, TYPES, shapeOf, modelKey, stats, cloudCell, TX, buildMesh,

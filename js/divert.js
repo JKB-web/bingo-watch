@@ -5,6 +5,8 @@
 // DIVERSION via ACARS: in the flight panel, tap ALT1 / ALT2, confirm, and an ACARS message is "sent" to the
 // aircraft. The crew answers (WILCO) and the aircraft turns towards the alternate: the flown part of the track
 // is kept, a new route (round closed airspace) leads to the alternate, ETA and descent follow.
+// ACARS WINDOW: one conversation per flight, shown the same way in the flight panel and in Fly along – position
+// report, METAR, free text and diversion from either place.
 // =====================================================================
 
 // Re-route p from flown distance atNm to the airport 'code'. Deterministic for a given seed, so a saved game
@@ -58,7 +60,6 @@ function acarsAdd(num, up, text, sim) {
     if (acarsLog[num].length > 60) acarsLog[num].shift();
     const p = activePlaneMarkers[num];
     if (p) renderAcars(p);
-    if (typeof faAcarsUpdate === 'function') faAcarsUpdate(num, up);
 }
 // the crew answers after a moment (simulated)
 function acarsCrew(num, text, ms) {
@@ -103,39 +104,78 @@ async function acarsSend(num, kind, text) {
     }
 }
 
-// ---- ACARS dialogue in the flight panel ----
+// ---- The ACARS window: the same conversation and the same actions in the flight panel and in Fly along ----
+// One log per flight (acarsLog) and one diversion dialogue per flight (acars), so both views always show the same.
 const acars = {};          // num -> { code, state: 'confirm' | 'sent' }
-function acarsBox(p) {
-    const a = acars[p.num], da = currentLang === 'da';
-    if (!a) return acarsRecent(p);
-    const alt = AIRPORT_DB.find(x => x.code === a.code); if (!alt) return '';
-    const pos = [p.lat, p.lon], nm = Math.round(gHav(pos[0], pos[1], alt.lat, alt.lon)), mins = Math.round(nm / p.spd * 60);
-    const min = mins < 60 ? mins + ' min' : Math.floor(mins / 60) + (da ? ' t ' : ' h ') + (mins % 60) + ' min';
-    const msg = `DIVERT ${alt.code} – ${alt.name.toUpperCase()}`;
-    if (a.state === 'confirm') return `<div class="acars-box">
-        <div class="acars-title"><span class="material-icons-outlined">mark_email_unread</span>${da ? 'Send ACARS til' : 'Send ACARS to'} ${p.flightNo}?</div>
-        <div class="acars-msg">${msg}</div>
-        <div class="acars-sub">${da ? `Ca. ${nm} NM direkte · ${min} · ny destination ${alt.code}` : `About ${nm} NM direct · ${min} · new destination ${alt.code}`}${typeof payloadFor === 'function' ? (payloadFor(p).cargo ? (da ? ` · ${Math.round(payloadFor(p).totalT)} t last om bord` : ` · ${Math.round(payloadFor(p).totalT)} t cargo on board`) : (da ? ` · ${payloadFor(p).pax} passagerer om bord` : ` · ${payloadFor(p).pax} passengers on board`)) : ''}</div>
-        <div class="acars-btns"><button type="button" class="acars-no" onclick="event.stopPropagation(); cancelAcars(${p.num})">${da ? 'Annullér' : 'Cancel'}</button>
-        <button type="button" class="acars-yes" onclick="event.stopPropagation(); sendAcarsDivert(${p.num})">${da ? 'Send ACARS' : 'Send ACARS'}</button></div></div>`;
-    return `<div class="acars-box sent"><div class="acars-title"><span class="material-icons-outlined">send</span>ACARS ${da ? 'sendt' : 'sent'} · ${msg}</div>
-        <div class="acars-sub">${da ? 'Venter på svar fra besætningen…' : 'Waiting for the crew to answer…'}</div></div>`;
-}
-// the latest messages, in the flight panel
-function acarsRecent(p) {
-    const log = acarsLog[p.num];
-    if (!log || !log.length) return '';
-    return `<div class="acars-box acars-log"><div class="acars-title"><span class="material-icons-outlined">forum</span>ACARS</div>${log.slice(-3).map(acarsLine).join('')}</div>`;
-}
+const acarsSeen = {};      // num -> number of messages already seen in an open ACARS window
+let acarsPanelOpen = false;          // the ACARS window in the flight panel stays open from flight to flight
+function acarsUnread(num) { const log = acarsLog[num] || []; return log.slice(acarsSeen[num] || 0).some(m => !m.up); }
+// one message in a log
 function acarsLine(m) {
     const da = currentLang === 'da';
     return `<div class="acars-line ${m.up ? 'up' : 'down'}"><span class="acars-t">${acarsUtc(m.t)}Z ${m.up ? '↑' : '↓'}</span><span class="acars-x">${escapeAcars(m.text)}</span>${m.sim ? `<em>${da ? 'simuleret' : 'simulated'}</em>` : ''}</div>`;
 }
 const escapeAcars = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// What a diversion to an airport means: the message, distance and time direct, people or cargo on board
+function acarsDivertInfo(p, code) {
+    const alt = AIRPORT_DB.find(x => x.code === code), da = currentLang === 'da';
+    if (!alt) return null;
+    const nm = Math.round(gHav(p.lat, p.lon, alt.lat, alt.lon)), mins = Math.round(nm / p.spd * 60);
+    const min = mins < 60 ? mins + ' min' : Math.floor(mins / 60) + (da ? ' t ' : ' h ') + (mins % 60) + ' min';
+    const load = typeof payloadFor === 'function' ? (payloadFor(p).cargo ? (da ? ` · ${Math.round(payloadFor(p).totalT)} t last om bord` : ` · ${Math.round(payloadFor(p).totalT)} t cargo on board`)
+        : (da ? ` · ${payloadFor(p).pax} passagerer om bord` : ` · ${payloadFor(p).pax} passengers on board`)) : '';
+    return { msg: `DIVERT ${alt.code} – ${alt.name.toUpperCase()}`, sub: (da ? `Ca. ${nm} NM direkte · ${min} · ny destination ${alt.code}` : `About ${nm} NM direct · ${min} · new destination ${alt.code}`) + load };
+}
+// The window's parts; acarsWinFill() fills in the conversation and the diversion row (the text field is left alone)
+function acarsWinHtml(p) {
+    const da = currentLang === 'da', ph = da ? 'Besked til flyet' : 'Message to the aircraft';
+    return `<div class="aw-log" aria-live="polite"></div>
+        <div class="aw-quick"><button type="button" onclick="event.stopPropagation(); acarsSend(${p.num}, 'pos')"><span class="material-icons-outlined">my_location</span>${da ? 'Positionsrapport' : 'Position report'}</button>
+            <button type="button" onclick="event.stopPropagation(); acarsSend(${p.num}, 'wx')"><span class="material-icons-outlined">cloud</span>${da ? 'Vejr' : 'Weather'} <span data-aw="dest">${p.destAirport.code}</span></button></div>
+        <div class="aw-div"></div>
+        <form class="aw-send" onsubmit="acarsSubmit(event, ${p.num})" onclick="event.stopPropagation()"><input type="text" maxlength="160" autocomplete="off" enterkeyhint="send" placeholder="${ph}" aria-label="${ph}">
+            <button type="submit" aria-label="Send"><span class="material-icons-outlined">send</span></button></form>`;
+}
+function acarsWinFill(root, p) {
+    const el = root && root.querySelector('.aw-log'); if (!el) return;
+    const da = currentLang === 'da', log = acarsLog[p.num] || [];
+    el.innerHTML = log.length ? log.map(acarsLine).join('') : `<div class="aw-empty">${da ? 'Ingen beskeder endnu. Send en forespørgsel til flyet herunder.' : 'No messages yet. Send a request to the aircraft below.'}</div>`;
+    el.scrollTop = el.scrollHeight;
+    const dest = root.querySelector('[data-aw="dest"]'); if (dest) dest.textContent = p.destAirport.code;
+    root.classList.toggle('aw-landed', !!p.landed);
+    const a = acars[p.num], info = a && a.state === 'confirm' ? acarsDivertInfo(p, a.code) : null;
+    const alts = !p.landed && typeof nearestAlternates === 'function' ? nearestAlternates(p).filter(c => c !== p.destAirport.code) : [];
+    root.querySelector('.aw-div').innerHTML = p.landed ? `<span class="aw-wait">${da ? 'Flyet er landet – der kan ikke sendes flere beskeder.' : 'The aircraft has landed – no more messages can be sent.'}</span>`
+        : a && a.state === 'sent' ? `<span class="aw-wait">${da ? 'Omdirigering sendt – venter på svar fra besætningen…' : 'Diversion sent – waiting for the crew to answer…'}</span>`
+        : info ? `<div class="aw-confirm"><b>${da ? 'Send til' : 'Send to'} ${p.flightNo}: ${escapeAcars(info.msg)}?</b><small>${info.sub}</small>
+            <span class="aw-btns"><button type="button" onclick="event.stopPropagation(); cancelAcars(${p.num})">${da ? 'Annullér' : 'Cancel'}</button><button type="button" class="yes acars-yes" onclick="event.stopPropagation(); sendAcarsDivert(${p.num})">${da ? 'Send ACARS' : 'Send ACARS'}</button></span></div>`
+        : alts.map((c, i) => `<button type="button" onclick="event.stopPropagation(); askDivert(${p.num}, '${c}')"><span class="material-icons-outlined">alt_route</span>${da ? 'Omdirigér' : 'Divert'} ALT${i + 1} ${c}</button>`).join('');
+    acarsSeen[p.num] = log.length;
+}
+function acarsSubmit(e, num) {
+    e.preventDefault();
+    const i = e.target.querySelector('input');
+    if (!i || !i.value.trim()) return;
+    acarsSend(num, 'text', i.value); i.value = '';
+}
+// ---- ACARS in the flight panel: a bar with the latest message that opens into the full window ----
+function acarsBox(p) {
+    const da = currentLang === 'da';
+    return `<div class="acars-card${acarsPanelOpen ? ' open' : ''}">
+        <button type="button" class="aw-head" onclick="event.stopPropagation(); toggleAcarsPanel()" aria-expanded="${acarsPanelOpen}">
+            <span class="material-icons-outlined">forum</span><b>ACARS</b><span class="aw-last"></span><span class="aw-dot" title="${da ? 'Ny besked' : 'New message'}"></span><span class="material-icons-outlined aw-chev">expand_more</span></button>
+        <div class="acars-win">${acarsWinHtml(p)}<small class="aw-note">${da ? 'Svar fra besætningen er simulerede · samme beskeder som i Flyv med flyet' : 'Crew answers are simulated · the same messages as in Fly along'}</small></div></div>`;
+}
+function toggleAcarsPanel(on) {
+    acarsPanelOpen = on === undefined ? !acarsPanelOpen : !!on;
+    const p = activePlaneMarkers[focusedFlightNum]; if (p) renderAcars(p);
+    if (acarsPanelOpen && !isMobileUI()) { const i = document.querySelector('#flight-focus .aw-send input'); if (i) i.focus({ preventScroll: true }); }
+}
 function askDivert(num, code) {
     const p = activePlaneMarkers[num];
     if (!p || p.landed || !code || code === p.destAirport.code) return;
     acars[num] = { code, state: 'confirm' };
+    acarsPanelOpen = true;
     renderAcars(p);
 }
 function cancelAcars(num) { delete acars[num]; const p = activePlaneMarkers[num]; if (p) renderAcars(p); }
@@ -166,7 +206,18 @@ function sendAcarsDivert(num) {
         if (typeof saveGame === 'function') saveGame();
     }, ACARS_DELAY);
 }
+// Show the conversation wherever it is open: the flight panel and Fly along
 function renderAcars(p) {
     const box = document.querySelector('#flight-focus [data-ff="acars"]');
-    if (box && focusedFlightNum === p.num) box.innerHTML = acarsBox(p);
+    if (box && focusedFlightNum === p.num) {
+        let card = box.querySelector('.acars-card');
+        if (!card) { box.innerHTML = acarsBox(p); card = box.querySelector('.acars-card'); }
+        card.classList.toggle('open', acarsPanelOpen);
+        card.querySelector('.aw-head').setAttribute('aria-expanded', acarsPanelOpen);
+        if (acarsPanelOpen) acarsWinFill(card, p);
+        const log = acarsLog[p.num] || [], last = log[log.length - 1], da = currentLang === 'da';
+        card.querySelector('.aw-last').textContent = last ? `${acarsUtc(last.t)}Z ${last.up ? '↑' : '↓'} ${last.text}` : (da ? 'Skriv til flyet' : 'Write to the aircraft');
+        card.classList.toggle('unread', !acarsPanelOpen && acarsUnread(p.num));
+    }
+    if (typeof faAcarsUpdate === 'function') faAcarsUpdate(p.num);
 }

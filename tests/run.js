@@ -183,6 +183,30 @@ let browser;
   check('Ruter', 'Ruter vises kun for det valgte fly', dv.noneUnselected && dv.onlySelected, JSON.stringify(dv));
   check('Fly', 'Lufthavn i flypanelet åbner lufthavnskortet', dv.card, JSON.stringify(dv));
   check('Fly', 'Omdirigering via ACARS: ny destination uden spring i position og højde', dv.asked && dv.dest === dv.to && dv.dest !== dv.from && dv.jumpNm < 1 && dv.altJump < 50 && dv.row.startsWith(dv.to), JSON.stringify(dv));
+  // ACARS window in the flight panel: open it, ask for a position report, write to the aircraft, see the whole conversation; a dot for news while closed
+  const ac = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms = 8000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await w(100); return f(); };
+    const p = Object.values(activePlaneMarkers).find(q => !q.landed && !(acarsLog[q.num] || []).length && q.route.total - q.flownDistNm > 100);
+    const log = () => acarsLog[p.num] || [];
+    acarsPanelOpen = false; selectFlightFromLog(p.num); await w(600);
+    const card = () => document.querySelector('#flight-focus .acars-card');
+    const closedFirst = !!card() && !card().classList.contains('open') && /Skriv til flyet/.test(card().querySelector('.aw-last').textContent);
+    card().querySelector('.aw-head').click();
+    const open = card().classList.contains('open') && getComputedStyle(card().querySelector('.acars-win')).display !== 'none', empty = /Ingen beskeder/.test(card().querySelector('.aw-log').textContent);
+    card().querySelector('.aw-quick button').click();
+    await until(() => log().some(m => !m.up && /^POS /.test(m.text)));
+    const inp = card().querySelector('.aw-send input'); inp.value = 'Ride report please'; card().querySelector('.aw-send').requestSubmit();
+    const cleared = inp.value === '';
+    await until(() => log().some(m => !m.up && m.text === 'ROGER'));
+    const shown = card().querySelector('.aw-log').textContent, lines = card().querySelectorAll('.aw-log .acars-line').length;
+    card().querySelector('.aw-head').click();
+    acarsSend(p.num, 'text', 'Any delay?'); await until(() => log().some(m => m.text === 'STANDBY – WILL ADVISE'));
+    const dot = card().classList.contains('unread'), last = card().querySelector('.aw-last').textContent;
+    card().querySelector('.aw-head').click(); const seen = !card().classList.contains('unread') && /ANY DELAY\?/.test(card().querySelector('.aw-log').textContent);
+    const alts = card().querySelectorAll('.aw-div button').length;
+    acarsPanelOpen = false; clearFlightSelection(); await w(300);
+    return { closedFirst, open, empty, cleared, lines, pos: /POS [NS]\d/.test(shown), text: /RIDE REPORT PLEASE/.test(shown) && /ROGER/.test(shown), sim: /simuleret/.test(shown), dot, last, seen, alts };
+  });
+  check('Fly', 'ACARS-vinduet i flypanelet: skriv til flyet, positionsrapport, hele samtalen; prik ved nyt svar; omdirigering herfra', ac.closedFirst && ac.open && ac.empty && ac.cleared && ac.lines === 4 && ac.pos && ac.text && ac.sim && ac.dot && /STANDBY/.test(ac.last) && ac.seen && ac.alts >= 1, JSON.stringify(ac));
   // cabin / cargo: freighters among the big aircraft, sensible numbers, a card in the flight panel, a large view
   const pl = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
     const fl = Array.from({ length: 300 }, (_, i) => createFlightData(1 + (i % 90), { dep: AIRPORT_DB[i % 40].code, dest: AIRPORT_DB[(i * 7 + 50) % AIRPORT_DB.length].code, seed: 1000 + i }));
@@ -349,7 +373,7 @@ let browser;
     const bad = [];
     keys.forEach(([cat, code, cargo]) => {
       const k = FA3D.modelKey({ cat, code, cargo }), st = FA3D.stats(k), T = FA3D.TYPES[code + (cargo ? 'F' : '')] || FA3D.TYPES[code];
-      if (!T || st.verts >= 65536 || Math.abs(st.L - T.L) > 0.01 || Math.abs(st.span - T.span) > 0.01) bad.push(k);
+      if (!T || st.verts >= 65536 || Math.abs(st.L - T.L) > 0.01 || Math.abs(st.span - T.span) > 0.01 || Math.abs(st.meshSpan / T.span - 1) > 0.02 || !st.cockpitOk) bad.push(k);
     });
     const sh = k => FA3D.shapeOf(k), dOf = svg => (svg.match(/d="([^"]+)"/) || [])[1];
     const p = Object.values(activePlaneMarkers)[0];
@@ -361,7 +385,7 @@ let browser;
       cargo: Object.entries(FREIGHTERS).every(([cat, l]) => l.every(([code]) => { const st = FA3D.stats(FA3D.modelKey({ cat, code, cargo: true })); return st.cargoDoor && st.noseDoor === /^B74/.test(code); }))
         && FA3D.livery(7, true).cargo === true && !FA3D.livery(7, false).cargo && !FA3D.stats('narrow:A320').cargoDoor };
   });
-  check('3D-fly', `Alle ${mdl.n} flytyper har egen 3D-model i rigtig størrelse`, mdl.n >= 26 && !mdl.bad.length, JSON.stringify(mdl));
+  check('3D-fly', `Alle ${mdl.n} flytyper har egen 3D-model i rigtig størrelse (spændvidde ±2 %) med cockpitruder foran på næsen`, mdl.n >= 26 && !mdl.bad.length, JSON.stringify(mdl));
   check('3D-fly', 'Embraer med motorer under vingen, CRJ bagpå; 747 med pukkel (kort på fragtfly), A380 med to dæk; ikoner passer', mdl.ejet && mdl.crj && mdl.hump && mdl.a380 && mdl.icons && mdl.mapIcon, JSON.stringify(mdl));
   check('3D-fly', 'Fragtfly har fragt-bemaling uden vinduer, stor lastedør i siden og næsedør på 747F', mdl.cargo, JSON.stringify(mdl));
   // the same aircraft as a glTF 2.0 asset (for the coming CesiumJS Fly along, see lab/cesium.html): valid buffers, size within 10 % (the wings are ~7 % too wide today – step 4 rebuilds the models), gear as its own node
@@ -373,7 +397,7 @@ let browser;
       idxOk: idx.every(a => a.length > 0 && a.length % 3 === 0 && Math.max(...a) < n), span: +(A[0].max[0] - A[0].min[0]).toFixed(1), L: +(A[0].max[1] - A[0].min[1]).toFixed(1),
       nodes: g.nodes.map(x => x.name).join(','), gearDrop: g.extras.gearDrop, tail: g.extras && Array.isArray(g.extras.cockpit) };
   });
-  check('3D-fly', 'Flyet kan gemmes som glTF 2.0 (gyldige buffere, størrelse ±10 %, hjul som egen del)', gltf.v === '2.0' && gltf.len && gltf.views && gltf.counts && gltf.idxOk && Math.abs(gltf.span / 35.8 - 1) < 0.1 && Math.abs(gltf.L / 37.6 - 1) < 0.05 && gltf.nodes === 'airframe,gear' && gltf.gearDrop > 1 && gltf.tail, JSON.stringify(gltf));
+  check('3D-fly', 'Flyet kan gemmes som glTF 2.0 (gyldige buffere, spændvidde ±2 %, længde ±5 %, hjul som egen del)', gltf.v === '2.0' && gltf.len && gltf.views && gltf.counts && gltf.idxOk && Math.abs(gltf.span / 35.8 - 1) < 0.02 && Math.abs(gltf.L / 37.6 - 1) < 0.05 && gltf.nodes === 'airframe,gear' && gltf.gearDrop > 1 && gltf.tail, JSON.stringify(gltf));
   check('Fly along', 'Motorlyd kører, kan slås fra på flyets lyd-knap og følger appens lyd-knap (stopper ved afslut)', fa.snd.graph && fa.snd.on && fa.snd.icon === 'volume_up' && !fa.snd.mutedOn && fa.snd.mutedIcon === 'volume_off' && fa.snd.back && fa.snd.btnOff && fa.snd.btnOn && fa.sndOff, JSON.stringify(fa.snd));
   check('Fly along', 'Hele spillet går i medflyvningens tid (1×/16× virkelig tid) og normalt tempo igen bagefter', Math.abs(fa.clk.x1 / fa.clk.real - 1) < 0.01 && Math.abs(fa.clk.x16 / fa.clk.real - 16) < 0.1 && fa.clk.own && Math.abs(fa.clk.after - 1) < 0.01, JSON.stringify(fa.clk));
   check('Fly along', 'Efter landing taxier flyet ad taxiveje (OpenStreetMap, gemt svar) til en stand og parkerer', fa.taxi.osm.ref === 'B12' && !fa.taxi.osm.sim && fa.taxi.osm.endM < 5 && /Taxi til stand B12/.test(fa.taxi.osm.phase) && /OpenStreetMap/.test(fa.taxi.osm.note) && fa.taxi.osm.flap === 0 && fa.taxi.osm.gear === 1 && fa.taxi.osm.gs <= 16 && /Parkeret · stand B12/.test(fa.taxi.parked.phase) && fa.taxi.parked.gs <= 3, JSON.stringify(fa.taxi));
@@ -465,7 +489,10 @@ let browser;
       const pl = [[10, 55], [12, 55]], R10 = gDest(55, 11, 90 + 90, 10), L10 = gDest(55, 11, 90 - 90, 10);
       const xtk = { right: +faXtk(R10[0], R10[1], pl).toFixed(1), left: +faXtk(L10[0], L10[1], pl).toFixed(1), on: +faXtk(55, 11, pl).toFixed(2) };
       const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total - q.flownDistNm > 300).sort((a, b) => b.route.total - a.route.total)[0];
-      selectFlightFromLog(p.num); await w(300); startFlyAlong(p.num);
+      selectFlightFromLog(p.num); await w(300);
+      toggleAcarsPanel(true); const pin = document.querySelector('#flight-focus .aw-send input'); pin.value = 'From the panel'; document.querySelector('#flight-focus .aw-send').requestSubmit();
+      await until(() => (acarsLog[p.num] || []).some(m => !m.up && m.text === 'ROGER')); toggleAcarsPanel(false);
+      startFlyAlong(p.num);
       await until(() => isFlyingAlong() && !flyAlong.entering);
       faJumpTo(faSForNm(flyAlong.path, p.route.total * 0.4)); await w(1500);
       const src = map.getSource('flyalong-route'), feats = src && src._data && (src._data.geojson || src._data).features || [];   // MapLibre 5.24 keeps the data under .geojson
@@ -513,36 +540,38 @@ let browser;
       document.querySelector('#fly-hud .fh-acars-btn').click();
       const log = () => acarsLog[p.num] || [];
       const open = getComputedStyle(document.querySelector('#fly-hud .fh-acars')).display !== 'none';
-      document.querySelector('#fly-hud .fa-quick button:nth-child(1)').click();
+      document.querySelector('#fly-hud .aw-quick button:nth-child(1)').click();
       await until(() => log().some(m => !m.up && /^POS /.test(m.text)));
-      document.querySelector('#fly-hud .fa-quick button:nth-child(2)').click();
+      document.querySelector('#fly-hud .aw-quick button:nth-child(2)').click();
       await until(() => log().some(m => !m.up && /^ROGER WX/.test(m.text)));
-      const inp = document.querySelector('#fly-hud .fa-send input'); inp.value = 'Hello OCC'; document.querySelector('#fly-hud .fa-send').requestSubmit();
-      await until(() => log().some(m => !m.up && m.text === 'ROGER'));
-      const shown = document.querySelector('#fly-hud .fa-log').textContent;
+      // the panel's message already got a ROGER: wait for the answer to this one (the second ROGER)
+      const rogers = () => log().filter(m => !m.up && m.text === 'ROGER').length, r0 = rogers();
+      const inp = document.querySelector('#fly-hud .aw-send input'); inp.value = 'Hello OCC'; document.querySelector('#fly-hud .aw-send').requestSubmit();
+      await until(() => rogers() > r0);
+      const shown = document.querySelector('#fly-hud .aw-log').textContent;
       toggleFlyAcars(false); acarsSend(p.num, 'pos'); await until(() => log().filter(m => /^POS /.test(m.text)).length >= 2);
       const badge = document.querySelector('#fly-hud .fh-acars-btn').classList.contains('new');
       const acarsR = { open, pos: (log().find(m => /^POS /.test(m.text)) || {}).text, metar: (log().find(m => m.up && /^METAR /.test(m.text)) || {}).text,
-        text: log().some(m => m.up && m.text === 'HELLO OCC'), sim: log().filter(m => !m.up).every(m => m.sim) && /simuleret/.test(shown), shown: /HELLO OCC/.test(shown) && /ROGER/.test(shown), badge };
+        text: log().some(m => m.up && m.text === 'HELLO OCC'), fromPanel: /FROM THE PANEL/.test(shown), sim: log().filter(m => !m.up).every(m => m.sim) && /simuleret/.test(shown), shown: /HELLO OCC/.test(shown) && /ROGER/.test(shown), badge };
       // divert by ACARS while flying along: the fly-along turns to the new destination from where it is
       toggleFlyAcars(true);
       const st0 = faState(flyAlong.s), from = p.destAirport.code;
-      document.querySelector('#fly-hud .fa-div button').click(); const to = flyAlong.acarsDiv;
-      document.querySelector('#fly-hud .fa-div button.yes').click();
+      document.querySelector('#fly-hud .aw-div button').click(); const to = acars[p.num] && acars[p.num].code;
+      document.querySelector('#fly-hud .aw-div button.yes').click();
       await until(() => p.destAirport.code === to && log().some(m => /^WILCO DIVERTING/.test(m.text)));
       const st1 = faState(flyAlong.s);
       const div = { from, to, dest: p.destAirport.code, flying: isFlyingAlong(), jumpNm: +gHav(st0.lat, st0.lon, st1.lat, st1.lon).toFixed(2), pathTot: Math.abs(flyAlong.path.tot - p.route.total) < 0.01,
         hud: document.querySelector('#fly-hud .fh-id span').textContent.includes(to), up: log().some(m => m.up && m.text.startsWith('DIVERT ' + to)) };
       stopFlyAlong(true); await w(300);
       scenery.gone = !map.getLayer('flyalong-roads') && !map.getLayer('flyalong-buildings') && !map.getSource('flyalong-omt');
-      const panel = (document.querySelector('#flight-focus [data-ff="acars"]') || {}).textContent || '';
+      toggleAcarsPanel(true); const panel = (document.querySelector('#flight-focus [data-ff="acars"]') || {}).textContent || ''; toggleAcarsPanel(false);
       clearFlightSelection(); await w(300);
-      return { xtk, route, acars: acarsR, div, panel: /WILCO/.test(panel), inst: { cruise, appr }, scenery, clouds, water, poi, shadow: { low: +shadowLow.toFixed(2), high: shadowHigh, sun: Math.round(best) } };
+      return { xtk, route, acars: acarsR, div, panel: /WILCO/.test(panel) && /HELLO OCC/.test(panel) && /FROM THE PANEL/.test(panel), inst: { cruise, appr }, scenery, clouds, water, poi, shadow: { low: +shadowLow.toFixed(2), high: shadowHigh, sun: Math.round(best) } };
     } finally { fetchTimeout = realFetch; ACARS_DELAY = delay0; } });
   check('Fly along', 'Afvigelse fra planlagt rute måles rigtigt (10 NM højre/venstre)', Math.abs(ra.xtk.right - 10) < 0.2 && Math.abs(ra.xtk.left + 10) < 0.2 && ra.xtk.on < 0.05, JSON.stringify(ra.xtk));
   check('Fly along', 'Planlagt rute og fløjet spor på jorden og på navigationsskærmen, med "på ruten"/"afviger"', ra.route.layers && ra.route.planned && ra.route.flown && ra.route.nd && /På ruten|Afviger \d/.test(ra.route.status) && /\d+ NM/.test(ra.route.range), JSON.stringify(ra.route));
-  check('Fly along', 'ACARS i flyv med flyet: positionsrapport, METAR, fri tekst; svar mærket simuleret; prik ved ny besked', ra.acars.open && /^POS [NS]\d\d°\d\d' [EW]\d{3}°\d\d' (FL\d{3}|\d+ FT) GS \d+ KT ETA [A-Z]{4} \d\d:\d\dZ/.test(ra.acars.pos || '') && /^METAR [A-Z]{4} 042120Z/.test(ra.acars.metar || '') && ra.acars.text && ra.acars.sim && ra.acars.shown && ra.acars.badge, JSON.stringify(ra.acars));
-  check('Fly along', 'Omdirigering via ACARS under flyv med flyet: flyet drejer mod den nye lufthavn uden at hoppe; beskeder også i flypanelet', ra.div.dest === ra.div.to && ra.div.to !== ra.div.from && ra.div.flying && ra.div.jumpNm < 1.5 && ra.div.pathTot && ra.div.hud && ra.div.up && ra.panel, JSON.stringify(ra.div));
+  check('Fly along', 'ACARS i flyv med flyet: positionsrapport, METAR, fri tekst; svar mærket simuleret; prik ved ny besked; samme samtale som i flypanelet', ra.acars.open && /^POS [NS]\d\d°\d\d' [EW]\d{3}°\d\d' (FL\d{3}|\d+ FT) GS \d+ KT ETA [A-Z]{4} \d\d:\d\dZ/.test(ra.acars.pos || '') && /^METAR [A-Z]{4} 042120Z/.test(ra.acars.metar || '') && ra.acars.text && ra.acars.fromPanel && ra.acars.sim && ra.acars.shown && ra.acars.badge, JSON.stringify({ ...ra.acars, pos: undefined, metar: undefined }) + ' ' + ra.acars.pos + ' | ' + ra.acars.metar);
+  check('Fly along', 'Omdirigering via ACARS under flyv med flyet: flyet drejer mod den nye lufthavn uden at hoppe; hele samtalen også i flypanelet', ra.div.dest === ra.div.to && ra.div.to !== ra.div.from && ra.div.flying && ra.div.jumpNm < 1.5 && ra.div.pathTot && ra.div.hud && ra.div.up && ra.panel, JSON.stringify(ra.div));
   check('Fly along', 'Man kan ikke springe til start eller landing (flyet flyver sin egen tur)', fa.on.noJump, JSON.stringify(fa.on));
   { const c = ra.inst.cruise, a = ra.inst.appr;
     check('Fly along', 'Instrumenter i marchhøjde: fart (IAS under TAS, Mach), farvebånd, motor ~83 %, brændstof, valgt højde FL, STD, hjul oppe', c.alt > 25000 && c.ias > 180 && c.ias < c.tas * 0.8 && c.tas === c.gs && /^M \.\d\d$/.test(c.mach) && c.band

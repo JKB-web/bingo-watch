@@ -649,7 +649,7 @@ function startFlyAlong(num) {
     const depR = p.taxiOut && p.taxiOut.rw ? p.taxiOut.rw : faPickRunway(p.depAirport, gBearing(p.depAirport.lat, p.depAirport.lon, a[1], a[0]));
     const arrR = faPickRunway(p.destAirport, gBearing(b[1], b[0], p.destAirport.lat, p.destAirport.lon));
     Object.assign(flyAlong, { num, p, path: faBuildPath(p, depR, arrR), last: 0, fade: 0, t0: performance.now(), ground: null, touchAt: -1, landedAt: 0,
-        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [], acarsOpen: false, acarsDiv: null, xtk: 0, routeAt: 0, qnh: null, n1: undefined, n1At: 0, crs: null, glint: false, glintAt: 0, poi: [], poiAt: 0 });
+        calls: {}, wx: null, wind: null, wxTried: 0, mist: 0, clock: 0, dayKey: '', labels: [], acarsOpen: false, xtk: 0, routeAt: 0, qnh: null, n1: undefined, n1At: 0, crs: null, glint: false, glintAt: 0, poi: [], poiAt: 0 });
     faSnd.ding = {};
     faLoadTaxi(p, num);
     flyAlong.s = isTaxiingOut(p) ? Math.min(p.taxiOut.done, flyAlong.path.sRoll) : faSForNm(flyAlong.path, p.flownDistNm);
@@ -927,45 +927,20 @@ function faNdRange() {
     const p = flyAlong.p; if (p) renderFlyHud(p, false);
 }
 
-// ---------- ACARS in the fly-along: the same messages as in the flight panel ----------
+// ---------- ACARS in the fly-along: the same window and the same messages as in the flight panel (js/divert.js) ----------
 function toggleFlyAcars(on) {
     flyAlong.acarsOpen = on === undefined ? !flyAlong.acarsOpen : !!on;
     const hud = document.getElementById('fly-hud'); if (!hud) return;
     hud.classList.toggle('acars-open', flyAlong.acarsOpen);
-    const b = hud.querySelector('.fh-acars-btn'); if (b) { b.setAttribute('aria-expanded', flyAlong.acarsOpen); if (flyAlong.acarsOpen) b.classList.remove('new'); }
-    flyAlong.acarsDiv = null; faAcarsRender();
-    if (flyAlong.acarsOpen && !isMobileUI()) { const i = hud.querySelector('.fa-send input'); if (i) i.focus({ preventScroll: true }); }
-}
-function faAcarsUpdate(num, up) {
-    if (!isFlyingAlong() || flyAlong.num !== num) return;
-    if (!flyAlong.acarsOpen && !up) { const b = document.querySelector('#fly-hud .fh-acars-btn'); if (b) b.classList.add('new'); }
+    const b = hud.querySelector('.fh-acars-btn'); if (b) b.setAttribute('aria-expanded', flyAlong.acarsOpen);
     faAcarsRender();
+    if (flyAlong.acarsOpen && !isMobileUI()) { const i = hud.querySelector('.aw-send input'); if (i) i.focus({ preventScroll: true }); }
 }
+function faAcarsUpdate(num) { if (isFlyingAlong() && flyAlong.num === num) faAcarsRender(); }
 function faAcarsRender() {
-    const box = document.querySelector('#fly-hud .fh-acars'); if (!box || !flyAlong.p) return;
-    const p = flyAlong.p, da = currentLang === 'da', log = (typeof acarsLog !== 'undefined' && acarsLog[p.num]) || [];
-    const el = box.querySelector('.fa-log');
-    el.innerHTML = log.length ? log.map(acarsLine).join('') : `<div class="fa-empty">${da ? 'Ingen beskeder endnu. Send en forespørgsel til flyet herunder.' : 'No messages yet. Send a request to the aircraft below.'}</div>`;
-    el.scrollTop = el.scrollHeight;
-    const pending = typeof acars !== 'undefined' && acars[p.num] && acars[p.num].state === 'sent';
-    const alts = typeof nearestAlternates === 'function' && !p.landed ? nearestAlternates(p).filter(c => c !== p.destAirport.code) : [];
-    const dv = box.querySelector('.fa-div'), c = flyAlong.acarsDiv;
-    dv.innerHTML = pending ? `<span class="fa-wait">${da ? 'Omdirigering sendt – venter på svar…' : 'Diversion sent – waiting for an answer…'}</span>`
-        : c ? `<span>${da ? 'Send' : 'Send'} <b>DIVERT ${c}</b>?</span><button type="button" onclick="flyAlong.acarsDiv=null; faAcarsRender()">${da ? 'Annullér' : 'Cancel'}</button><button type="button" class="yes" onclick="faAcarsDivert('${c}')">${da ? 'Send' : 'Send'}</button>`
-        : alts.map((a, i) => `<button type="button" onclick="flyAlong.acarsDiv='${a}'; faAcarsRender()"><span class="material-icons-outlined">alt_route</span>${da ? 'Omdirigér' : 'Divert'} ALT${i + 1} ${a}</button>`).join('');
-}
-function faAcarsDivert(code) {
-    const p = flyAlong.p; if (!p) return;
-    flyAlong.acarsDiv = null;
-    acars[p.num] = { code, state: 'confirm' };
-    sendAcarsDivert(p.num);
-    faAcarsRender();
-}
-function faAcarsSubmit(e) {
-    e.preventDefault();
-    const i = e.target.querySelector('input'), p = flyAlong.p;
-    if (!p || !i.value.trim()) return;
-    acarsSend(p.num, 'text', i.value); i.value = '';
+    const box = document.querySelector('#fly-hud .fh-acars'), p = flyAlong.p; if (!box || !p) return;
+    if (flyAlong.acarsOpen) acarsWinFill(box, p);
+    const b = document.querySelector('#fly-hud .fh-acars-btn'); if (b) b.classList.toggle('new', !flyAlong.acarsOpen && acarsUnread(p.num));
 }
 // After a diversion by ACARS the fly-along follows the new route: same position, a new approach at the new destination
 function faReroute() {
@@ -1342,12 +1317,7 @@ function renderFlyHud(p, build, st) {
             <div class="fh-acars" role="dialog" aria-label="ACARS">
                 <div class="fa-head"><b>ACARS · ${p.flightNo}</b><small>${da ? 'svar fra besætningen simuleret' : 'crew answers simulated'}</small>
                     <button type="button" class="fa-x" onclick="toggleFlyAcars(false)" aria-label="${da ? 'Luk' : 'Close'}"><span class="material-icons-outlined">close</span></button></div>
-                <div class="fa-log" aria-live="polite"></div>
-                <div class="fa-quick"><button type="button" onclick="acarsSend(${p.num}, 'pos')"><span class="material-icons-outlined">my_location</span>${da ? 'Positionsrapport' : 'Position report'}</button>
-                    <button type="button" onclick="acarsSend(${p.num}, 'wx')"><span class="material-icons-outlined">cloud</span>${da ? 'Vejr' : 'Weather'} ${p.destAirport.code}</button></div>
-                <div class="fa-div"></div>
-                <form class="fa-send" onsubmit="faAcarsSubmit(event)"><input type="text" maxlength="160" autocomplete="off" placeholder="${da ? 'Besked til flyet' : 'Message to the aircraft'}" aria-label="${da ? 'Besked til flyet' : 'Message to the aircraft'}">
-                    <button type="submit" aria-label="${da ? 'Send' : 'Send'}"><span class="material-icons-outlined">send</span></button></form></div>
+                ${acarsWinHtml(p)}</div>
             <div class="fh-note">${da ? 'Simuleret flyvning' : 'Simulated flight'} · <span data-h="x"></span> · <span data-h="wx"></span> · <span data-h="day"></span><span data-h="tfc"></span><span data-h="taxi"></span><span data-h="flat"></span></div>
             <div class="fh-cockpit" aria-hidden="true"><svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
                 <path d="M-200 -60 L1200 -60 L1200 26 Q500 6 -200 26 Z" fill="#14181e"/>

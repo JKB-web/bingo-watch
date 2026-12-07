@@ -182,7 +182,6 @@
             filter: none !important;
         }
         .radar-plane.landed .plane-info-box {
-            border-left-color: #64748b !important;
             color: var(--text-muted) !important;
             opacity: 0.78;
         }
@@ -196,9 +195,6 @@
             white-space: nowrap;
             pointer-events: none;
             z-index: 20;
-        }
-        .radar-plane.selected-plane .plane-info-box {
-            border-left-color: var(--accent-orange) !important;
         }
 
         @keyframes blinkFast { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
@@ -589,9 +585,6 @@
         .flight-table tbody tr.flight-row.landed-row td {
             color: var(--text-muted) !important;
         }
-        .flight-table tbody tr.flight-row.landed-row td:first-child {
-            border-left-color: #64748b !important;
-        }
         .flight-table td {
             padding: 8px 6px;
             vertical-align: middle;
@@ -919,10 +912,10 @@
         .flight-table tbody tr.flight-row, [data-theme="dark"] .flight-table tbody tr.flight-row { background: var(--card-bg); box-shadow: none; transition: background 0.2s, box-shadow 0.3s; }
         .flight-table tbody tr.flight-row:hover { background: var(--card-hover); }
         .flight-table td { border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
-        .flight-table tr.flight-row td:first-child { border-left: 3px solid transparent; }
         .flight-table tr.flight-row td:last-child { border-right: none; }
-        .flight-table tbody tr.flight-row.expanded td:first-child { border-left-color: var(--accent-orange); }
-        .flight-table tbody tr.flight-row.expanded { background: var(--card-hover); }
+        /* the selected row lifts slightly off the list instead of getting a coloured edge */
+        .flight-table tbody tr.flight-row.expanded, [data-theme="dark"] .flight-table tbody tr.flight-row.expanded { background: var(--card-hover); transform: translateY(-1px); filter: drop-shadow(0 1px 1px rgba(0,0,0,0.06)) drop-shadow(0 4px 8px rgba(0,0,0,0.10)); }
+        [data-theme="dark"] .flight-table tbody tr.flight-row.expanded { filter: drop-shadow(0 1px 1px rgba(0,0,0,0.3)) drop-shadow(0 5px 10px rgba(0,0,0,0.35)); }
         .flight-detail-card { background: var(--card-bg); border: none; border-left: none; box-shadow: none; }
         .row-progress-fill, .flight-progress-fill { background: var(--accent-orange); }
         .status-pill { padding: 1px 7px; }
@@ -937,7 +930,7 @@
                           box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
         /* v37: SOLID fill – the flown track (map canvas, refreshed ~10x/s) used to show through the ring and made the aircraft look like it hopped */
         .radar-plane.selected-plane .plane-rotator { background: linear-gradient(rgba(var(--accent-rgb), 0.22), rgba(var(--accent-rgb), 0.22)), var(--window-bg, #fff) !important; border: 2px solid var(--accent-orange) !important; box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.18), 0 0 18px rgba(var(--accent-rgb), 0.45); }
-        .radar-plane.selected-plane .plane-info-box { border-color: var(--accent-orange) !important; box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.35); }
+        .radar-plane.selected-plane .plane-info-box { border-color: var(--accent-orange) !important; box-shadow: 0 2px 8px rgba(0,0,0,0.18); }
         .radar-plane.selected-plane .plane-icon { fill: var(--accent-orange); }
 
         /* =====================================================================
@@ -1044,7 +1037,7 @@
         .flight-table { border-spacing: 0 5px; padding-top: 0; }
         /* lighter work while scrolling: no per-row transitions on layout, isolated paint */
         .log-table-container, .window-content { contain: paint; }
-        .flight-table tbody tr.flight-row { transition: background-color 0.15s; }
+        .flight-table tbody tr.flight-row { transition: background-color 0.15s, transform 0.15s; }
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-thumb { background: rgba(127,127,127,0.35); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
         ::-webkit-scrollbar-thumb:hover { background: rgba(127,127,127,0.6); background-clip: padding-box; }
@@ -1823,8 +1816,6 @@
         .gb-ack:hover { background: rgba(var(--gc), 0.2); }
         body.flight-focus-open #gadss-bar { left: calc((100vw - 322px) / 2); }
         body.stage-open #gadss-bar { display: none; }
-        .flight-table tbody tr.flight-row.gadss-caution td:first-child { border-left-color: #f5be28 !important; }
-        .flight-table tbody tr.flight-row.gadss-warning td:first-child { border-left-color: #e83c3c !important; }
         .flight-table tbody tr.flight-row.gadss-caution { background: rgba(245,190,40,0.12); }
         .flight-table tbody tr.flight-row.gadss-warning { background: rgba(232,60,60,0.12); }
         .ff-gadss { display: none; }

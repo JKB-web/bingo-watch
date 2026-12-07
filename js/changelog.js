@@ -12,6 +12,26 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-07.2', img: 'img/news/2026-12-07-2.webp',
+      da: { t: 'Flyene i 3D ligner rigtige fly', p: [
+          'Cockpitruderne sidder nu, hvor de skal: <b>to forruder foran</b> på næsen og <b>to sideruder</b> på hver side, med rammer omkring. Næsen har fået en flad underside og en top, der skråner ned mod spidsen, som på et rigtigt trafikfly.',
+          'Overfladen er mindre "plastik": pladerne skifter en anelse i nuancen, vingens forkant er blank metal, og bugen bag vingen har lidt grå snavs.',
+          'Vingefanget passer nu til det rigtige fly (før var nogle typer op til 7 % for brede). Positionslysene er små punkter i dagslys i stedet for store lysskær.',
+          'Det valgte fly i Aktive fly har ikke længere en farvet kant i venstre side – rækken løfter sig i stedet en smule fra listen.'] },
+      en: { t: 'The 3D aircraft look like real aircraft', p: [
+          'The cockpit windows are now where they belong: <b>two windscreen panes in front</b> of the nose and <b>two side windows</b> on each side, with frames around them. The nose has a flat underside and a top that slopes down to the tip, like a real airliner.',
+          'The skin looks less like plastic: the panels vary slightly in shade, the wing leading edge is bare metal and the belly behind the wing has a little grey grime.',
+          'The wingspan now matches the real aircraft (some types were up to 7 % too wide). In daylight the position lights are small points instead of big halos.',
+          'The selected flight in Active Flights no longer has a coloured edge on the left – the row lifts slightly off the list instead.'] } },
+    { id: '2026-12-07.1',
+      da: { t: 'Skriv til flyet med ACARS i flypanelet', p: [
+          'Når du følger et fly, har flypanelet nu et <b>ACARS-vindue</b>: tryk på ACARS-linjen, og du ser hele samtalen med flyet.',
+          'Herfra kan du bede om en <b>positionsrapport</b>, sende <b>vejret</b> for destinationen, <b>skrive en besked</b> til flyet eller <b>omdirigere</b> det til ALT1/ALT2.',
+          'Det er <b>samme samtale</b> som i Flyv med flyet – det du skriver det ene sted, ses også det andet. Når vinduet er lukket, viser linjen den nyeste besked og en prik ved nyt svar. Besætningens svar er simulerede.'] },
+      en: { t: 'Write to the aircraft with ACARS in the flight panel', p: [
+          'When you follow an aircraft, the flight panel now has an <b>ACARS window</b>: tap the ACARS line to see the whole conversation with the aircraft.',
+          'From here you can ask for a <b>position report</b>, send the destination\'s <b>weather</b>, <b>write a message</b> to the aircraft or <b>divert</b> it to ALT1/ALT2.',
+          'It is the <b>same conversation</b> as in Fly along – what you write in one place is shown in the other. While the window is closed, the line shows the newest message and a dot for a new answer. The crew\'s answers are simulated.'] } },
     { id: '2026-12-05.3',
       da: { t: 'Rettet: hvid jord i Flyv med flyet', p: [
           'På nogle telefoner blev jorden under flyet ikke tegnet, når 3D-terrænet var slået til – landskabet var helt hvidt, og bygningerne svævede. Flyv med flyet tjekker nu selv, om jorden bliver tegnet, og skifter ellers til <b>fladt landskab</b> (uden bjerge) og siger det. Valget huskes på enheden i en uge.'] },

@@ -452,6 +452,7 @@ function openFlightFocus(num) {
     setFocusRouteFilter();
     renderProfileChart(p);
     updateFlightFocus();
+    if (typeof renderAcars === 'function') renderAcars(p);
 }
 function toggleFlightFocusExpand() {
     if (!isMobileUI()) return;

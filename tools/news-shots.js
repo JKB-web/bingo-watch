@@ -44,6 +44,21 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-07.2': async (b) => {
+    // the new nose and cockpit windows in Fly along: an A320neo on the approach, free camera in front of the nose
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg); await draw(pg, 60); await sleep(1500);
+    await pg.evaluate(() => { const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 300 && q.ac.cat === 'narrow')[0] || Object.values(activePlaneMarkers).find(q => !q.landed);
+      const ty = AC_CATS.narrow.types.find(t => t[0] === 'A20N'); p.ac = { ...p.ac, cat: 'narrow', code: 'A20N', name: ty[1], type: ty[1], cargo: false };
+      p.flownDistNm = p.route.total * 0.5; selectFlightFromLog(p.num); window.__n = p.num; });
+    await sleep(2000); await pg.evaluate(() => startFlyAlong(window.__n)); await sleep(6000);
+    await pg.evaluate(() => { const P = flyAlong.path; faJumpTo(P.sTouch - 6); let best = -90;      // on the approach, the sun about 40° up
+      for (let m = 0; m < 1440; m += 10) { const t = Date.now() + m * 60000, st = faState(flyAlong.s), el = sunAltitude(st.lat, st.lon, sunPosition(new Date(t))); if (el <= 40 && el > best) { best = el; flyAlong.timeOverride = t; } } });
+    await pg.keyboard.press('5'); await sleep(500);
+    await pg.evaluate(() => { flyAlong.orbit = { yaw: 150, el: 8, dist: 0.7 }; });   // free camera, front three-quarter, close
+    await sleep(16000);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-05.2': async (b) => {
     // taxi out of Copenhagen on real taxiways (Overpass, fetched live): the map and Fly along, on a phone
     const { ctx, pg } = await open(b, { ...devices['Pixel 7'] });
