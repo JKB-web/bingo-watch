@@ -44,6 +44,22 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-07.3': async (b) => {
+    // game 1 of an evening: the app has found a winning card, the number grid in card columns and the winners list
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg);
+    await pg.evaluate(() => { const wo = window.open; window.open = () => null;
+      document.getElementById('gen-players').value = 12; document.getElementById('gen-games').value = 3; document.getElementById('gen-per').value = 1; generateAndPrintCards(); window.open = wo; applyGameSetup({ mode: 'mix', sets: [1] });
+      const g = generatedCards['5-1-1'], row = r => g.map(c => c[r]).filter(Boolean), rest = [];
+      for (let n = 1; n <= 90 && rest.length < 8; n++) if (!g.some(c => c.includes(n))) rest.push(n);
+      rest.forEach(n => finalize(n)); row(0).forEach(n => finalize(n)); approveWin('5-1-1'); nextStep();
+      approveWin('', 'Hanne'); nextStep(); row(1).forEach(n => finalize(n)); });
+    await sleep(2500);
+    await pg.evaluate(() => { if (document.getElementById('panel-winners').style.display === 'none') toggleWindow('panel-winners');
+      const w = document.getElementById('panel-winners'); w.style.left = '930px'; w.style.top = '510px'; w.style.width = '420px'; w.style.height = '300px'; });
+    await sleep(1200);
+    const png = await pg.screenshot({ clip: { x: 360, y: 50, width: 1020, height: 790 } }); await ctx.close(); return png;
+  },
   '2026-12-07.2': async (b) => {
     // the new nose and cockpit windows in Fly along: an A320neo on the approach, free camera in front of the nose
     const { ctx, pg } = await open(b, DESK);

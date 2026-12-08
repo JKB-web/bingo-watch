@@ -7,7 +7,8 @@
 let callerWin = null;
 function callerState() {
     return { drawn: drawnNumbers.slice(), spinning: isSpinning, auto: !!autopilotInterval, round: currentRound, lang: currentLang, stage: document.body.classList.contains('stage-open'), last: drawnNumbers[drawnNumbers.length - 1] || null, lingo: drawnNumbers.length ? lingoFor(drawnNumbers[drawnNumbers.length - 1]) : '',
-             cards: Object.keys(generatedCards || {}).length, dark: wxIsDark(), season };
+             cards: Object.keys(generatedCards || {}).length, dark: wxIsDark(), season,
+             game: gameNo, cand: bankoState.candidates.slice(), near: bankoState.near, plates: bankoState.plates, won: wonThisRound(), mode: playMode(), sets: setupText() };
 }
 setInterval(() => { if (callerWin && callerWin.closed) { callerWin = null; try { localStorage.removeItem('bingoCallerOpen'); } catch (e) {} } }, 2000);
 setTimeout(() => {   // after a reload of this page: offer to reconnect the caller screen with one click
@@ -20,12 +21,13 @@ function callerMark(n) {           // tap a number on the caller screen = mark i
     if (!startTime) { startTime = new Date(); statsInterval = setInterval(updateStats, 1000); }
     finalize(n);
 }
-function callerCheck(id) {
-    const g = generatedCards && generatedCards[id];
+function callerCheck(raw) {
+    const id = cardId(raw), g = id && generatedCards && generatedCards[id];
     if (!g) return null;
     let rows = 0, hit = 0;
     for (let r = 0; r < 3; r++) { let need = 0, h = 0; for (let c = 0; c < 9; c++) { const v = g[c][r]; if (v) { need++; if (drawnNumbers.includes(v)) h++; } } hit += h; if (h === need) rows++; }
-    return { rows, hit, ok: rows >= currentRound };
+    const set = plateSet(id), inPlay = plateInPlay(id);
+    return { id, rows, hit, set, inPlay, ok: rows >= currentRound && inPlay, reg: isRegistered(id) };
 }
 function callerShowCheck(id) {
     const win = document.getElementById('panel-verify');
@@ -64,7 +66,9 @@ function CALLER_HTML() {
     '<style>' + CALLER_CSS + '</style></head><body>' +
     '<div id="lost" hidden></div>' +
     '<header><span class="brand">✈ BINGO WATCH</span><span id="count"></span></header>' +
+    '<div class="gameline" id="gameline"></div>' +
     '<section class="now"><div class="num" id="num">--</div><div class="lingo" id="lingo"></div><div class="recent" id="recent"></div></section>' +
+    '<div class="bk" id="bk"></div>' +
     '<button id="next" class="next" onclick="act(\'next\')">NEXT</button>' +
     '<div class="row"><button id="undo" onclick="act(\'undo\')"></button><button id="auto" onclick="act(\'auto\')"></button><button id="banko" class="banko" onclick="act(\'banko\')">BANKO!</button></div>' +
     '<div class="seg" id="round"><button data-r="1" onclick="act(\'round\',1)"></button><button data-r="2" onclick="act(\'round\',2)"></button><button data-r="3" onclick="act(\'round\',3)"></button></div>' +
@@ -97,27 +101,46 @@ const CALLER_CSS = `
     .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; padding:3px; border-radius:8px; background:rgba(127,127,127,.12); }
     .seg button { border:none; background:transparent; padding:7px 4px; font-size:12px; color:var(--muted); }
     .seg button.on { background:var(--card); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.12); }
-    .grid { display:grid; grid-template-columns:repeat(10, minmax(0,1fr)); gap:4px; }
-    .grid button { padding:0; aspect-ratio:1.65; font-size:13px; font-variant-numeric:tabular-nums; color:var(--muted); background:transparent; }
-    .grid button.on { background:var(--on); color:var(--onText); border-color:transparent; opacity:.75; }
-    .grid button.last { opacity:1; box-shadow:0 0 0 3px rgba(127,127,127,.35); }
+    .grid { display:grid; grid-template-columns:repeat(9, minmax(0,1fr)); gap:4px; }
+    .grid button { padding:0; aspect-ratio:1.9; font-size:13px; font-variant-numeric:tabular-nums; color:var(--muted); background:transparent; }
+    .grid button.on { background:var(--on); color:var(--onText); border-color:transparent; }
+    .grid button.last { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--on); font-weight:800; }
     .check { display:grid; grid-template-columns:1fr auto auto; gap:6px; }
     .check input { font:inherit; padding:9px 10px; border:1px solid var(--line); border-radius:7px; background:var(--card); color:var(--text); }
     #cres { min-height:18px; font-size:13px; font-weight:600; }
     #cres.ok { color:#30a46c; } #cres.no { color:var(--muted); } #cres.bad { color:#e5484d; }
     #lost { position:fixed; inset:0; background:rgba(12,13,16,.85); color:#fff; display:flex; align-items:center; justify-content:center; text-align:center; padding:30px; font-weight:600; z-index:9; }
-    #lost[hidden] { display:none; }`;
+    #lost[hidden] { display:none; }
+    .gameline { display:flex; justify-content:space-between; gap:8px; font-size:13px; font-weight:600; color:var(--muted); }
+    .gameline b { color:var(--text); }
+    .bk { display:flex; flex-direction:column; gap:6px; } .bk:empty { display:none; }
+    .bk .found { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 12px; border-radius:10px; background:rgba(48,164,108,.14); border:1px solid rgba(48,164,108,.45); font-weight:600; }
+    .bk .found span { flex:1; min-width:150px; }
+    .bk .found button { background:#30a46c; color:#fff; border-color:transparent; padding:8px 12px; }
+    .bk .go { background:var(--acc); color:#fff; border-color:transparent; font-size:15px; padding:12px; }
+    .bk .own { font-size:14px; padding:10px; }
+    .check[hidden], #cres[hidden] { display:none !important; }
+    #cres button { margin-left:8px; padding:5px 10px; background:#30a46c; color:#fff; border-color:transparent; }`;
 const CALLER_JS = `
     const M = () => { try { return window.opener && !window.opener.closed && window.opener.callerState ? window.opener : null; } catch (e) { return null; } };
     const T = { da: { next:'NÆSTE NUMMER', undo:'↶ Fortryd', auto:'Autopilot', round:['1 række','2 rækker','Fuld plade'], check:'Tjek', show:'Vis på storskærm', ph:'Plade-ID',
                       stage:'Storskærm', of:'af 90', lost:'Forbindelsen til hovedskærmen er tabt. Tryk på "Genforbind opråber-skærm" på hovedskærmen.',
-                      remove:'Fjern tallet {n} fra spillet?', nf:'Plade {id} findes ikke', okTxt:'Gyldig gevinst – {r}', noTxt:'Ikke nok – {r}', rows:['0 rækker','1 række','2 rækker','fuld plade'], nocards:'Ingen plader genereret' },
+                      remove:'Fjern tallet {n} fra spillet?', nf:'Plade {id} findes ikke', okTxt:'Gyldig gevinst – {r}', noTxt:'Ikke nok – {r}', rows:['0 rækker','1 række','2 rækker','fuld plade'], nocards:'Ingen plader genereret',
+                      game:'Spil', near1:'1 plade mangler ét tal', nearN:'{n} plader mangler ét tal', near0:'Ingen plade mangler kun ét tal', own:'Egne plader – tjek dem i hånden', found:'Banko på plade {ids}', approve:'Godkend', approved:'Godkendt ✓',
+                      step:['Videre til 2 rækker','Videre til fuld plade','Start spil {g}'], wrong:'Pladen er fra SPIL {g} – der spilles på {c}',
+                      ownBtn:'Registrér vinder', ownMix:'Registrér egen plade', ownAsk:'Vinderens navn eller pladenummer (kan være tomt):', ownLine:'Egne plader – godkend vinderen' },
                en: { next:'NEXT NUMBER', undo:'↶ Undo', auto:'Autopilot', round:['1 row','2 rows','Full card'], check:'Check', show:'Show on big screen', ph:'Card ID',
                       stage:'Big screen', of:'of 90', lost:'Lost the connection to the main screen. Press "Reconnect caller screen" on the main screen.',
-                      remove:'Remove number {n} from the game?', nf:'Card {id} not found', okTxt:'Valid win – {r}', noTxt:'Not enough – {r}', rows:['0 rows','1 row','2 rows','full card'], nocards:'No cards generated' } };
+                      remove:'Remove number {n} from the game?', nf:'Card {id} not found', okTxt:'Valid win – {r}', noTxt:'Not enough – {r}', rows:['0 rows','1 row','2 rows','full card'], nocards:'No cards generated',
+                      game:'Game', near1:'1 card needs one number', nearN:'{n} cards need one number', near0:'No card needs just one number', own:'Own cards – check them by hand', found:'Bingo on card {ids}', approve:'Approve', approved:'Approved ✓',
+                      step:['On to 2 rows','On to full card','Start game {g}'], wrong:'The card is from GAME {g} – playing {c}',
+                      ownBtn:'Register winner', ownMix:'Register own card', ownAsk:"The winner's name or card number (may be empty):", ownLine:'Own cards – approve the winner' } };
     let sig = '', lastNum = null;
     const grid = document.getElementById('grid');
-    for (let i = 1; i <= 90; i++) { const b = document.createElement('button'); b.textContent = i; b.id = 'g' + i; b.onclick = () => act('mark', i); grid.appendChild(b); }
+    for (let i = 1; i <= 90; i++) {   // laid out like the plates: column 1 = 1–9, column 2 = 10–19 … column 9 = 80–90
+        const b = document.createElement('button'), c = i === 90 ? 8 : Math.floor(i / 10);
+        b.textContent = i; b.id = 'g' + i; b.onclick = () => act('mark', i); b.style.gridColumn = c + 1; b.style.gridRow = i - (c ? c * 10 : 1) + 1; grid.appendChild(b);
+    }
     function act(a, v) {
         const m = M(); if (!m) return;
         const st = m.callerState(), t = T[st.lang] || T.en;
@@ -127,12 +150,19 @@ const CALLER_JS = `
         if (a === 'banko') m.triggerConfetti();
         if (a === 'round') m.setRound(v);
         if (a === 'stage') m.toggleStage();
+        if (a === 'approve') m.approveWin(v);
+        if (a === 'nextstep') m.nextStep(true);
+        if (a === 'own') { const n = prompt(t.ownAsk, ''); if (n !== null) m.approveWin('', n); }
         if (a === 'mark') { if (st.drawn.includes(v)) { if (confirm(t.remove.replace('{n}', v))) m.removeNumber(v); } else m.callerMark(v); }
         if (a === 'check' || a === 'show') {
             const id = document.getElementById('cid').value.trim(), out = document.getElementById('cres');
             const r = m.callerCheck(id);
             if (!r) { out.className = 'bad'; out.textContent = st.cards ? t.nf.replace('{id}', id || '–') : t.nocards; }
-            else { out.className = r.ok ? 'ok' : 'no'; out.textContent = (r.ok ? t.okTxt : t.noTxt).replace('{r}', t.rows[r.rows]) + ' · ' + r.hit + '/15'; }
+            else if (!r.inPlay) { out.className = 'bad'; out.textContent = t.wrong.replace('{g}', r.set).replace('{c}', st.sets); }
+            else {
+                out.className = r.ok ? 'ok' : 'no'; out.textContent = (r.ok ? t.okTxt : t.noTxt).replace('{r}', t.rows[r.rows]) + ' · ' + r.hit + '/15';
+                if (r.ok) { if (r.reg) out.textContent += ' · ' + t.approved; else { const b = document.createElement('button'); b.textContent = t.approve; b.onclick = () => { act('approve', r.id); out.textContent = t.approved; }; out.appendChild(b); } }
+            }
             if (a === 'show' && r) m.callerShowCheck(id);
         }
         setTimeout(render, 30);
@@ -155,6 +185,18 @@ const CALLER_JS = `
         const au = document.getElementById('auto'); au.textContent = t.auto; au.classList.toggle('on', s.auto);
         document.querySelectorAll('#round button').forEach((b, i) => { b.textContent = t.round[i]; b.classList.toggle('on', s.round === i + 1); });
         document.getElementById('count').textContent = s.drawn.length + ' ' + t.of;
+        document.getElementById('gameline').innerHTML = '<span><b>' + t.game + ' ' + s.game + '</b> · ' + t.round[s.round - 1] + (s.mode !== 'own' ? ' · ' + s.sets : '') + '</span><span>' +
+            (s.mode === 'own' ? t.ownLine : s.plates ? (s.near === 1 ? t.near1 : s.near ? t.nearN.replace('{n}', s.near) : t.near0) : t.own) + '</span>';
+        document.querySelector('.check').hidden = s.mode === 'own'; document.getElementById('cres').hidden = s.mode === 'own';
+        const bk = document.getElementById('bk'); bk.innerHTML = '';
+        if (s.cand.length) {
+            const f = document.createElement('div'); f.className = 'found';
+            const sp = document.createElement('span'); sp.textContent = t.found.replace('{ids}', s.cand.join(', ')); f.appendChild(sp);
+            s.cand.forEach(id => { const b = document.createElement('button'); b.textContent = t.approve + (s.cand.length > 1 ? ' ' + id : ''); b.onclick = () => act('approve', id); f.appendChild(b); });
+            bk.appendChild(f);
+        }
+        if (s.drawn.length && s.mode !== 'print') { const o = document.createElement('button'); o.className = 'own'; o.textContent = s.mode === 'own' ? t.ownBtn : t.ownMix; o.onclick = () => act('own'); bk.appendChild(o); }
+        if (s.won) { const g = document.createElement('button'); g.className = 'go'; g.textContent = t.step[s.round - 1].replace('{g}', s.game + 1) + ' →'; g.onclick = () => act('nextstep'); bk.appendChild(g); }
         const num = document.getElementById('num');
         num.textContent = s.spinning ? '…' : (s.last || '--');
         if (s.last !== lastNum && s.last) { num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }

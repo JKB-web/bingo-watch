@@ -454,3 +454,131 @@ body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
     #fly-hud .fh-acars { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 56%; }
     #fly-hud.acars-open .fh-nd, #fly-hud.acars-open .fh-note, #fly-hud.acars-open .fh-col { display: none; }
 }
+
+/* ---------- Games, wins and the number grid (banko.js) ---------- */
+/* game number with a stepper, the app's plates for it, and the winners */
+.game-bar { display: flex; align-items: center; gap: 8px; flex: none; font-size: 12px; }
+.game-step { display: inline-flex; align-items: center; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--card-bg); }
+.game-step button { width: 26px; height: 26px; border: none; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.game-step button:hover { color: var(--text-main); }
+.game-step .material-icons-outlined { font-size: 18px; }
+.game-name { padding: 0 4px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.game-name b { color: var(--text-main); font-size: 14px; font-variant-numeric: tabular-nums; }
+.game-plates { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.game-winners { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: transparent; color: var(--text-main); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.game-winners:hover { background: var(--card-hover); }
+.game-winners .material-icons-outlined { font-size: 16px; }
+.game-wcount:not(:empty) { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+[data-theme="dark"] .game-wcount:not(:empty) { color: #0f1114; }
+
+/* a found win and the way on (next round / next game) */
+.banko-bar { display: none; flex-direction: column; gap: 6px; flex: none; }
+.banko-bar.show { display: flex; }
+.bb-found { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; border-radius: var(--r-md); background: rgba(48,164,108,0.12); border: 1px solid rgba(48,164,108,0.4); font-size: 13px; }
+.bb-found .material-icons-outlined { color: var(--success-green); font-size: 20px; }
+.bb-text { flex: 1; min-width: 140px; }
+.bb-btn { height: 30px; padding: 0 12px; border: none; border-radius: var(--r-sm); background: var(--success-green); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.bb-next { display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: var(--r-md); background: rgba(var(--accent-rgb), 0.08); color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.bb-next:hover { background: rgba(var(--accent-rgb), 0.14); }
+.bb-next .material-icons-outlined { font-size: 18px; }
+
+/* a quiet secondary button (clear, own card, start over) */
+.btn-quiet { height: 36px; padding: 0 14px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.btn-quiet:hover { background: var(--card-hover); }
+
+/* winners */
+#panel-winners .window-content { display: flex; flex-direction: column; gap: 10px; }
+.winners-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.wn-empty { color: var(--text-muted); font-size: 13px; text-align: center; padding: 24px 12px; }
+.wn-head { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+.wn-row { display: grid; grid-template-columns: 84px 1fr auto 24px; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r-sm); background: var(--card-bg); border: 1px solid var(--border-light); font-size: 13px; }
+.wn-round { color: var(--text-muted); }
+.wn-who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wn-num { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+.wn-del { width: 24px; height: 24px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.wn-del:hover { color: var(--alert-red); }
+.wn-del .material-icons-outlined { font-size: 16px; }
+.winners-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
+.winners-actions .btn-action { margin: 0; }
+
+/* card generator and verify */
+.gen-note { font-size: 12px; color: var(--text-muted); margin: -4px 0 12px; line-height: 1.4; }
+.verify-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; flex: none; }
+.verify-actions:empty { display: none; }
+.verify-actions .btn-action { width: auto; margin: 0; padding: 0 16px; height: 36px; }
+.va-done { color: var(--success-green); font-weight: 600; font-size: 13px; align-self: center; }
+.verify-card-frame.own .verify-grid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.verify-card-frame.own .v-cell { width: 36px; }
+.v-cell.miss { background: transparent; border: 1px solid var(--alert-red); color: var(--alert-red); }
+
+/* number grid laid out like the plates (columns 1–9, 10–19 … 80–90); the drawn numbers are the ones that stand out */
+.grid-container { grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: repeat(11, minmax(0, 1fr)); }
+.grid-cell { color: var(--text-muted); }
+.grid-cell.active, [data-theme="dark"] .grid-cell.active { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+[data-theme="dark"] .grid-cell.active { color: #0f1114; }
+.grid-cell.latest, [data-theme="dark"] .grid-cell.latest { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--solid-surface, #fff), 0 0 0 4px var(--accent); font-weight: 800; z-index: 1; }
+[data-theme="dark"] .grid-cell.latest { color: #0f1114; }
+.stage-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: repeat(11, minmax(0, 1fr)); gap: 0.5vw; }
+
+/* the winners on the big screen take the place of the number grid */
+.stage-wins { display: none; }
+body.stage-winners .stage-grid { display: none; }
+body.stage-winners .stage-wins { display: flex; flex-direction: column; gap: 2vh; align-self: center; max-height: 80vh; overflow: hidden; font-size: clamp(16px, 1.9vw, 30px); color: #fff; }
+.sw-title { font-size: 1.5em; font-weight: 700; }
+.sw-head { font-weight: 700; color: rgba(242,245,251,0.65); margin-bottom: 0.3em; }
+.sw-row { display: grid; grid-template-columns: 8em 1fr auto; gap: 1em; padding: 0.35em 0; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.sw-row span { color: rgba(242,245,251,0.75); }
+.sw-empty { color: rgba(242,245,251,0.7); }
+
+/* phone: the empty verify sheet should not fill the screen */
+@media (max-width: 768px) {
+    #panel-verify .verify-display { flex: none; min-height: 140px; }
+    .wn-row { grid-template-columns: 74px 1fr 24px; } .wn-num { grid-column: 2; grid-row: 2; }
+}
+.stage-grid .sg { aspect-ratio: 1.45; }
+
+/* ---------- How the game is played (game setup, banko.js) ---------- */
+.game-setup { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.game-setup:hover { background: var(--card-hover); color: var(--text-main); }
+.game-setup .material-icons-outlined { font-size: 16px; flex: none; }
+.game-setup span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-own { display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border: 1px solid var(--border-light); border-radius: var(--r-md); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.bb-own:hover { background: var(--card-hover); }
+.bb-own .material-icons-outlined { font-size: 18px; color: var(--text-muted); }
+/* own plates only: nothing to generate or check */
+body.play-own #dock-btn-panel-gen, body.play-own #dock-btn-panel-verify { display: none !important; }
+
+.gs-overlay { position: fixed; inset: 0; z-index: 9500; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(10,12,16,0.45); }
+.gs-overlay.open { display: flex; animation: fadeIn 0.15s; }
+.gs-card { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: var(--r-lg); background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-light); box-shadow: 0 18px 50px rgba(0,0,0,0.25); }
+:root:not([data-theme="dark"]) .gs-card { background: #fff; }
+[data-theme="dark"] .gs-card { background: #181a1f; }
+.gs-head { display: flex; align-items: center; gap: 8px; }
+.gs-head h3 { margin: 0; flex: 1; font-size: 17px; font-weight: 700; }
+.gs-x { width: 30px; height: 30px; padding: 0; border: none; border-radius: var(--r-sm); background: transparent; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.gs-x:hover { background: var(--card-hover); color: var(--text-main); }
+.gs-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gs-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; text-align: left; border: 1px solid var(--border-light); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-main); font: inherit; cursor: pointer; }
+.gs-mode:hover { border-color: rgba(var(--accent-rgb), 0.45); }
+.gs-mode .material-icons-outlined { font-size: 22px; color: var(--text-muted); }
+.gs-mode b { font-size: 14px; }
+.gs-mode span:last-child { font-size: 12px; line-height: 1.35; color: var(--text-muted); }
+.gs-mode.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.08); box-shadow: inset 0 0 0 1px var(--accent); }
+.gs-mode.on .material-icons-outlined { color: var(--accent); }
+.gs-label { font-size: 13px; font-weight: 700; margin-bottom: -6px; }
+.gs-sets { display: flex; flex-wrap: wrap; gap: 6px; }
+.gs-set { height: 34px; padding: 0 14px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.03em; cursor: pointer; }
+.gs-set.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .gs-set.on { color: #0f1114; }
+.gs-note { font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
+.gs-make { align-self: flex-start; }
+.gs-warn { font-size: 13px; padding: 8px 10px; border-radius: var(--r-sm); background: rgba(229,72,77,0.08); color: var(--text-main); }
+.gs-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.gs-actions .btn-action { width: auto; margin: 0; padding: 0 18px; height: 36px; }
+.gs-actions .btn-action:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 560px) {
+    .gs-modes { grid-template-columns: 1fr; }
+    .gs-mode { display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; row-gap: 2px; }
+    .gs-mode .material-icons-outlined:first-child { grid-row: 1 / 3; }
+}
+.gs-card:focus { outline: none; }

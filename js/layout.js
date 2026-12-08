@@ -34,9 +34,10 @@ function ensureInitialPositions() {
     const pTop = G + deckH + G;
     place['panel-prizes'] = { left: deckL, top: Math.min(pTop, H - 360 - G), w: deckW, h: 360, show: false };
     const cx = Math.max(deckL, Math.round(W / 2 - 180));
-    place['panel-gen'] = { left: cx, top: 90, w: 360, h: 260, show: false };
+    place['panel-gen'] = { left: cx, top: 90, w: 360, h: 410, show: false };
     place['panel-verify'] = { left: cx, top: 90, w: 360, h: 380, show: false };
     place['panel-tie'] = { left: cx, top: 90, w: 360, h: 280, show: false };
+    place['panel-winners'] = { left: cx, top: 90, w: 380, h: 420, show: false };
     place['panel-settings'] = { left: cx, top: 70, w: 380, h: 460, show: false };
 
     const mobile = isMobileUI();
@@ -72,7 +73,7 @@ window.addEventListener('resize', () => {
 // One full-width sheet at a time + a bottom tab bar. Desktop is untouched.
 const MOBILE_TABS = { draw: 'panel-control', grid: 'panel-grid', flights: 'panel-log' };
 function mobileSetTab(tab) {
-    const all = ['panel-log', 'panel-control', 'panel-metar', 'panel-prizes', 'panel-grid', 'panel-gen', 'panel-verify', 'panel-tie', 'panel-settings'];
+    const all = ['panel-log', 'panel-control', 'panel-metar', 'panel-prizes', 'panel-grid', 'panel-gen', 'panel-verify', 'panel-tie', 'panel-winners', 'panel-settings'];
     const target = MOBILE_TABS[tab] || (tab.startsWith('panel-') ? tab : null);
     all.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = (id === target) ? 'flex' : 'none'; });
     const more = document.getElementById('m-more'); if (more) { more.classList.toggle('open', tab === 'more'); if (tab === 'more') renderMobileMore(); }

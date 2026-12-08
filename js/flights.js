@@ -887,6 +887,7 @@ function finalize(presetNum) {
         updateLog(flight);
         playSound(drawSoundName());
         saveGame();
+        if (typeof bankoRefresh === 'function') bankoRefresh(true);   // has one of the app's plates won?
     } finally {
         isSpinning = false;
     }
@@ -918,6 +919,7 @@ function removeNumber(removedNum) {
     showCurrentNumber();
     updateCommonUI();
     saveGame();
+    if (typeof bankoRefresh === 'function') bankoRefresh(false);
 }
 function showCurrentNumber() {
     const t = translations[currentLang];
@@ -1020,7 +1022,7 @@ function filterLog(query) {
     });
 }
 
-function resetGame() {
+function resetGame(quiet) {
     const t = translations[currentLang];
     if(autopilotInterval) {
         clearInterval(autopilotInterval);
@@ -1054,5 +1056,6 @@ function resetGame() {
 
     updateRecent();
     saveGame();
-    showToast(currentLang === 'da' ? 'Nyt spil startet' : 'New game started');
+    if (typeof bankoRefresh === 'function') bankoRefresh(false);
+    if (!quiet) showToast(currentLang === 'da' ? 'Nyt spil startet' : 'New game started');
 }

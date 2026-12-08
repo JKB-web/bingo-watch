@@ -143,6 +143,7 @@ function renderDock() {
         if(item.id === 'panel-gen') label = translations[currentLang].genTitle;
         if(item.id === 'panel-verify') label = translations[currentLang].verifyTitle;
         if(item.id === 'panel-tie') label = translations[currentLang].tieShort;
+        if(item.id === 'panel-winners') label = translations[currentLang].winnersTitle;
         if(item.id === 'manual') label = translations[currentLang].manualLabel;
 
         btn.title = label;
@@ -282,6 +283,7 @@ function updateStats() {
 document.addEventListener('keydown', (e) => {
     const tag = e.target.tagName;
     if (e.key === 'Escape' && document.body.classList.contains('manual-open')) { closeManual(); return; }   // also from the search field
+    if (document.querySelector('#gameSetup.open')) { if (e.key === 'Escape') closeGameSetup(); return; }   // the game setup is open: no shortcuts
     if(tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return; // FIX: also ignore SELECT/TEXTAREA
     if(e.key === ' ' && tag === 'BUTTON') return; 
 
@@ -399,10 +401,13 @@ function playSound(type) {
     }
 }
 
+// Where a number sits in a grid laid out like the plates: column 1 = 1–9, column 2 = 10–19 … column 9 = 80–90 (11 numbers)
+function plateGridPos(n) { const c = n === 90 ? 8 : Math.floor(n / 10), start = c === 0 ? 1 : c * 10; return { col: c + 1, row: n - start + 1 }; }
 function createGrid() {
     const grid = document.getElementById('grid'); grid.innerHTML = '';
     for (let i = 1; i <= maxNumber; i++) {
-        const cell = document.createElement('div'); cell.className = 'grid-cell'; cell.id = 'cell-' + i; cell.textContent = i; 
+        const cell = document.createElement('div'); cell.className = 'grid-cell'; cell.id = 'cell-' + i; cell.textContent = i;
+        const gp = plateGridPos(i); cell.style.gridColumn = gp.col; cell.style.gridRow = gp.row;
         cell.onclick = function() {
             if (!manualMode || isSpinning) return;              // never two numbers at once
             if (!drawnNumbers.includes(i)) {

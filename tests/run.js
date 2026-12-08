@@ -15,13 +15,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // A draw rolls for up to ~2 s and ignores new presses meanwhile (on purpose). Wait until it has really
 // finished instead of a fixed time – a busy test machine made the fixed waits flaky.
 const drawSettled = (pg, n) => pg.waitForFunction(n => !isSpinning && (n === undefined || drawnNumbers.length === n), n, { timeout: 15000 }).catch(() => {});
+let keepPopups = false;   // the caller-screen test needs its popup window
 async function setup(ctxOpts = { viewport: { width: 1440, height: 900 } }, label='desktop') {
   const ctx = await browser.newContext(ctxOpts);
   await net.attach(ctx);
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(`[${label}] PAGEERR ${e.message} ${((e.stack || '').split('\n')[1] || '').trim()}`));
   pg.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|ERR_INTERNET|Failed to load resource|net::|smartWeatherSearch|Style is not done loading|Live atmosphere|CORS|fetch/i.test(m.text())) errs.push(`[${label}] CONSOLE ${m.text().slice(0, 200)}`); });
-  pg.on('popup', async p => { await p.close().catch(()=>{}); });
+  pg.on('popup', async p => { if (!keepPopups) await p.close().catch(()=>{}); });
   return { ctx, pg };
 }
 let browser;
@@ -65,10 +66,14 @@ let browser;
   // ---------- undo / reset ----------
   await pg.click('#fab-undo'); await sleep(200);
   check('Fortryd', 'Fortryd fjerner sidste tal + fly + logrække', await pg.evaluate(() => drawnNumbers.length === 89 && Object.keys(activePlaneMarkers).length === 89 && document.querySelectorAll('#flightLogTableBody tr.flight-row').length === 89));
-  dialogAnswer = false; await pg.click('.new-game-btn'); await sleep(200);
-  check('Nyt spil', 'Annullér beholder spillet', await pg.evaluate(() => drawnNumbers.length === 89));
-  dialogAnswer = true; await pg.click('.new-game-btn'); await sleep(300);
+  await pg.click('.new-game-btn'); await pg.waitForSelector('#gameSetup.open #gs-cancel', { timeout: 5000 }).catch(() => {});
+  const setupShown = await pg.evaluate(() => document.querySelectorAll('#gameSetup .gs-mode').length === 3 && /Start spil 2/.test(document.getElementById('gs-start').innerText));
+  await pg.keyboard.press(' '); await sleep(200);   // shortcuts are off while the setup is open
+  await pg.click('#gs-cancel'); await sleep(200);
+  check('Nyt spil', 'Nyt spil viser opsætning; Annullér beholder spillet', setupShown && await pg.evaluate(() => drawnNumbers.length === 89 && !document.querySelector('#gameSetup.open')));
+  await pg.click('.new-game-btn'); await pg.waitForSelector('#gameSetup.open #gs-start', { timeout: 5000 }).catch(() => {}); await pg.click('#gs-start'); await sleep(300);
   check('Nyt spil', 'Bekræft nulstiller alt', await pg.evaluate(() => drawnNumbers.length === 0 && !document.querySelector('.grid-cell.active') && !document.querySelector('.radar-plane') && document.getElementById('flightTime').innerText === '00:00'));
+  check('Nyt spil', 'Nyt spil går videre til spil 2', await pg.evaluate(() => gameNo === 2 && document.getElementById('gameNoLabel').textContent === '2'));
 
   // ---------- manual mode ----------
   await pg.evaluate(() => toggleManualMode(true));
@@ -104,29 +109,112 @@ let browser;
   await pg.click('.start-btn').catch(() => {}); await sleep(300);
 
   // ---------- cards / verify ----------
-  await pg.evaluate(() => { document.getElementById('gen-players').value = 4; document.getElementById('gen-cards').value = 2; generateAndPrintCards(); });
+  await pg.evaluate(() => { document.getElementById('gen-players').value = 4; document.getElementById('gen-games').value = 2; document.getElementById('gen-per').value = 1; generateAndPrintCards(); });
   await sleep(800);
-  check('Plader', '8 plader genereret og gemt', await pg.evaluate(() => Object.keys(generatedCards).length === 8 && !!localStorage.getItem('bingoGeneratedCards')));
+  check('Plader', '8 plader genereret og gemt (4 spillere × 2 spil)', await pg.evaluate(() => Object.keys(generatedCards).length === 8 && !!localStorage.getItem('bingoGeneratedCards') && JSON.parse(localStorage.getItem('bingoCardsMeta')).perGame === 1));
+  check('Plader', 'Plade-ID er spiller-spil-plade (4-2-1) og står på pladen', await pg.evaluate(() => Object.keys(generatedCards).sort().join() === '1-1-1,1-2-1,2-1-1,2-2-1,3-1-1,3-2-1,4-1-1,4-2-1' && plateSet('3-2-1') === 2 && plateSet('99-1-1') === 0));
+  check('Plader', 'Plade-ID kan skrives med - . , eller mellemrum', await pg.evaluate(() => [cardId('22-1-2'), cardId('22.1.2'), cardId('22,1,2'), cardId('22 1 2'), cardId('#22-1-2')].every(x => x === '22-1-2') && cardId('Hanne') === null && cardId('4 17 23 58 81') === null));
+  check('Plader', 'Gamle plade-ID (3-2) omdøbes og virker stadig', await pg.evaluate(() => { const keep = cardsMeta; cardsMeta = { ...keep, alias: { '3-2': '3-1-2' } }; const ok = cardId('3-2') === '3-1-2' && cardId('4-2') === '4-2-1'; cardsMeta = keep; return ok; }));
   check('Plader', 'Alle plader gyldige (5 pr. række, rigtige kolonner)', await pg.evaluate(() => Object.values(generatedCards).every(g => [0,1,2].every(r => g.filter(c => c[r]).length === 5) && g.every((col, c) => col.every(v => !v || (v >= (c ? c * 10 : 1) && v <= (c === 8 ? 90 : c * 10 + 9)))))));
   // build a deterministic situation: card 1-1 with exactly row 0 complete
   const vres = await pg.evaluate(async () => {
-    resetGame(); const g = generatedCards['1-1']; const out = {};
+    resetGame(); setGameNo(1); applyGameSetup({ mode: 'mix', sets: [1] }); const g = generatedCards['1-1-1']; const out = {};
     const row = r => g.map(c => c[r]).filter(Boolean);
     toggleManualMode(true); row(0).forEach(n => finalize(n)); toggleManualMode(false);
     const run = async (id) => { document.getElementById('verify-id').value = id; verifyWin(); await new Promise(r => setTimeout(r, 50));
       for (let i = 0; i < 300 && verifyBusy; i++) await new Promise(r => setTimeout(r, 50));   // wait for the scan to finish, not a fixed time
       return document.getElementById('verify-status-text').innerText; };
     if (document.getElementById('panel-verify').style.display === 'none') toggleWindow('panel-verify');
-    setRound(1, true); out.r1 = await run('1-1');
-    setRound(2, true); out.r2 = await run('1-1');
-    row(1).concat(row(2)).forEach(n => finalize(n)); setRound(3, true); out.full = await run('1-1');
+    setRound(1, true); out.r1 = await run('1-1-1');
+    setRound(2, true); out.r2 = await run('1.1.1');
+    row(1).concat(row(2)).forEach(n => finalize(n)); setRound(3, true); out.full = await run('1 1 1');
     out.bad = await run('99-9');
+    out.wrong = await run('2-2-1');
+    const notDrawn = [...Array(90).keys()].map(i => i + 1).find(n => !drawnNumbers.includes(n));
+    out.own = await run(drawnNumbers.slice(0, 3).join(' ') + ' ' + notDrawn); out.notDrawn = notDrawn;
+    out.ownBtn = !!document.querySelector('#verify-actions button');
+    clearVerify(); generatedCards = {}; const keep = JSON.parse(localStorage.getItem('bingoGeneratedCards'));
+    updateVerifyEmptyState(); out.empty = document.getElementById('panel-verify').innerText; generatedCards = keep; updateVerifyEmptyState();
     return out;
   });
   check('Tjek plade', '1 række godkendes i runde 1', /Gyldig/.test(vres.r1), vres.r1);
   check('Tjek plade', '1 række afvises i runde 2', /Ikke nok/.test(vres.r2), vres.r2);
   check('Tjek plade', 'Fuld plade godkendes', /fuld plade/i.test(vres.full), vres.full);
   check('Tjek plade', 'Ukendt plade-ID håndteres', /findes ikke/.test(vres.bad), vres.bad);
+  check('Tjek plade', 'Plade fra et andet spil giver advarsel', /er fra SPIL 2/.test(vres.wrong), vres.wrong);
+  check('Tjek plade', 'Egen plade: tal der ikke er trukket vises', vres.own.includes('Ikke trukket: ' + vres.notDrawn) && vres.ownBtn, vres.own);
+  check('Tjek plade', 'Dansk tom-tekst nævner ikke "Card Generator"', !/Card Generator/.test(vres.empty) && /Pladegenerator/.test(vres.empty), vres.empty);
+
+  // ---------- games, banko detection, winners ----------
+  const bk = await pg.evaluate(async () => {
+    resetGame(true); winners = []; setGameNo(1); setRound(1, true); bankoAnnounced.clear(); applyGameSetup({ mode: 'mix', sets: [1] }); const o = {};
+    const g = generatedCards['2-1-1'], row0 = g.map(c => c[0]).filter(Boolean);
+    row0.slice(0, 4).forEach(n => finalize(n));
+    o.near = bankoState.near >= 1 && bankoState.candidates.length === 0;
+    finalize(row0[4]);
+    o.found = bankoState.candidates.includes('2-1-1') && !!document.querySelector('#bankoBar .bb-found') && document.getElementById('toast').innerText.includes('Plade 2-1-1');
+    o.otherGame = !bankoState.candidates.some(id => plateSet(id) !== 1);
+    approveWin('2-1-1');
+    o.won = winners.length === 1 && winners[0].game === 1 && winners[0].round === 1 && winners[0].id === '2-1-1' && !bankoState.candidates.includes('2-1-1');
+    o.nextTxt = (document.querySelector('#bankoBar .bb-next') || {}).innerText || '';
+    nextStep(); o.round2 = currentRound === 2 && drawnNumbers.length === 5;
+    approveWin('', 'Hanne'); o.own = winners.length === 2 && winners[1].id === '' && winners[1].label === 'Hanne' && winners[1].round === 2;
+    o.list = document.getElementById('winnersList').innerText;
+    toggleStageWinners(true); await new Promise(r => requestAnimationFrame(r));
+    o.stage = getComputedStyle(document.body).display !== 'none' && getComputedStyle(document.getElementById('stageWinners')).display === 'flex' && getComputedStyle(document.getElementById('stage')).display === 'flex' && getComputedStyle(document.getElementById('stageGrid')).display === 'none' && document.getElementById('stageWinners').innerText.includes('Plade 2-1-1');
+    toggleStageWinners(false); toggleStage(false);
+    setRound(3, true); o.fullTxt = (document.querySelector('#bankoBar .bb-next') || {}).innerText || '';
+    approveWin('3-1-1'); o.fullTxt = (document.querySelector('#bankoBar .bb-next') || {}).innerText || '';
+    nextStep(); o.setupNext = !!document.querySelector('#gameSetup.open') && /Start spil 2/.test(document.getElementById('gs-start').innerText) && gsDraft.sets.join() === '2';
+    gameSetupStart(); o.game2 = gameNo === 2 && drawnNumbers.length === 0 && currentRound === 1 && winners.length === 3 && bankoState.plates === 4 && setsInPlay().join() === '2';
+    return o; });
+  check('Spil', 'Plade der mangler ét tal tælles', bk.near, JSON.stringify(bk));
+  check('Spil', 'Banko findes automatisk på appens plade i det aktuelle spil', bk.found && bk.otherGame, JSON.stringify(bk));
+  check('Spil', 'Godkend sætter pladen på vinderlisten', bk.won && /Plade 2-1-1/.test(bk.list), bk.list);
+  check('Spil', 'Videre til 2 rækker → beholder tallene', /Videre til 2 rækker/.test(bk.nextTxt) && bk.round2, bk.nextTxt);
+  check('Spil', 'Egen plade kan godkendes med navn', bk.own && /Egen plade \(Hanne\)/.test(bk.list), bk.list);
+  check('Spil', 'Vindere vises på storskærmen', bk.stage);
+  check('Spil', 'Efter fuld plade: Næste spil åbner opsætningen med de næste plader (SPIL 2)', /Næste spil/.test(bk.fullTxt) && bk.setupNext, bk.fullTxt);
+  check('Spil', 'Start spil 2: tal nulstilles, vindere bevares', bk.game2, JSON.stringify(bk));
+  check('Talgitter', 'Tal står i pladens kolonner (1–9, 10–19 … 80–90)', await pg.evaluate(() => { const p = id => { const s = document.getElementById('cell-' + id).style; return s.gridColumnStart + '/' + s.gridRowStart; };
+    return p(1) === '1/1' && p(9) === '1/9' && p(10) === '2/1' && p(19) === '2/10' && p(80) === '9/1' && p(90) === '9/11'; }));
+  // the caller screen (popup) shows the game, the found plate and the next step
+  keepPopups = true;
+  const [cw] = await Promise.all([pg.waitForEvent('popup'), pg.evaluate(() => openCallerWindow())]);
+  await pg.evaluate(() => { const row0 = generatedCards['4-2-1'].map(c => c[0]).filter(Boolean); row0.forEach(n => finalize(n)); });
+  await cw.waitForFunction(() => document.getElementById('bk').innerText.includes('4-2-1'), null, { timeout: 8000 }).catch(() => {});
+  const cs = await cw.evaluate(() => ({ line: document.getElementById('gameline').innerText, bk: document.getElementById('bk').innerText, next: document.getElementById('next').innerText }));
+  check('Opråber', 'Opråber viser spil, fundet plade og Træk-knap', /Spil 2/.test(cs.line) && /SPIL 2/.test(cs.line) && /4-2-1/.test(cs.bk) && /NÆSTE NUMMER/i.test(cs.next), JSON.stringify(cs));
+  await cw.evaluate(() => [...document.querySelectorAll('#bk button')].find(b => /Godkend/.test(b.innerText)).click());
+  await pg.waitForFunction(() => winners.some(w => w.id === '4-2-1'), null, { timeout: 8000 }).catch(() => {});
+  check('Opråber', 'Godkend fra opråber-skærmen', await pg.evaluate(() => winners.some(w => w.id === '4-2-1' && w.game === 2)));
+  await cw.close(); keepPopups = false;
+  // game and winners survive a reload
+  await pg.evaluate(() => saveGame()); await pg.reload(); await pg.waitForFunction(() => typeof gameNo !== 'undefined' && gameLoaded, null, { timeout: 15000 }).catch(() => {});
+  check('Gem', 'Spilnummer, opsætning og vinderliste gendannes', await pg.evaluate(() => gameNo === 2 && winners.length === 4 && bankoState.candidates.length === 0 && playMode() === 'mix' && setsInPlay().join() === '2'), await pg.evaluate(() => `${gameNo} ${winners.length} ${JSON.stringify(gameSetup)}`));
+  await pg.click('.start-btn').catch(() => {}); await sleep(300);
+
+  // ---------- how the game is played: own plates, back to SPIL 1, several plates at a time ----------
+  const gs = await pg.evaluate(async () => { const o = {};
+    openGameSetup('next'); gsSetMode('own'); o.noSets = !document.querySelector('#gameSetup .gs-set'); gameSetupStart();
+    finalize(5); finalize(6);
+    o.own = gameNo === 3 && playMode() === 'own' && document.body.classList.contains('play-own') && bankoState.plates === 0 &&
+        getComputedStyle(document.getElementById('dock-btn-panel-gen')).display === 'none' && getComputedStyle(document.getElementById('dock-btn-panel-verify')).display === 'none' &&
+        !!document.querySelector('#bankoBar .bb-own') && document.getElementById('gameSetupText').textContent === 'Egne plader';
+    document.querySelector('#bankoBar .bb-own').click();
+    o.ownWin = winners.length === 5 && winners[4].id === '' && winners[4].game === 3;
+    openGameSetup('next'); gsSetMode('print'); gsDraft.sets = [1]; renderGameSetup(); gameSetupStart();
+    o.back = gameNo === 4 && setsInPlay().join() === '1' && gamePlates().sort().join() === '1-1-1,2-1-1,3-1-1,4-1-1' && !document.body.classList.contains('play-own') && !document.querySelector('#bankoBar .bb-own');
+    openGameSetup('edit'); gsToggleSet(2); o.note = document.querySelector('#gameSetup .gs-note').innerText; gameSetupStart();
+    o.two = gameNo === 4 && gamePlates().length === 8 && document.getElementById('gameSetupText').textContent === 'SPIL 1 + 2';
+    finalize(1); document.getElementById('verify-id').value = '4 17 23 58 81'; verifyWin(); await new Promise(r => setTimeout(r, 100));
+    o.printNoOwn = /findes ikke/.test(document.getElementById('verify-status-text').innerText) && !document.querySelector('#verify-actions button');
+    return o; });
+  check('Opsætning', 'Egne plader: ingen pladegenerator eller Tjek plade, men "Registrér vinder"', gs.noSets && gs.own, JSON.stringify(gs));
+  check('Opsætning', 'Egne plader: vinderen registreres', gs.ownWin, JSON.stringify(gs));
+  check('Opsætning', 'Man kan gå tilbage og spille på SPIL 1-pladerne igen', gs.back, JSON.stringify(gs));
+  check('Opsætning', 'Flere plader ad gangen (SPIL 1 + 2)', gs.two && /2 plader ad gangen/.test(gs.note), gs.note);
+  check('Opsætning', 'Kun printede plader: tal fra egne plader tjekkes ikke', gs.printNoOwn, JSON.stringify(gs));
 
   // ---------- tie / prizes ----------
   const tie = await pg.evaluate(async () => { document.getElementById('tie-count').value = 5; resolveTie(); await new Promise(r => setTimeout(r, 2700)); return document.getElementById('tie-result').innerText.trim(); });

@@ -88,6 +88,15 @@
         <div id="panel-control" class="window active">
             <div class="window-header"><span class="window-title" data-lang="flightDeck">Flight Deck Control</span><div class="window-actions"><div class="close-btn" onclick="closeWindow('panel-control')">×</div></div></div>
             <div class="window-content">
+                <div class="game-bar">
+                    <div class="game-step" role="group" aria-label="Game">
+                        <button type="button" onclick="setGameNo(gameNo - 1)" data-lang-title="ttGamePrev" title="Previous game number"><span class="material-icons-outlined">chevron_left</span></button>
+                        <span class="game-name"><span data-lang="gameLabel">Game</span> <b id="gameNoLabel">1</b></span>
+                        <button type="button" onclick="setGameNo(gameNo + 1)" data-lang-title="ttGameNext" title="Next game number"><span class="material-icons-outlined">chevron_right</span></button>
+                    </div>
+                    <button type="button" class="game-setup" onclick="openGameSetup('edit')"><span class="material-icons-outlined">tune</span><span id="gameSetupText"></span></button>
+                    <button type="button" class="game-winners" onclick="toggleWindow('panel-winners')"><span class="material-icons-outlined">emoji_events</span><span data-lang="winnersShort">Winners</span><span class="game-wcount" id="winnersCount"></span></button>
+                </div>
                 <div class="round-bar" role="group" aria-label="Round">
                     <span class="round-label" data-lang="roundLabel">Playing for</span>
                     <div class="round-seg">
@@ -103,6 +112,7 @@
                 </div>
                 <div class="recent-strip" id="recentStrip"></div>
                 <div class="lingo-display" id="lingoText" data-lang="systemReady">System Online. Ready.</div>
+                <div class="banko-bar" id="bankoBar" aria-live="polite"></div>
                 <div class="m-quick">
                     <button type="button" onclick="undoLastNumber(); renderMobileQuick();"><span class="material-icons-outlined">undo</span><span data-lang="mUndo">Undo</span></button>
                     <button type="button" id="mQuickAuto" onclick="toggleAutopilot(); renderMobileQuick();"><span class="material-icons-outlined">smart_toy</span><span>Autopilot</span><i class="m-state"></i></button>
@@ -257,9 +267,12 @@
             <div class="window-header"><span class="window-title" data-lang="genTitle">Card Generator</span><div class="window-actions"><div class="close-btn" onclick="closeWindow('panel-gen')">×</div></div></div>
             <div class="window-content">
                 <span class="gen-label" data-lang="genPlayers">Players</span>
-                <input type="number" id="gen-players" class="gen-input" value="10" min="1">
-                <span class="gen-label" data-lang="genCards">Cards per Player</span>
-                <input type="number" id="gen-cards" class="gen-input" value="1" min="1">
+                <input type="number" id="gen-players" class="gen-input" value="10" min="1" oninput="updateGenNote()">
+                <span class="gen-label" data-lang="genGames">Games</span>
+                <input type="number" id="gen-games" class="gen-input" value="3" min="1" max="30" oninput="updateGenNote()">
+                <span class="gen-label" data-lang="genPerGame">Cards per player per game</span>
+                <input type="number" id="gen-per" class="gen-input" value="1" min="1" max="10" oninput="updateGenNote()">
+                <div class="gen-note" id="gen-note"></div>
                 <button class="btn-action" onclick="generateAndPrintCards()" data-lang="genPrint">GENERATE & PRINT PDF</button>
             </div>
             <div class="window-resizer"></div>
@@ -271,8 +284,9 @@
                 <div class="verify-input-group">
                     <input type="text" id="verify-id" class="select-input" placeholder="Card ID" data-lang-ph="phCard" style="flex:1; font-size:15px; padding:8px;">
                     <button class="btn-action" style="width:auto; margin:0; padding:0 14px;" onclick="verifyWin()" data-lang="btnCheck">CHECK</button>
-                    <button class="btn-action btn-danger" style="width:auto; margin:0; padding:0 12px;" onclick="clearVerify()" data-lang="btnClr">CLR</button>
+                    <button class="btn-quiet" style="width:auto; margin:0; padding:0 12px;" onclick="clearVerify()" data-lang="btnClr">CLR</button>
                 </div>
+                <div class="verify-actions" id="verify-actions"></div>
                 <div class="verify-display" id="verify-result">
                     <div class="verify-empty" id="verify-empty">
                         <span class="material-icons-outlined">style</span>
@@ -298,6 +312,18 @@
                 </div>
                 <div id="tie-result"><div class="reel-idle">--</div></div>
                 <button class="btn-action" onclick="resolveTie()" data-lang="tieBtn">RESOLVE</button>
+            </div>
+            <div class="window-resizer"></div>
+        </div>
+
+        <div id="panel-winners" class="window">
+            <div class="window-header"><span class="window-title" data-lang="winnersTitle">Winners</span><div class="window-actions"><div class="close-btn" onclick="closeWindow('panel-winners')">×</div></div></div>
+            <div class="window-content">
+                <div class="winners-list" id="winnersList"></div>
+                <div class="winners-actions">
+                    <button type="button" class="btn-action" onclick="toggleStageWinners(true)" data-lang="winnersStage">Show on big screen</button>
+                    <button type="button" class="btn-quiet" onclick="resetEvening()" data-lang="winnersReset">Start the evening over</button>
+                </div>
             </div>
             <div class="window-resizer"></div>
         </div>
@@ -451,6 +477,7 @@
                 <div class="stage-recent" id="stageRecent"></div>
             </div>
             <div class="stage-grid" id="stageGrid"></div>
+            <div class="stage-wins" id="stageWinners"></div>
         </div>
     </div>
     <div id="toast">Audio Updated</div>
@@ -531,6 +558,7 @@
     <script src="js/flyalong.js"></script>
     <script src="js/taxi-out.js"></script>
     <script src="js/game.js"></script>
+    <script src="js/banko.js"></script>
     <script src="js/seasons.js"></script>
     <script src="js/caller.js"></script>
     <script src="js/changelog.js"></script>

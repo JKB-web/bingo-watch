@@ -14,7 +14,7 @@ const translations = {
         weatherTitle: "Vejr", wxMenuTitle: "Vejrlag", wxRefresh: "Opdatér live-data",
         tipRadar: "Live nedbørsradar (RainViewer)", tipWxMenu: "Vejrlag", tipSun: "Sol / dag-nat-terminator", tipZoomIn: "Zoom ind (+)", tipZoomOut: "Zoom ud (−)",
         tipCenter: "Centrér på lufthavn", tipGlobe: "3D globus / 2D kort", tipRings: "OCC-rækkeviddecirkler og waypoints",
-        phFlights: "Søg efter fly...", phWx: "By eller ICAO (fx Odense)", phCard: "Plade-ID",
+        phFlights: "Søg efter fly...", phWx: "By eller ICAO (fx Odense)", phCard: "Plade-ID eller tal",
         tieTitle: "Konfliktløsning", tiePlayers: "Spillere i dødt løb", tieBtn: "AFGØR", btnCheck: "TJEK", btnClr: "RYD",
         lblOrigin: "Afgang", lblDest: "Destination", lblSpeed: "Hastighed / flyveniveau", lblHdg: "Kurs", lblRem: "Resterende distance", stInFlight: "I LUFTEN", stLanded: "LANDET",
         tracking: "FØLGER",
@@ -36,7 +36,9 @@ const translations = {
         prizeTitle: "Gavefordeling", prizeSmall: "Små gaver", prizeBig: "Store gaver", btnSet: "SÆT", btnDrawSmall: "TRÆK", btnDrawBig: "TRÆK",
         lingoDefault: "Waypoint bekræftet",
         genTitle: "Pladegenerator", genPlayers: "Antal spillere", genCards: "Plader pr. spiller", genPrint: "GENERÉR & PRINT PDF",
-        verifyTitle: "Tjek plade", verifyBtn: "Tjek"
+        verifyTitle: "Tjek plade", verifyBtn: "Tjek",
+        gameLabel: "Spil", ttGamePrev: "Forrige spilnummer", ttGameNext: "Næste spilnummer", winnersShort: "Vindere", winnersTitle: "Vindere", winnersStage: "Vis på storskærm", winnersReset: "Start aftenen forfra",
+        genGames: "Antal spil", genPerGame: "Plader pr. spiller pr. spil"
     },
     en: {
         flightDeck: "Flight Deck Control", systemReady: "Ready for the first draw", drawBtn: "Draw number", settings: "Settings",
@@ -49,7 +51,7 @@ const translations = {
         weatherTitle: "Weather", wxMenuTitle: "Weather Layers", wxRefresh: "Refresh live data",
         tipRadar: "Live Precipitation Radar (RainViewer)", tipWxMenu: "Weather Layers", tipSun: "Sun / Day-Night Terminator", tipZoomIn: "Zoom In (+)", tipZoomOut: "Zoom Out (-)",
         tipCenter: "Center on Airport", tipGlobe: "3D Globe / 2D Map", tipRings: "OCC Tactical Range Rings & Waypoints",
-        phFlights: "Search flights", phWx: "City or ICAO (e.g. Odense)", phCard: "Card ID",
+        phFlights: "Search flights", phWx: "City or ICAO (e.g. Odense)", phCard: "Card ID or numbers",
         tieTitle: "Conflict Resolution", tiePlayers: "Players in Dead Heat", tieBtn: "RESOLVE", btnCheck: "CHECK", btnClr: "CLR",
         lblOrigin: "Origin", lblDest: "Destination", lblSpeed: "Speed / Flight Level", lblHdg: "Track Heading", lblRem: "Remaining Distance", stInFlight: "IN FLIGHT", stLanded: "LANDED",
         tracking: "TRACKING",
@@ -71,7 +73,9 @@ const translations = {
         prizeTitle: "Prize Distribution", prizeSmall: "Small Prizes", prizeBig: "Big Prizes", btnSet: "SET", btnDrawSmall: "DRAW", btnDrawBig: "DRAW",
         lingoDefault: "Waypoint confirmed",
         genTitle: "Card Generator", genPlayers: "Number of Players", genCards: "Cards per Player", genPrint: "GENERATE & PRINT PDF",
-        verifyTitle: "Verify Win", verifyBtn: "Check"
+        verifyTitle: "Verify Win", verifyBtn: "Check",
+        gameLabel: "Game", ttGamePrev: "Previous game number", ttGameNext: "Next game number", winnersShort: "Winners", winnersTitle: "Winners", winnersStage: "Show on big screen", winnersReset: "Start the evening over",
+        genGames: "Games", genPerGame: "Cards per player per game"
     }
 };
 
@@ -101,6 +105,7 @@ const defaultDockItems = [
     { id: 'panel-gen', icon: 'grid_view', label: 'Card Gen' },
     { id: 'panel-verify', icon: 'verified', label: 'Verify Win' },
     { id: 'panel-tie', icon: 'gavel', label: 'Conflict Res' },
+    { id: 'panel-winners', icon: 'emoji_events', label: 'Winners' },
     { id: 'panel-settings', icon: 'settings', label: 'Settings' },
     { id: 'manual', icon: 'menu_book', label: 'Manual' }
 ];

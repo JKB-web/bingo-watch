@@ -12,6 +12,21 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-07.3', img: 'img/news/2026-12-07-3.webp',
+      da: { t: 'Spil 1, 2, 3 – appen finder vinderen', p: [
+          'Aftenen er delt op i <b>spil</b>. Hvert spil går fra 1 række til 2 rækker til fuld plade, og knappen <b>Videre til …</b> / <b>Næste spil</b> tager dig videre. Et nyt spil nulstiller tallene, men pladerne og vinderne bliver.',
+          'Før hvert spil vælger du, hvordan der spilles: <b>printede plader</b>, <b>egne plader</b> eller <b>begge dele</b> – og hvilke plader (SPIL 1, SPIL 2 … også flere ad gangen, og gerne SPIL 1 igen).',
+          'Pladegeneratoren laver plader til flere spil. Pladerne hedder nu <b>spiller-spil-plade</b>, fx 22-1-2, og kan skrives som 22.1.2 eller 22 1 2 i Tjek plade.',
+          'Har en af appens plader banko, siger appen til med lyd og en besked, og autopiloten stopper. Opråber-skærmen viser også, hvor mange plader der mangler ét tal.',
+          '<b>Egne plader</b> kan appen ikke se – du registrerer vinderen. Spilles der kun på egne plader, er Pladegenerator og Tjek plade skjult. Tjek plade advarer, hvis en plade hører til et andet spil.',
+          'Nyt vindue <b>Vindere</b> med aftenens gevinster, som også kan vises på storskærmen. Talgitteret står nu i pladernes kolonner (1–9, 10–19 … 80–90).'] },
+      en: { t: 'Game 1, 2, 3 – the app finds the winner', p: [
+          'The evening is split into <b>games</b>. Each game goes from 1 row to 2 rows to full card, and the <b>On to …</b> / <b>Next game</b> button takes you on. A new game clears the numbers, but the cards and the winners stay.',
+          'Before each game you choose how it is played: <b>printed cards</b>, <b>own cards</b> or <b>both</b> – and which cards (GAME 1, GAME 2 … also several at a time, and GAME 1 again if you like).',
+          'The card generator makes cards for several games. Cards are now called <b>player-game-card</b>, e.g. 22-1-2, and can be typed as 22.1.2 or 22 1 2 in Verify Win.',
+          'When one of the app\'s cards has bingo, the app says so with a sound and a message, and the autopilot stops. The caller screen also shows how many cards need one number.',
+          'The app cannot see <b>own cards</b> – you register the winner. When only own cards are played, the card generator and Verify Win are hidden. Verify Win warns when a card belongs to another game.',
+          'New <b>Winners</b> window with tonight\'s wins, which can also be shown on the big screen. The number grid now follows the card columns (1–9, 10–19 … 80–90).'] } },
     { id: '2026-12-07.2', img: 'img/news/2026-12-07-2.webp',
       da: { t: 'Flyene i 3D ligner rigtige fly', p: [
           'Cockpitruderne sidder nu, hvor de skal: <b>to forruder foran</b> på næsen og <b>to sideruder</b> på hver side, med rammer omkring. Næsen har fået en flad underside og en top, der skråner ned mod spidsen, som på et rigtigt trafikfly.',

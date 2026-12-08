@@ -32,13 +32,15 @@ function renderMobileMore() {
             sw(!isMuted, T('Lyd', 'Sound'), 'volume_up', 'toggleMute()'),
             sw(manualMode, T('Manuel tilstand (klik på tal)', 'Manual mode (tap numbers)'), 'touch_app', 'toggleManualMode(!manualMode)'),
             sw(gadss.enabled, T('GADSS-simulering', 'GADSS simulation'), 'crisis_alert', 'setGadssEnabled(!gadss.enabled)'),
+            go(T('Opsætning af spillet', 'Game setup'), 'tune', "openGameSetup('edit')", typeof setupText === 'function' ? setupText(true) : ''),
             go(T('Nyt spil', 'New game'), 'restart_alt', "mobileSetTab('map'); confirmNewGame()")])}
         ${sec(T('Værktøjer', 'Tools'), [
             go(T('Vejr', 'Weather'), 'cloud', "mobileSetTab('panel-metar')", currentICAO),
-            go(T('Tjek plade', 'Verify win'), 'verified', "mobileSetTab('panel-verify')"),
+            ...(playMode() === 'own' ? [] : [go(T('Tjek plade', 'Verify win'), 'verified', "mobileSetTab('panel-verify')")]),
+            go(T('Vindere', 'Winners'), 'emoji_events', "mobileSetTab('panel-winners')", winners.length ? String(winners.length) : ''),
             go(T('Gavefordeling', 'Prizes'), 'redeem', "mobileSetTab('panel-prizes')"),
             go(T('Konfliktløsning', 'Conflict resolution'), 'gavel', "mobileSetTab('panel-tie')"),
-            go(T('Pladegenerator', 'Card generator'), 'grid_view', "mobileSetTab('panel-gen')")])}
+            ...(playMode() === 'own' ? [] : [go(T('Pladegenerator', 'Card generator'), 'grid_view', "mobileSetTab('panel-gen')")])])}
         ${sec(T('Kort', 'Map'), [
             sw(liveWeatherState.rings, T('Rækkeviddecirkler og lufthavne', 'Range rings and airports'), 'track_changes', "toggleLiveLayer('rings')"),
             sw(!!liveWeatherState.sun, T('Sol og dag/nat', 'Sun and day/night'), 'wb_sunny', 'toggleSun()'),

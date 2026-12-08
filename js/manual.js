@@ -68,8 +68,24 @@ const MANUAL = [
         </ul>
         <h4>Spillet bliver gemt</h4>
         <p>Alt gemmes løbende i browseren: trukne tal, flyvetid, runde, sprog og flyene. Lukker browseren, eller opdaterer nogen siden, kommer spillet tilbage, og flyene er fløjet videre imens.</p>
+        <h4>Spil 1, 2, 3 …</h4>
+        <p>Øverst i Flight Deck står hvilket <b>spil</b> der kører, og hvordan det spilles. Et spil går fra 1 række til 2 rækker til fuld plade på de samme tal. Pilene ved spilnummeret retter nummeret i hånden.</p>
+        <h4>Hvordan spilles der? (opsætning)</h4>
+        <p>Når et nyt spil starter, vælger du, hvordan der spilles. Du kan også åbne opsætningen med ${I('tune')} ved spilnummeret.</p>
+        <ul>
+          <li><b>Printede plader</b> – plader fra Pladegenerator. Vælg hvilke: <i>SPIL 1</i>, <i>SPIL 2</i> … Vælg flere for at spille flere plader ad gangen, og vælg gerne SPIL 1 igen senere på aftenen.</li>
+          <li><b>Egne plader</b> – spillerne har deres egne plader. Pladegenerator og Tjek plade er skjult; du tjekker pladen og trykker <b>Registrér vinder</b>.</li>
+          <li><b>Begge dele</b> – appen holder øje med sine egne plader, og du registrerer gevinster på egne plader.</li>
+        </ul>
+        <ul>
+          <li>Har en af appens plader i det aktuelle spil banko, siger appen til med en lyd og en besked (“Banko på plade 4-1”), og autopiloten stopper. Tryk <b>Godkend</b>, når pladen er tjekket.</li>
+          <li>Når der er en vinder i runden, kommer knappen <b>Videre til 2 rækker</b> → <b>Videre til fuld plade</b> → <b>Næste spil</b>, som åbner opsætningen med de næste plader valgt. Et nyt spil nulstiller tal og fly – pladerne og vinderlisten bliver.</li>
+          <li>Spiller nogen på <b>egne plader</b>, kan appen ikke se dem. Så siger den aldrig, at der ikke er nogen vinder – du tjekker pladen og registrerer gevinsten.</li>
+        </ul>
+        <h4>Vindere</h4>
+        <p>${I('emoji_events')} <b>Vindere</b> viser aftenens gevinster pr. spil: runde, plade, tallet der gav banko og hvor mange tal der var trukket. ✕ fjerner en gevinst, der er godkendt ved en fejl. <b>Vis på storskærm</b> viser listen for salen. <b>Start aftenen forfra</b> går tilbage til spil 1 og tømmer listen.</p>
         <h4>Nyt spil</h4>
-        <p><b>Nyt spil</b> i topbjælken eller ${K('R')} nulstiller alt – men først efter du har bekræftet.</p>` },
+        <p><b>Nyt spil</b> i topbjælken eller ${K('R')} åbner opsætningen til det næste spil. Tallene nulstilles først, når du trykker <b>Start spil</b>.</p>` },
       en: { t: 'Flight Deck – drawing', h: `
         <ul>
           <li><b>Playing for</b>: 1 row, 2 rows or Full card. Used by <i>Verify Win</i> and shown on the big screen.</li>
@@ -86,16 +102,32 @@ const MANUAL = [
         </ul>
         <h4>The game is saved</h4>
         <p>Everything is saved in the browser as you go: numbers, flight time, round, language and aircraft. If the browser closes or the page is reloaded, the game comes back and the aircraft have kept flying.</p>
+        <h4>Game 1, 2, 3 …</h4>
+        <p>The top of the Flight Deck shows which <b>game</b> is running and how it is played. A game goes from 1 row to 2 rows to full card on the same numbers. The arrows next to the game number correct it by hand.</p>
+        <h4>How is it played? (setup)</h4>
+        <p>When a new game starts you choose how it is played. You can also open the setup with ${I('tune')} next to the game number.</p>
+        <ul>
+          <li><b>Printed cards</b> – cards from the card generator. Choose which: <i>GAME 1</i>, <i>GAME 2</i> … Choose several to play more cards at a time, and feel free to choose GAME 1 again later in the evening.</li>
+          <li><b>Own cards</b> – the players bring their own cards. The card generator and Verify Win are hidden; you check the card and press <b>Register winner</b>.</li>
+          <li><b>Both</b> – the app watches its own cards, and you register wins on own cards.</li>
+        </ul>
+        <ul>
+          <li>When one of the app's cards in the current game has bingo, the app says so with a sound and a message (“Bingo on card 4-1”), and the autopilot stops. Press <b>Approve</b> once the card has been checked.</li>
+          <li>Once the round has a winner, the button <b>On to 2 rows</b> → <b>On to full card</b> → <b>Next game</b> appears; it opens the setup with the next cards chosen. A new game clears numbers and aircraft – the cards and the winners list stay.</li>
+          <li>When people play on <b>their own cards</b> the app cannot see them, so it never says there is no winner – you check the card and register the win.</li>
+        </ul>
+        <h4>Winners</h4>
+        <p>${I('emoji_events')} <b>Winners</b> lists tonight's wins per game: round, card, the number that gave bingo and how many numbers were drawn. ✕ removes a win approved by mistake. <b>Show on big screen</b> shows the list to the room. <b>Start the evening over</b> goes back to game 1 and empties the list.</p>
         <h4>New game</h4>
-        <p><b>New Game</b> in the top bar or ${K('R')} resets everything – only after you confirm.</p>` } },
+        <p><b>New Game</b> in the top bar or ${K('R')} opens the setup for the next game. The numbers are only cleared when you press <b>Start game</b>.</p>` } },
     { id: 'grid', icon: 'grid_on',
       da: { t: 'Talgitter og manuel tilstand', h: `
-        <p><b>Talgitteret</b> viser 1–90. Trukne tal er markeret, og det seneste er fremhævet med accentfarven.</p>
+        <p><b>Talgitteret</b> viser 1–90 i samme kolonner som pladerne: 1–9, 10–19 … 80–90. Trukne tal er udfyldt med accentfarven, og det seneste har en ring.</p>
         <h4>Manuel tilstand (fysiske kugler)</h4>
         <p>Bruger du rigtige kugler, så slå <b>Manuel tilstand</b> til under Indstillinger → Generelt. Klik derefter på tallet i gitteret, når kuglen kommer ud. Klik på et markeret tal for at fjerne det igen.</p>
         <p>Klik ignoreres, mens en automatisk trækning ruller, så der aldrig kommer to tal på én gang.</p>` },
       en: { t: 'Number grid and manual mode', h: `
-        <p>The <b>number grid</b> shows 1–90. Drawn numbers are marked and the latest is highlighted in the accent colour.</p>
+        <p>The <b>number grid</b> shows 1–90 in the same columns as the cards: 1–9, 10–19 … 80–90. Drawn numbers are filled with the accent colour and the latest has a ring.</p>
         <h4>Manual mode (physical balls)</h4>
         <p>If you use real balls, turn on <b>Manual mode</b> under Settings → General. Then click the number in the grid when the ball comes out. Click a marked number to remove it again.</p>
         <p>Clicks are ignored while an automatic draw is rolling, so two numbers never arrive at once.</p>` } },
@@ -253,26 +285,34 @@ const MANUAL = [
     { id: 'cards', icon: 'grid_view',
       da: { t: 'Bankoplader og Tjek plade', h: `
         <h4>Pladegenerator</h4>
-        <p>Vælg antal spillere og plader pr. spiller, og tryk <b>Generér &amp; print PDF</b>. Hver plade får et ID som <i>3-1</i> (spiller 3, plade 1). Pladerne følger de almindelige regler: 3 rækker × 9 kolonner, 5 tal pr. række, kolonne 1 = 1–9, kolonne 2 = 10–19 … kolonne 9 = 80–90.</p>
+        <p>Vælg antal spillere, antal spil og plader pr. spiller pr. spil, og tryk <b>Generér &amp; print PDF</b>. Standard er 3 spil med 1 plade hver. Hver plade har et ID: <b>spiller-spil-plade</b>. Spiller 3 får <i>3-1-1</i> (SPIL 1), <i>3-2-1</i> (SPIL 2) og <i>3-3-1</i> (SPIL 3). Med 2 plader pr. spil får spiller 3 både <i>3-1-1</i> og <i>3-1-2</i> til SPIL 1. Der står <b>SPIL 1</b>, <b>SPIL 2</b> … øverst på hver plade, og i opsætningen vælger du, hvilke der spilles på. Pladerne følger de almindelige regler: 3 rækker × 9 kolonner, 5 tal pr. række, kolonne 1 = 1–9, kolonne 2 = 10–19 … kolonne 9 = 80–90.</p>
         <p class="note">Pladerne gemmes i den browser, der lavede dem. Laver du nye, erstatter de de gamle.</p>
         <h4>Tjek plade</h4>
-        <p>Skriv plade-ID'et og tryk <b>Tjek</b> (eller ${K('Enter')}). Pladen scannes, de trukne tal lyser op, og fuldførte rækker bliver grønne. Resultatet bedømmes efter runden:</p>
+        <p>Skriv plade-ID'et og tryk <b>Tjek</b> (eller ${K('Enter')}). Du kan skrive det, som det er hurtigst: <i>22-1-2</i>, <i>22.1.2</i>, <i>22,1,2</i> eller <i>22 1 2</i>. Plader fra en tidligere udgave (fx <i>3-2</i>) virker stadig. Pladen scannes, de trukne tal lyser op, og fuldførte rækker bliver grønne. Resultatet bedømmes efter runden:</p>
         <ul>
           <li><b>Gyldig gevinst</b> – pladen har nok rækker til det, der spilles om.</li>
           <li><b>Ikke nok</b> – fx 1 række, når der spilles om 2 rækker.</li>
           <li><b>Ingen gevinst</b> – med antal ramte tal ud af 15.</li>
-        </ul>` },
+          <li><b>Pladen er fra SPIL 2</b> – pladen er ikke med i det spil, der kører nu.</li>
+        </ul>
+        <p>Er gevinsten gyldig, kan du trykke <b>Godkend gevinst</b>, så kommer den på vinderlisten.</p>
+        <h4>Egne plader</h4>
+        <p>Ved <b>Begge dele</b> (se Flight Deck): plader folk selv har med, kender appen ikke, og den kan ikke afgøre om de har banko. Du kan skrive pladens tal i feltet (fx <i>4 18 33 52 71</i>) – appen viser hvilke der ikke er trukket. Tryk <b>Godkend egen plade</b> for at sætte gevinsten på vinderlisten. Skriver du et navn i stedet for tal, kommer navnet med på listen.</p>` },
       en: { t: 'Bingo cards and Verify Win', h: `
         <h4>Card generator</h4>
-        <p>Choose the number of players and cards per player, and press <b>Generate &amp; print PDF</b>. Each card gets an ID like <i>3-1</i> (player 3, card 1). Cards follow the usual rules: 3 rows × 9 columns, 5 numbers per row, column 1 = 1–9, column 2 = 10–19 … column 9 = 80–90.</p>
+        <p>Choose the number of players, the number of games and cards per player per game, and press <b>Generate &amp; print PDF</b>. The default is 3 games with 1 card each. Each card has an ID: <b>player-game-card</b>. Player 3 gets <i>3-1-1</i> (GAME 1), <i>3-2-1</i> (GAME 2) and <i>3-3-1</i> (GAME 3). With 2 cards per game player 3 gets both <i>3-1-1</i> and <i>3-1-2</i> for GAME 1. <b>GAME 1</b>, <b>GAME 2</b> … is printed at the top of each card, and in the setup you choose which are played. Cards follow the usual rules: 3 rows × 9 columns, 5 numbers per row, column 1 = 1–9, column 2 = 10–19 … column 9 = 80–90.</p>
         <p class="note">Cards are stored in the browser that created them. Generating new cards replaces the old ones.</p>
         <h4>Verify Win</h4>
-        <p>Type the card ID and press <b>Check</b> (or ${K('Enter')}). The card is scanned, drawn numbers light up and complete rows turn green. The result follows the round:</p>
+        <p>Type the card ID and press <b>Check</b> (or ${K('Enter')}). Type it whichever way is quickest: <i>22-1-2</i>, <i>22.1.2</i>, <i>22,1,2</i> or <i>22 1 2</i>. Cards from an earlier version (e.g. <i>3-2</i>) still work. The card is scanned, drawn numbers light up and complete rows turn green. The result follows the round:</p>
         <ul>
           <li><b>Valid win</b> – the card has enough rows for what is being played for.</li>
           <li><b>Not enough</b> – e.g. 1 row while playing for 2 rows.</li>
           <li><b>No win</b> – with the number of hits out of 15.</li>
-        </ul>` } },
+          <li><b>The card is from GAME 2</b> – the card is not part of the game being played now.</li>
+        </ul>
+        <p>When the win is valid, press <b>Approve win</b> to put it on the winners list.</p>
+        <h4>Own cards</h4>
+        <p>With <b>Both</b> (see Flight Deck): the app does not know cards people bring themselves and cannot tell whether they have bingo. You can type the card's numbers in the field (e.g. <i>4 18 33 52 71</i>) – the app shows which are not drawn. Press <b>Approve own card</b> to put the win on the winners list. Type a name instead of numbers and the name goes on the list.</p>` } },
     { id: 'extras', icon: 'redeem',
       da: { t: 'Gavefordeling og konfliktløsning', h: `
         <h4>Gavefordeling</h4>
@@ -290,6 +330,7 @@ const MANUAL = [
         <ul>
           <li><b>NÆSTE NUMMER</b> (${K('Mellemrum')} / ${K('Enter')}), det aktuelle tal, de seneste fem og hvor mange der er trukket.</li>
           <li>Fortryd (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) og runde.</li>
+          <li>Øverst: <b>spil og runde</b>, og hvor mange af appens plader der mangler ét tal. Har en plade banko, vises den med <b>Godkend</b>, og bagefter knappen til næste runde eller næste spil (det næste spil starter med de næste plader – opsætningen kan ændres på hovedskærmen). Ved egne plader er der en knap til at registrere vinderen.</li>
           <li><b>Talgitter</b>: klik på et tal for at markere det (til fysiske kugler) – klik igen for at fjerne det.</li>
           <li><b>Tjek plade</b> direkte i vinduet, og <b>Vis på storskærm</b> for at vise tjekket for salen.</li>
           <li>Knap til <b>Storskærm</b> (${K('P')}).</li>
@@ -300,6 +341,7 @@ const MANUAL = [
         <ul>
           <li><b>NEXT NUMBER</b> (${K('Space')} / ${K('Enter')}), the current number, the last five and how many are drawn.</li>
           <li>Undo (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) and the round.</li>
+          <li>At the top: <b>game and round</b>, and how many of the app's cards need one number. When a card has bingo it shows with <b>Approve</b>, followed by the button to the next round or the next game (the next game starts with the next cards – the setup can be changed on the main screen). With own cards there is a button to register the winner.</li>
           <li><b>Number grid</b>: click a number to mark it (for physical balls) – click again to remove it.</li>
           <li><b>Verify a card</b> right in the window, and <b>Show on big screen</b> to show the check to the room.</li>
           <li>Button for the <b>big screen</b> (${K('P')}).</li>
@@ -308,10 +350,12 @@ const MANUAL = [
     { id: 'stage', icon: 'tv',
       da: { t: 'Storskærm', h: `
         <h4>Storskærm</h4>
-        <p>${K('P')} eller ${I('tv')} viser en ren visning til projektor/TV i fuld skærm: et kæmpe tal, kaldenavnet, de seneste tal, hele talgitteret, runden og antal trukne. ${K('Mellemrum')} trækker stadig, ${K('Esc')} lukker.</p>` },
+        <p>${K('P')} eller ${I('tv')} viser en ren visning til projektor/TV i fuld skærm: et kæmpe tal, kaldenavnet, de seneste tal, hele talgitteret, spil og runde og antal trukne. ${K('Mellemrum')} trækker stadig, ${K('Esc')} lukker.</p>
+        <p><b>Vis på storskærm</b> i Vindere skifter talgitteret ud med aftenens vindere. Luk storskærmen (${K('Esc')}) for at komme tilbage til talgitteret.</p>` },
       en: { t: 'Big screen', h: `
         <h4>Big screen</h4>
-        <p>${K('P')} or ${I('tv')} shows a clean full-screen view for a projector/TV: a huge number, its nickname, the last numbers, the whole grid, the round and the count. ${K('Space')} still draws, ${K('Esc')} closes.</p>` } },
+        <p>${K('P')} or ${I('tv')} shows a clean full-screen view for a projector/TV: a huge number, its nickname, the last numbers, the whole grid, game and round and the count. ${K('Space')} still draws, ${K('Esc')} closes.</p>
+        <p><b>Show on big screen</b> in Winners swaps the grid for tonight's winners. Close the big screen (${K('Esc')}) to go back to the grid.</p>` } },
     { id: 'seasons', icon: 'celebration',
       da: { t: 'Sæsontilstande', h: `
         <p>Vælg i sæson-menuen i topbjælken eller under Indstillinger → Udseende. <b>Automatisk</b> vælger efter datoen.</p>

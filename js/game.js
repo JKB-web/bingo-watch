@@ -2,10 +2,10 @@
 // Plain script (not a module): all files share one global scope and are loaded in order from index.html.
 
 // ================= GAME SAFETY + CALLER TOOLS =================
+// "New game" starts the next game of the evening (game 2, 3 …); with nothing drawn yet there is nothing to move on from
 function confirmNewGame() {
-    if (drawnNumbers.length === 0 || confirm(currentLang === 'da'
-        ? `Start et nyt spil? De ${drawnNumbers.length} trukne tal bliver nulstillet.`
-        : `Start a new game? The ${drawnNumbers.length} drawn numbers will be cleared.`)) resetGame();
+    if (drawnNumbers.length === 0) openGameSetup('edit');
+    else openGameSetup('next');
 }
 
 // --- save / restore the running game (survives reloads and browser crashes) ---
@@ -17,7 +17,7 @@ function saveGame() {
         const flights = {};
         drawnNumbers.forEach(n => { const p = activePlaneMarkers[n]; if (p) flights[n] = { dep: p.depAirport.code, dest: p.divert ? p.divert.from : p.destAirport.code, diverts: p.diverts || undefined, seed: p.routeSeed, stdMs: p.stdMs, reg: p.reg, squawk: p.squawk, flown: p.flownDistNm, gadssLog: p.gadssLog || undefined }; });
         localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, t: Date.now(), drawn: drawnNumbers, startMs: startTime ? startTime.getTime() : null,
-            round: currentRound, lang: currentLang, flights }));
+            round: currentRound, lang: currentLang, flights, game: gameNo, winners, setup: gameSetup }));
     } catch (e) {}
 }
 setInterval(() => { if (drawnNumbers.length) saveGame(); }, 10000);   // keeps aircraft progress fresh
@@ -25,8 +25,12 @@ window.addEventListener('beforeunload', saveGame);
 function restoreGame() {
     let st = null;
     try { st = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); } catch (e) {}
-    if (!st || st.v !== 1) { gameLoaded = true; setRound(1, true); return; }
+    if (!st || st.v !== 1) { gameLoaded = true; setRound(1, true); applyPlayMode(); return; }
     if (st.lang && st.lang !== currentLang) setLanguage(st.lang);
+    if (st.game > 0) gameNo = st.game;
+    if (Array.isArray(st.winners)) winners = st.winners;
+    if (st.setup && typeof st.setup.mode === 'string') gameSetup = { mode: st.setup.mode, sets: Array.isArray(st.setup.sets) ? st.setup.sets : [] };
+    applyPlayMode();
     setRound(st.round || 1, true);
     if (!Array.isArray(st.drawn) || !st.drawn.length) { gameLoaded = true; return; }
     gameRestoring = true;
@@ -50,6 +54,9 @@ function restoreGame() {
     gameRestoring = false;
     gameLoaded = true;
     saveGame();
+    // wins already on the list or shown before the reload are not announced again
+    gamePlates().forEach(id => { for (let r = 1; r <= 3; r++) bankoAnnounced.add(`${gameNo}:${r}:${id}`); });
+    bankoRefresh(false);
     showToast(currentLang === 'da' ? `Spillet er gendannet – ${drawnNumbers.length} tal trukket` : `Game restored – ${drawnNumbers.length} numbers drawn`);
 }
 
@@ -57,7 +64,7 @@ function restoreGame() {
 function setRound(r, silent) {
     currentRound = Math.min(3, Math.max(1, r | 0));
     document.querySelectorAll('.round-seg button').forEach(b => b.classList.toggle('active', +b.dataset.round === currentRound));
-    renderStage();
+    if (typeof bankoRefresh === 'function') bankoRefresh(false); else renderStage();
     if (!silent) { saveGame(); showToast((currentLang === 'da' ? 'Der spilles nu om: ' : 'Now playing for: ') + roundName()); }
 }
 const roundName = (r = currentRound) => translations[currentLang]['round' + r];
@@ -77,7 +84,7 @@ function toggleStage(open) {
     document.body.classList.toggle('stage-open', on);
     document.getElementById('stage').setAttribute('aria-hidden', on ? 'false' : 'true');
     if (on) { renderStage(true); if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
-    else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else { document.body.classList.remove('stage-winners'); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
 }
 function renderStage(full) {
     const st = document.getElementById('stage');
@@ -85,7 +92,7 @@ function renderStage(full) {
     const grid = document.getElementById('stageGrid');
     if (full || grid.children.length !== maxNumber) {
         grid.innerHTML = '';
-        for (let i = 1; i <= maxNumber; i++) { const d = document.createElement('div'); d.className = 'sg'; d.id = 'sg-' + i; d.textContent = i; grid.appendChild(d); }
+        for (let i = 1; i <= maxNumber; i++) { const d = document.createElement('div'), gp = plateGridPos(i); d.className = 'sg'; d.id = 'sg-' + i; d.textContent = i; d.style.gridColumn = gp.col; d.style.gridRow = gp.row; grid.appendChild(d); }
     }
     const last = drawnNumbers[drawnNumbers.length - 1];
     for (let i = 1; i <= maxNumber; i++) { const d = document.getElementById('sg-' + i); d.className = 'sg' + (drawnNumbers.includes(i) ? ' on' : '') + (i === last ? ' last' : ''); }
@@ -94,7 +101,8 @@ function renderStage(full) {
     const t = translations[currentLang];
     document.getElementById('stageLingo').textContent = last ? lingoFor(last) : '';
     document.getElementById('stageRecent').innerHTML = drawnNumbers.slice(-6, -1).reverse().map(n => `<span>${n}</span>`).join('');
-    document.getElementById('stageRound').textContent = `${t.roundLabel}: ${roundName()}`;
+    document.getElementById('stageRound').textContent = (typeof gameNo !== 'undefined' ? (currentLang === 'da' ? `Spil ${gameNo} · ` : `Game ${gameNo} · `) : '') + `${t.roundLabel}: ${roundName()}`;
+    const sw = document.getElementById('stageWinners'); if (sw && document.body.classList.contains('stage-winners') && typeof stageWinnersHtml === 'function') sw.innerHTML = stageWinnersHtml();
     document.getElementById('stageCount').textContent = `${drawnNumbers.length} / ${maxNumber}`;
     const sp = document.getElementById('stageParty'); if (sp) { sp.textContent = (typeof partyText !== 'undefined' && partyText.trim()) ? '🎉 ' + partyText.trim() + ' 🎉' : ''; sp.classList.toggle('show', !!sp.textContent); }
 }
