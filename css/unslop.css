@@ -474,10 +474,6 @@ body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
 /* a found win and the way on (next round / next game) */
 .banko-bar { display: none; flex-direction: column; gap: 6px; flex: none; }
 .banko-bar.show { display: flex; }
-.bb-found { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; border-radius: var(--r-md); background: rgba(48,164,108,0.12); border: 1px solid rgba(48,164,108,0.4); font-size: 13px; }
-.bb-found .material-icons-outlined { color: var(--success-green); font-size: 20px; }
-.bb-text { flex: 1; min-width: 140px; }
-.bb-btn { height: 30px; padding: 0 12px; border: none; border-radius: var(--r-sm); background: var(--success-green); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .bb-next { display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: var(--r-md); background: rgba(var(--accent-rgb), 0.08); color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .bb-next:hover { background: rgba(var(--accent-rgb), 0.14); }
 .bb-next .material-icons-outlined { font-size: 18px; }
@@ -511,14 +507,6 @@ body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
 .verify-card-frame.own .v-cell { width: 36px; }
 .v-cell.miss { background: transparent; border: 1px solid var(--alert-red); color: var(--alert-red); }
 
-/* number grid laid out like the plates (columns 1–9, 10–19 … 80–90); the drawn numbers are the ones that stand out */
-.grid-container { grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: repeat(11, minmax(0, 1fr)); }
-.grid-cell { color: var(--text-muted); }
-.grid-cell.active, [data-theme="dark"] .grid-cell.active { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
-[data-theme="dark"] .grid-cell.active { color: #0f1114; }
-.grid-cell.latest, [data-theme="dark"] .grid-cell.latest { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--solid-surface, #fff), 0 0 0 4px var(--accent); font-weight: 800; z-index: 1; }
-[data-theme="dark"] .grid-cell.latest { color: #0f1114; }
-.stage-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: repeat(11, minmax(0, 1fr)); gap: 0.5vw; }
 
 /* the winners on the big screen take the place of the number grid */
 .stage-wins { display: none; }
@@ -535,7 +523,6 @@ body.stage-winners .stage-wins { display: flex; flex-direction: column; gap: 2vh
     #panel-verify .verify-display { flex: none; min-height: 140px; }
     .wn-row { grid-template-columns: 74px 1fr 24px; } .wn-num { grid-column: 2; grid-row: 2; }
 }
-.stage-grid .sg { aspect-ratio: 1.45; }
 
 /* ---------- How the game is played (game setup, banko.js) ---------- */
 .game-setup { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer; }

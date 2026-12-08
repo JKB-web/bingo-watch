@@ -1730,7 +1730,7 @@
             /* big screen: side by side, smaller number */
             .stage-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) !important; align-items: center !important; }
             .stage-number { font-size: min(30vw, 46vh) !important; }
-            .sg { aspect-ratio: auto; height: calc((100vh - 140px) / 11); font-size: 13px; }
+            .sg { aspect-ratio: auto; height: calc((100vh - 120px) / 9); font-size: 13px; }
         }
 
         /* ===== v29: mobile flight view ===== */

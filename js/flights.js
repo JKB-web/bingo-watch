@@ -887,7 +887,7 @@ function finalize(presetNum) {
         updateLog(flight);
         playSound(drawSoundName());
         saveGame();
-        if (typeof bankoRefresh === 'function') bankoRefresh(true);   // has one of the app's plates won?
+        if (typeof bankoRefresh === 'function') bankoRefresh();
     } finally {
         isSpinning = false;
     }

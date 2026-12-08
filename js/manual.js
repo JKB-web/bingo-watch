@@ -82,7 +82,7 @@ const MANUAL = [
         <p>Øverst i Flight Deck står hvilket <b>spil</b> der kører. Et spil går fra 1 række til 2 rækker til fuld plade på de samme tal. Spil 1 spilles på <i>SPIL 1</i>-pladerne, spil 2 på <i>SPIL 2</i> osv.; når pladerne er brugt, starter det forfra med SPIL 1.</p>
         <p>Hvert spil har sine <b>egne tal</b>. Kommer du til at skifte spil med pilene ved spilnummeret, er tallene der stadig, når du går tilbage – og det nye spil får ikke det gamle spils tal.</p>
         <ul>
-          <li>Har en af appens plader i det aktuelle spil banko, siger appen til med en lyd og en besked (“Banko på plade 4-1”), og autopiloten stopper. Tryk <b>Godkend</b>, når pladen er tjekket.</li>
+          <li>Appen holder ikke selv øje med pladerne – det gør spillerne. Når nogen råber banko, skriver du pladens ID i <b>Tjek plade</b>, og er den gyldig, trykker du <b>Godkend gevinst</b>.</li>
           <li>Når der er en vinder i runden, kommer knappen <b>Videre til 2 rækker</b> → <b>Videre til fuld plade</b> → <b>Næste spil</b>. Det nye spil starter med en tom tavle – det forrige spils tal gemmes, og vinderlisten bliver.</li>
           <li>Spiller nogen på <b>egne plader</b>, kan appen ikke se dem. Så siger den aldrig, at der ikke er nogen vinder – du tjekker pladen og registrerer gevinsten.</li>
         </ul>
@@ -122,7 +122,7 @@ const MANUAL = [
         <p>The top of the Flight Deck shows which <b>game</b> is running. A game goes from 1 row to 2 rows to full card on the same numbers. Game 1 is played on the <i>GAME 1</i> cards, game 2 on <i>GAME 2</i> and so on; when the cards are used up it starts over with GAME 1.</p>
         <p>Every game has its <b>own numbers</b>. If you switch game by mistake with the arrows next to the game number, the numbers are still there when you go back – and the new game does not get the old game's numbers.</p>
         <ul>
-          <li>When one of the app's cards in the current game has bingo, the app says so with a sound and a message (“Bingo on card 4-1”), and the autopilot stops. Press <b>Approve</b> once the card has been checked.</li>
+          <li>The app does not watch the cards itself – the players do. When someone shouts bingo, type the card ID in <b>Verify win</b>, and if it is valid press <b>Approve win</b>.</li>
           <li>Once the round has a winner, the button <b>On to 2 rows</b> → <b>On to full card</b> → <b>Next game</b> appears. The new game starts with an empty board – the previous game's numbers are kept, and so is the winners list.</li>
           <li>When people play on <b>their own cards</b> the app cannot see them, so it never says there is no winner – you check the card and register the win.</li>
         </ul>
@@ -134,12 +134,12 @@ const MANUAL = [
         <p><b>Reset game</b> in the top bar (on a phone under <b>More</b>) starts the game you are on over – e.g. after a false start. The game's numbers, aircraft and winners are deleted and the round goes back to 1 row. The other games are not touched. You are asked first.</p>` } },
     { id: 'grid', icon: 'grid_on',
       da: { t: 'Talgitter og manuel tilstand', h: `
-        <p><b>Talgitteret</b> viser 1–90 i samme kolonner som pladerne: 1–9, 10–19 … 80–90. Trukne tal er udfyldt med accentfarven, og det seneste har en ring.</p>
+        <p><b>Talgitteret</b> viser 1–90. Trukne tal er markeret, og det seneste er fremhævet med accentfarven.</p>
         <h4>Manuel tilstand (fysiske kugler)</h4>
         <p>Bruger du rigtige kugler, så slå <b>Manuel tilstand</b> til under Indstillinger → Generelt. Klik derefter på tallet i gitteret, når kuglen kommer ud. Klik på et markeret tal for at fjerne det igen.</p>
         <p>Klik ignoreres, mens en automatisk trækning ruller, så der aldrig kommer to tal på én gang.</p>` },
       en: { t: 'Number grid and manual mode', h: `
-        <p>The <b>number grid</b> shows 1–90 in the same columns as the cards: 1–9, 10–19 … 80–90. Drawn numbers are filled with the accent colour and the latest has a ring.</p>
+        <p>The <b>number grid</b> shows 1–90. Drawn numbers are marked and the latest is highlighted in the accent colour.</p>
         <h4>Manual mode (physical balls)</h4>
         <p>If you use real balls, turn on <b>Manual mode</b> under Settings → General. Then click the number in the grid when the ball comes out. Click a marked number to remove it again.</p>
         <p>Clicks are ignored while an automatic draw is rolling, so two numbers never arrive at once.</p>` } },
@@ -342,7 +342,7 @@ const MANUAL = [
         <ul>
           <li><b>NÆSTE NUMMER</b> (${K('Mellemrum')} / ${K('Enter')}), det aktuelle tal, de seneste fem og hvor mange der er trukket.</li>
           <li>Fortryd (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) og runde.</li>
-          <li>Øverst: <b>spil og runde</b>, og hvor mange af appens plader der mangler ét tal. Har en plade banko, vises den med <b>Godkend</b>, og bagefter knappen til næste runde eller næste spil (det næste spil starter på de næste plader). Ved egne plader er der en knap til at registrere vinderen.</li>
+          <li>Øverst: <b>spil og runde</b>. Tjek en plade i feltet <b>Tjek plade</b> og godkend den der; bagefter kommer knappen til næste runde eller næste spil (det næste spil starter på de næste plader). Ved egne plader er der en knap til at registrere vinderen.</li>
           <li><b>Talgitter</b>: klik på et tal for at markere det (til fysiske kugler) – klik igen for at fjerne det.</li>
           <li><b>Tjek plade</b> direkte i vinduet, og <b>Vis på storskærm</b> for at vise tjekket for salen.</li>
           <li>Knap til <b>Storskærm</b> (${K('P')}).</li>
@@ -353,7 +353,7 @@ const MANUAL = [
         <ul>
           <li><b>NEXT NUMBER</b> (${K('Space')} / ${K('Enter')}), the current number, the last five and how many are drawn.</li>
           <li>Undo (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) and the round.</li>
-          <li>At the top: <b>game and round</b>, and how many of the app's cards need one number. When a card has bingo it shows with <b>Approve</b>, followed by the button to the next round or the next game (the next game starts on the next cards). With own cards there is a button to register the winner.</li>
+          <li>At the top: <b>game and round</b>. Check a card in the <b>Verify</b> field and approve it there; then the button to the next round or the next game appears (the next game starts on the next cards). With own cards there is a button to register the winner.</li>
           <li><b>Number grid</b>: click a number to mark it (for physical balls) – click again to remove it.</li>
           <li><b>Verify a card</b> right in the window, and <b>Show on big screen</b> to show the check to the room.</li>
           <li>Button for the <b>big screen</b> (${K('P')}).</li>

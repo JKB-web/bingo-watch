@@ -13,18 +13,16 @@
 // =====================================================================
 const CHANGELOG = [
     { id: '2026-12-08.1', img: 'img/news/2026-12-08-1.webp',
-      da: { t: 'Aftenen gøres klar i fire trin – og hvert spil har sine egne tal', p: [
-          'En ny aften starter med fire trin: <b>spillemåde</b> (printede plader, egne plader eller begge dele – én eller flere plader ad gangen), <b>plader</b> (lav og print), <b>gaver</b> og <b>klar</b>. Første gang kommer trinene af sig selv.',
-          'Spillemåden og pladerne <b>ligger fast</b> resten af aftenen. Spil 1 spilles på SPIL 1-pladerne, spil 2 på SPIL 2 osv. Pladegenerator viser aftenens plader og kan printe dem igen; nye plader kræver en ny aften.',
-          'Hvert spil har sine <b>egne tal</b>. Kommer du til at skifte til spil 2, får spil 2 ikke spil 1\'s tal – og går du tilbage, er spil 1\'s tal og fly der igen.',
-          'Pladerne får en <b>kode</b> (fx K7MX), som står på hver plade. Aftenens plader gemmes, så de kan hentes frem igen med koden – også hvis du kommer til at starte en ny aften.',
-          '<b>Nyt spil</b> hedder nu <b>Næste spil</b>, for det går videre til næste spil og gemmer det forrige. <b>Nulstil spil</b> starter det spil, du står på, forfra: tallene og vinderne i spillet slettes, de andre spil røres ikke.'] },
-      en: { t: 'The evening is set up in four steps – and every game has its own numbers', p: [
-          'A new evening starts with four steps: <b>how to play</b> (printed cards, own cards or both – one or several cards at a time), <b>cards</b> (make and print), <b>prizes</b> and <b>ready</b>. The first time the steps appear by themselves.',
-          'The way of playing and the cards <b>stay fixed</b> for the rest of the evening. Game 1 is played on the GAME 1 cards, game 2 on GAME 2 and so on. The card generator shows tonight\'s cards and can print them again; new cards take a new evening.',
-          'Every game has its <b>own numbers</b>. If you switch to game 2 by mistake, game 2 does not get game 1\'s numbers – and when you go back, game 1\'s numbers and aircraft are there again.',
-          'The cards get a <b>code</b> (e.g. K7MX), printed on every card. Tonight\'s cards are kept, so they can be brought back with the code – also if you start a new evening by mistake.',
-          '<b>New game</b> is now called <b>Next game</b>, as it goes on to the next game and keeps the previous one. <b>Reset game</b> starts the game you are on over: its numbers and winners are deleted, the other games are not touched.'] } },
+      da: { t: 'Aftenen gøres klar i fire trin – og pladerne får en kode', p: [
+          'En ny aften har fire trin: <b>spillemåde</b>, <b>plader</b>, <b>gaver</b> og <b>klar</b>. Spillemåden og pladerne ligger fast resten af aftenen.',
+          'Pladerne får en <b>kode</b> (fx K7MX), som står på hver plade. Med koden kan pladerne fra en tidligere aften hentes frem igen.',
+          'Hvert spil har sine <b>egne tal</b>. <b>Næste spil</b> (før Nyt spil) gemmer det forrige, og <b>Nulstil spil</b> starter spillet forfra.',
+          'Talgitteret står igen 1–10, 11–20 …, og appen siger ikke længere selv til ved banko – spillerne holder selv øje med pladerne.'] },
+      en: { t: 'The evening is set up in four steps – and the cards get a code', p: [
+          'A new evening has four steps: <b>how to play</b>, <b>cards</b>, <b>prizes</b> and <b>ready</b>. The way of playing and the cards stay fixed for the rest of the evening.',
+          'The cards get a <b>code</b> (e.g. K7MX), printed on every card. With the code the cards of an earlier evening can be brought back.',
+          'Every game has its <b>own numbers</b>. <b>Next game</b> (was New game) keeps the previous one, and <b>Reset game</b> starts the game over.',
+          'The number grid is back to 1–10, 11–20 …, and the app no longer says by itself when a card has bingo – the players keep track of their cards.'] } },
     { id: '2026-12-07.3', img: 'img/news/2026-12-07-3.webp',
       da: { t: 'Spil 1, 2, 3 – appen finder vinderen', p: [
           'Aftenen er delt op i <b>spil</b>. Hvert spil går fra 1 række til 2 rækker til fuld plade, og knappen <b>Videre til …</b> / <b>Næste spil</b> tager dig videre. Et nyt spil nulstiller tallene, men pladerne og vinderne bliver.',

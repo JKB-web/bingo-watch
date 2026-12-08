@@ -4,14 +4,12 @@
 // =====================================================================
 // GAMES, PLATES AND WINNERS
 // An evening is a row of games (no upper limit). Each game runs 1 row → 2 rows → full card on the same numbers;
-// the next game starts with new numbers. Before a game the caller chooses how it is played (the game setup):
-//   print – plates made by the card generator. They are numbered player-set-plate ("22-1-2"): the set is printed on
-//           the plate as "SPIL 1", and the caller chooses which set(s) are in play – any set, also one used before,
-//           and several at once to play more plates at a time. The app knows these plates and checks them after every number.
-//   own   – plates the players bring. The app cannot see them, so the card generator and Verify win are hidden and
-//           the caller registers the winner.
-//   mix   – both: the app checks its own plates and never claims there is no winner; the caller checks the rest.
-// Every approved win goes on the evening's winners list.
+// every game keeps its own numbers. How the evening is played is chosen in the evening's steps:
+//   print – plates made by the app, numbered player-set-plate ("22-1-2"); game n plays the "SPIL n" plates.
+//   own   – plates the players bring. The card generator and Verify win are hidden; the caller registers the winner.
+//   mix   – both.
+// The app never looks for winners itself: the players keep track of their plates and shout bingo, and the caller
+// checks a printed plate in Verify win. Every approved win goes on the evening's winners list.
 // =====================================================================
 let gameNo = 1;                    // the game being played
 let winners = [];                  // { game, round, id ('' = own plate), label, num (deciding number), count (numbers drawn), t }
@@ -24,7 +22,6 @@ try { const e = JSON.parse(localStorage.getItem('bingoEvening') || 'null'); if (
 const saveEvening = () => { try { localStorage.setItem('bingoEvening', JSON.stringify(evening)); } catch (e) {} };
 let gameDraws = {};                // the other games' numbers: { [game]: snapshot } – each game keeps its own numbers
 let bankoState = { candidates: [], near: 0, plates: 0 };
-const bankoAnnounced = new Set();  // "game:round:id" already announced (sound, autopilot stop) – once each
 
 const bT = (da, en) => currentLang === 'da' ? da : en;
 const roundTxt = r => translations[currentLang]['round' + r];
@@ -106,24 +103,10 @@ const wonThisRound = () => winners.some(w => w.game === gameNo && w.round === cu
 const isRegistered = id => winners.some(w => w.game === gameNo && w.round === currentRound && w.id === id);
 
 // After every change of numbers or round: which of the app's plates in this game have won, and how many need one number
-function bankoRefresh(announce) {
-    const drawn = new Set(drawnNumbers), plates = gamePlates();
-    const cand = [], last = drawnNumbers[drawnNumbers.length - 1];
-    let near = 0;
-    plates.forEach(id => {
-        const s = plateStatus(generatedCards[id], drawn);
-        if (s.need === 0 && drawnNumbers.length) { if (!isRegistered(id)) cand.push(id); }
-        else if (s.need === 1) near++;
-    });
-    bankoState = { candidates: cand, near, plates: plates.length };
-    const fresh = cand.filter(id => !bankoAnnounced.has(`${gameNo}:${currentRound}:${id}`));
-    fresh.forEach(id => bankoAnnounced.add(`${gameNo}:${currentRound}:${id}`));
-    if (announce && fresh.length) {
-        if (autopilotInterval) toggleAutopilot();          // don't draw past a winner
-        playSound('chime');
-        showToast(bT(`${fresh.length > 1 ? 'Plader' : 'Plade'} ${fresh.join(', ')} har ${roundTxt(currentRound).toLowerCase()} på ${last}`,
-                     `${fresh.length > 1 ? 'Cards' : 'Card'} ${fresh.join(', ')} ${fresh.length > 1 ? 'have' : 'has'} ${roundTxt(currentRound).toLowerCase()} on ${last}`));
-    }
+// The app does not look for winners itself: the players keep track of their own plates, shout bingo,
+// and the caller checks the plate in Verify win. Only the number of the app's plates in play is kept.
+function bankoRefresh() {
+    bankoState = { candidates: [], near: 0, plates: gamePlates().length };
     renderBankoUI();
 }
 
@@ -181,7 +164,6 @@ function resetThisGame() {
     if (!confirm(bT(`Nulstil spil ${gameNo}? Alle trukne tal og vindere i spil ${gameNo} slettes. De andre spil røres ikke.`,
                     `Reset game ${gameNo}? All drawn numbers and winners in game ${gameNo} are deleted. The other games are not touched.`))) return;
     winners = winners.filter(w => w.game !== gameNo);
-    [...bankoAnnounced].forEach(k => { if (k.startsWith(gameNo + ':')) bankoAnnounced.delete(k); });
     resetGame(true); setRound(1, true); saveGame(); bankoRefresh(false);
     showToast(bT(`Spil ${gameNo} er nulstillet – træk det første tal`, `Game ${gameNo} was reset – draw the first number`));
 }
@@ -349,7 +331,7 @@ function finishEvening() {
     closeEvening();
     const sm = document.getElementById('totalSmall'), bg = document.getElementById('totalBig');
     if (sm) { sm.value = w.small; initPrizes('small'); } if (bg) { bg.value = w.big; initPrizes('big'); }
-    winners = []; gameDraws = {}; bankoAnnounced.clear();
+    winners = []; gameDraws = {};
     resetGame(true); gameNo = 1; setRound(1, true);
     applyPlayMode(); updateVerifyEmptyState(); saveGame(); bankoRefresh(false);
     showToast(bT('Aftenen er klar – spil 1', 'The evening is ready – game 1') + (playMode() !== 'own' ? ' · ' + setupText() : ''));
@@ -364,8 +346,7 @@ function renderBankoUI() {
     const wb = document.getElementById('winnersCount'); if (wb) wb.textContent = winners.length ? String(winners.length) : '';
     const bar = document.getElementById('bankoBar');
     if (bar) {
-        const c = bankoState.candidates, parts = [];
-        if (c.length) parts.push(`<div class="bb-found"><span class="material-icons-outlined">emoji_events</span><span class="bb-text">${bT(c.length > 1 ? 'Banko på' : 'Banko på plade', c.length > 1 ? 'Bingo on' : 'Bingo on card')} <b>${c.join(', ')}</b> · ${roundTxt(currentRound).toLowerCase()}</span>${c.map(id => `<button type="button" class="bb-btn" onclick="approveWin('${id}')">${bT('Godkend', 'Approve')} ${c.length > 1 ? id : ''}</button>`).join('')}</div>`);
+        const parts = [];
         if (drawnNumbers.length && playMode() !== 'print') parts.push(`<button type="button" class="bb-own" onclick="approveOwnPrompt()"><span class="material-icons-outlined">how_to_reg</span>${playMode() === 'own' ? bT('Registrér vinder', 'Register winner') : bT('Registrér egen plade', 'Register own card')}</button>`);
         if (wonThisRound()) parts.push(`<button type="button" class="bb-next" onclick="nextStep()">${currentRound < 3 ? bT('Videre til ', 'On to ') + roundTxt(currentRound + 1).toLowerCase() : bT(`Næste spil`, `Next game`)}<span class="material-icons-outlined">arrow_forward</span></button>`);
         bar.innerHTML = parts.join('');

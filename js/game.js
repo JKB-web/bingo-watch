@@ -44,8 +44,6 @@ function loadDraws(st) {
     showCurrentNumber();
     updateCommonUI();
     gameRestoring = false;
-    // wins already on the list or shown before are not announced again
-    gamePlates().forEach(id => { for (let r = 1; r <= 3; r++) bankoAnnounced.add(`${gameNo}:${r}:${id}`); });
 }
 function restoreGame() {
     let st = null;
@@ -97,7 +95,7 @@ function renderStage(full) {
     const grid = document.getElementById('stageGrid');
     if (full || grid.children.length !== maxNumber) {
         grid.innerHTML = '';
-        for (let i = 1; i <= maxNumber; i++) { const d = document.createElement('div'), gp = plateGridPos(i); d.className = 'sg'; d.id = 'sg-' + i; d.textContent = i; d.style.gridColumn = gp.col; d.style.gridRow = gp.row; grid.appendChild(d); }
+        for (let i = 1; i <= maxNumber; i++) { const d = document.createElement('div'); d.className = 'sg'; d.id = 'sg-' + i; d.textContent = i; grid.appendChild(d); }
     }
     const last = drawnNumbers[drawnNumbers.length - 1];
     for (let i = 1; i <= maxNumber; i++) { const d = document.getElementById('sg-' + i); d.className = 'sg' + (drawnNumbers.includes(i) ? ' on' : '') + (i === last ? ' last' : ''); }
