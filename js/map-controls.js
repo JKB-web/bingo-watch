@@ -142,6 +142,8 @@ function startMission() {
     document.getElementById('start-overlay').style.display = 'none';
     markChangelogSeen();   // the news on the welcome card has now been seen
     playSound('chime');
+    // the very first time: set up the evening (how to play, plates, prizes)
+    if (typeof evening !== 'undefined' && !evening.done && !drawnNumbers.length && !winners.length) setTimeout(() => startEvening(true), 350);
 }
 
 // Start layout: computed from the real window size, fixed 12px spacing, nothing overlaps

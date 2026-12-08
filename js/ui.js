@@ -283,7 +283,7 @@ function updateStats() {
 document.addEventListener('keydown', (e) => {
     const tag = e.target.tagName;
     if (e.key === 'Escape' && document.body.classList.contains('manual-open')) { closeManual(); return; }   // also from the search field
-    if (document.querySelector('#gameSetup.open')) { if (e.key === 'Escape') closeGameSetup(); return; }   // the game setup is open: no shortcuts
+    if (document.querySelector('#gameSetup.open')) { if (e.key === 'Escape') closeEvening(); return; }   // the evening's steps are open: no shortcuts
     if(tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return; // FIX: also ignore SELECT/TEXTAREA
     if(e.key === ' ' && tag === 'BUTTON') return; 
 

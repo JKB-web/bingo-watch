@@ -39,17 +39,27 @@ async function open(browser, opts, seen) {
   await pg.addStyleTag({ content: '.news-thumb { display: none !important; } #toast { display: none !important; }' });
   return { ctx, pg };
 }
-const start = async pg => { await pg.click('.start-btn'); await sleep(400); };
+const start = async pg => { await pg.click('.start-btn'); await sleep(700); await pg.evaluate(() => typeof closeEvening === 'function' && closeEvening()); };   // the evening's steps are not part of the pictures
 const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(); }, n);
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-08.1': async (b) => {
+    // the evening's steps: the plates step, with the plates of earlier evenings that can be used again by their code
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg);
+    await pg.evaluate(() => { [[24, 3, 1, 'K7MX', 14], [30, 3, 1, 'R4TP', 7]].forEach(([p, g, k, code, days]) => { const m = makeCards(p, g, k); m.meta.code = code; m.meta.t = Date.now() - days * 864e5; archiveCards(m.cards, m.meta); });
+      startEvening(true); evSet('mode', 'mix'); evGo(1); evw.players = 30; evw.games = 3; renderEvening(); });
+    await sleep(800);
+    const r = await pg.evaluate(() => { const c = document.querySelector('#gameSetup .gs-card').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; });
+    const png = await pg.screenshot({ clip: { x: Math.round(r.x - 60), y: Math.round(r.y - 40), width: Math.round(r.w + 120), height: Math.round(r.h + 80) } }); await ctx.close(); return png;
+  },
   '2026-12-07.3': async (b) => {
     // game 1 of an evening: the app has found a winning card, the number grid in card columns and the winners list
     const { ctx, pg } = await open(b, DESK);
     await start(pg);
     await pg.evaluate(() => { const wo = window.open; window.open = () => null;
-      document.getElementById('gen-players').value = 12; document.getElementById('gen-games').value = 3; document.getElementById('gen-per').value = 1; generateAndPrintCards(); window.open = wo; applyGameSetup({ mode: 'mix', sets: [1] });
+      generateAndPrintCards(12, 3, 1); window.open = wo; evening = { ...evening, done: true, mode: 'mix', per: 1 }; applyPlayMode(); bankoRefresh(false);
       const g = generatedCards['5-1-1'], row = r => g.map(c => c[r]).filter(Boolean), rest = [];
       for (let n = 1; n <= 90 && rest.length < 8; n++) if (!g.some(c => c.includes(n))) rest.push(n);
       rest.forEach(n => finalize(n)); row(0).forEach(n => finalize(n)); approveWin('5-1-1'); nextStep();

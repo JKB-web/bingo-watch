@@ -40,7 +40,7 @@ js/                 almindelige scripts, indlæst i denne rækkefølge fra index
   divert.js           ACARS-vinduet (samme samtale i flypanelet og Flyv med flyet) og omdirigering til ALT1/ALT2 (ny rute, ETA og nedstigning)
   payload.js          kabine (sæder, klasser, passagerer) og last for fragtfly (paller, vægt, tyngdepunkt)
   game.js             gem/gendan, runder, seneste tal, storskærm
-  banko.js            spil 1, 2, 3 …, opsætning (printede/egne plader, hvilke plader), plade-ID, automatisk banko, vinderlisten
+  banko.js            aftenens trin (spillemåde, plader, gaver), spil 1, 2, 3 … med egne tal, plade-ID, automatisk banko, vinderlisten
   seasons.js          sæsontilstande og julemanden
   caller.js           opråber-skærm
   changelog.js        nyheder: "Nyt siden sidst" på velkomstkortet og kapitlet Nyheder i manualen
@@ -103,7 +103,7 @@ Luftrumsgrænserne (FIR) kommer fra [VATSIM vatspy-data-project](https://github.
 ```bash
 npm install
 npx playwright install chromium   # første gang
-npm test                          # kører de 158 tests mod index.html – uden internet
+npm test                          # kører de 169 tests mod index.html – uden internet
 npm run build                     # laver dist/bingo-watch.html
 npm run test:single               # bygger og tester den samlede fil
 npm run record                    # henter manglende svar fra vejrtjenesterne (sjældent)

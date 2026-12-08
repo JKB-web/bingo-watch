@@ -94,7 +94,7 @@
                         <span class="game-name"><span data-lang="gameLabel">Game</span> <b id="gameNoLabel">1</b></span>
                         <button type="button" onclick="setGameNo(gameNo + 1)" data-lang-title="ttGameNext" title="Next game number"><span class="material-icons-outlined">chevron_right</span></button>
                     </div>
-                    <button type="button" class="game-setup" onclick="openGameSetup('edit')"><span class="material-icons-outlined">tune</span><span id="gameSetupText"></span></button>
+                    <button type="button" class="game-setup" onclick="openEvening()"><span class="material-icons-outlined">tune</span><span id="gameSetupText"></span></button>
                     <button type="button" class="game-winners" onclick="toggleWindow('panel-winners')"><span class="material-icons-outlined">emoji_events</span><span data-lang="winnersShort">Winners</span><span class="game-wcount" id="winnersCount"></span></button>
                 </div>
                 <div class="round-bar" role="group" aria-label="Round">
@@ -266,14 +266,7 @@
         <div id="panel-gen" class="window">
             <div class="window-header"><span class="window-title" data-lang="genTitle">Card Generator</span><div class="window-actions"><div class="close-btn" onclick="closeWindow('panel-gen')">×</div></div></div>
             <div class="window-content">
-                <span class="gen-label" data-lang="genPlayers">Players</span>
-                <input type="number" id="gen-players" class="gen-input" value="10" min="1" oninput="updateGenNote()">
-                <span class="gen-label" data-lang="genGames">Games</span>
-                <input type="number" id="gen-games" class="gen-input" value="3" min="1" max="30" oninput="updateGenNote()">
-                <span class="gen-label" data-lang="genPerGame">Cards per player per game</span>
-                <input type="number" id="gen-per" class="gen-input" value="1" min="1" max="10" oninput="updateGenNote()">
-                <div class="gen-note" id="gen-note"></div>
-                <button class="btn-action" onclick="generateAndPrintCards()" data-lang="genPrint">GENERATE & PRINT PDF</button>
+                <div class="gen-lock" id="gen-lock"></div>
             </div>
             <div class="window-resizer"></div>
         </div>
@@ -322,7 +315,7 @@
                 <div class="winners-list" id="winnersList"></div>
                 <div class="winners-actions">
                     <button type="button" class="btn-action" onclick="toggleStageWinners(true)" data-lang="winnersStage">Show on big screen</button>
-                    <button type="button" class="btn-quiet" onclick="resetEvening()" data-lang="winnersReset">Start the evening over</button>
+                    <button type="button" class="btn-quiet" onclick="startEvening()" data-lang="winnersReset">Start a new evening</button>
                 </div>
             </div>
             <div class="window-resizer"></div>
@@ -502,8 +495,12 @@
                 Banko
             </button>
             <button class="tool-btn new-game-btn" onclick="confirmNewGame()">
-                <span class="material-icons" style="font-size:15px;">refresh</span>
-                <span data-lang="newGame">Nyt Spil</span>
+                <span class="material-icons" style="font-size:15px;">skip_next</span>
+                <span data-lang="newGame">Næste spil</span>
+            </button>
+            <button class="tool-btn reset-game-btn" onclick="resetThisGame()" data-lang-title="ttResetGame" title="Start this game over">
+                <span class="material-icons" style="font-size:15px;">replay</span>
+                <span data-lang="resetGame">Nulstil spil</span>
             </button>
             <span class="utc-clock" id="utcClock">12:47 UTC</span>
             <span id="partyBanner"></span>

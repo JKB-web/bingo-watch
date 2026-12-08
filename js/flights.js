@@ -1057,5 +1057,5 @@ function resetGame(quiet) {
     updateRecent();
     saveGame();
     if (typeof bankoRefresh === 'function') bankoRefresh(false);
-    if (!quiet) showToast(currentLang === 'da' ? 'Nyt spil startet' : 'New game started');
+    if (!quiet) showToast(currentLang === 'da' ? 'Spillet er nulstillet' : 'The game was reset');
 }

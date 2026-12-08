@@ -32,8 +32,9 @@ function renderMobileMore() {
             sw(!isMuted, T('Lyd', 'Sound'), 'volume_up', 'toggleMute()'),
             sw(manualMode, T('Manuel tilstand (klik på tal)', 'Manual mode (tap numbers)'), 'touch_app', 'toggleManualMode(!manualMode)'),
             sw(gadss.enabled, T('GADSS-simulering', 'GADSS simulation'), 'crisis_alert', 'setGadssEnabled(!gadss.enabled)'),
-            go(T('Opsætning af spillet', 'Game setup'), 'tune', "openGameSetup('edit')", typeof setupText === 'function' ? setupText(true) : ''),
-            go(T('Nyt spil', 'New game'), 'restart_alt', "mobileSetTab('map'); confirmNewGame()")])}
+            go(T('Aftenen', 'The evening'), 'tune', 'openEvening()', evening.done ? setupText(true) : T('Ikke gjort klar', 'Not set up')),
+            go(T('Næste spil', 'Next game'), 'skip_next', "mobileSetTab('map'); confirmNewGame()"),
+            go(T('Nulstil spil', 'Reset game'), 'replay', "mobileSetTab('map'); resetThisGame()", T(`Spil ${gameNo} forfra`, `Game ${gameNo} over`))])}
         ${sec(T('Værktøjer', 'Tools'), [
             go(T('Vejr', 'Weather'), 'cloud', "mobileSetTab('panel-metar')", currentICAO),
             ...(playMode() === 'own' ? [] : [go(T('Tjek plade', 'Verify win'), 'verified', "mobileSetTab('panel-verify')")]),

@@ -2,37 +2,29 @@
 // Plain script (not a module): all files share one global scope and are loaded in order from index.html.
 
 // ================= GAME SAFETY + CALLER TOOLS =================
-// "New game" starts the next game of the evening (game 2, 3 …); with nothing drawn yet there is nothing to move on from
-function confirmNewGame() {
-    if (drawnNumbers.length === 0) openGameSetup('edit');
-    else openGameSetup('next');
-}
+// "Next game" goes on to the next game of the evening (game 2, 3 …); every game keeps its own numbers (banko.js)
+function confirmNewGame() { newGame(); }
 
 // --- save / restore the running game (survives reloads and browser crashes) ---
 const GAME_KEY = 'bingoWatchGameV1';
 let currentRound = 1, gameRestoring = false, gameLoaded = false;
+// the drawn numbers with their aircraft, as stored: also used to park a game while another one is played
+function gameSnapshot() {
+    const flights = {};
+    drawnNumbers.forEach(n => { const p = activePlaneMarkers[n]; if (p) flights[n] = { dep: p.depAirport.code, dest: p.divert ? p.divert.from : p.destAirport.code, diverts: p.diverts || undefined, seed: p.routeSeed, stdMs: p.stdMs, reg: p.reg, squawk: p.squawk, flown: p.flownDistNm, gadssLog: p.gadssLog || undefined }; });
+    return { t: Date.now(), drawn: drawnNumbers.slice(), startMs: startTime ? startTime.getTime() : null, round: currentRound, flights };
+}
 function saveGame() {
     if (gameRestoring || !gameLoaded) return;   // don't overwrite a saved game before it is restored
     try {
-        const flights = {};
-        drawnNumbers.forEach(n => { const p = activePlaneMarkers[n]; if (p) flights[n] = { dep: p.depAirport.code, dest: p.divert ? p.divert.from : p.destAirport.code, diverts: p.diverts || undefined, seed: p.routeSeed, stdMs: p.stdMs, reg: p.reg, squawk: p.squawk, flown: p.flownDistNm, gadssLog: p.gadssLog || undefined }; });
-        localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, t: Date.now(), drawn: drawnNumbers, startMs: startTime ? startTime.getTime() : null,
-            round: currentRound, lang: currentLang, flights, game: gameNo, winners, setup: gameSetup }));
+        localStorage.setItem(GAME_KEY, JSON.stringify({ v: 1, ...gameSnapshot(), lang: currentLang, game: gameNo, winners, games: gameDraws }));
     } catch (e) {}
 }
 setInterval(() => { if (drawnNumbers.length) saveGame(); }, 10000);   // keeps aircraft progress fresh
 window.addEventListener('beforeunload', saveGame);
-function restoreGame() {
-    let st = null;
-    try { st = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); } catch (e) {}
-    if (!st || st.v !== 1) { gameLoaded = true; setRound(1, true); applyPlayMode(); return; }
-    if (st.lang && st.lang !== currentLang) setLanguage(st.lang);
-    if (st.game > 0) gameNo = st.game;
-    if (Array.isArray(st.winners)) winners = st.winners;
-    if (st.setup && typeof st.setup.mode === 'string') gameSetup = { mode: st.setup.mode, sets: Array.isArray(st.setup.sets) ? st.setup.sets : [] };
-    applyPlayMode();
-    setRound(st.round || 1, true);
-    if (!Array.isArray(st.drawn) || !st.drawn.length) { gameLoaded = true; return; }
+// put a snapshot's numbers and aircraft on the (empty) board; the aircraft have flown on meanwhile
+function loadDraws(st) {
+    if (!st || !Array.isArray(st.drawn) || !st.drawn.length) return;
     gameRestoring = true;
     const elapsedS = Math.max(0, (Date.now() - (st.t || Date.now())) / 1000);
     st.drawn.forEach(n => {
@@ -52,10 +44,23 @@ function restoreGame() {
     showCurrentNumber();
     updateCommonUI();
     gameRestoring = false;
+    // wins already on the list or shown before are not announced again
+    gamePlates().forEach(id => { for (let r = 1; r <= 3; r++) bankoAnnounced.add(`${gameNo}:${r}:${id}`); });
+}
+function restoreGame() {
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); } catch (e) {}
+    if (!st || st.v !== 1) { gameLoaded = true; setRound(1, true); applyPlayMode(); return; }
+    if (st.lang && st.lang !== currentLang) setLanguage(st.lang);
+    if (st.game > 0) gameNo = st.game;
+    if (Array.isArray(st.winners)) winners = st.winners;
+    if (st.games && typeof st.games === 'object') gameDraws = st.games;
+    applyPlayMode();
+    setRound(st.round || 1, true);
+    if (!Array.isArray(st.drawn) || !st.drawn.length) { gameLoaded = true; bankoRefresh(false); return; }
+    loadDraws(st);
     gameLoaded = true;
     saveGame();
-    // wins already on the list or shown before the reload are not announced again
-    gamePlates().forEach(id => { for (let r = 1; r <= 3; r++) bankoAnnounced.add(`${gameNo}:${r}:${id}`); });
     bankoRefresh(false);
     showToast(currentLang === 'da' ? `Spillet er gendannet – ${drawnNumbers.length} tal trukket` : `Game restored – ${drawnNumbers.length} numbers drawn`);
 }

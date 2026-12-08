@@ -147,28 +147,21 @@ function drawPrize(type) {
 }
 
 // --- BINGO CARD GENERATOR & VERIFY ---
-// Every player gets games × perGame plates, numbered 1, 2, 3 …; plates 1…perGame are for game 1, the next perGame for
-// game 2, and so on (see banko.js). The game is printed big on each plate so people take the right one.
-function genCounts() {
-    const v = (id, d) => Math.max(1, parseInt((document.getElementById(id) || {}).value) || d);
-    return { players: v('gen-players', 1), games: v('gen-games', 3), per: v('gen-per', 1) };
+// The plates are made in the evening's steps (banko.js): every player gets games × per plates, numbered
+// player-set-plate; set g is printed big on the plate ("SPIL 2") so people take the right one. Afterwards they are fixed:
+// the card generator window shows them and can print them again, new plates take a new evening.
+function makeCards(players, games, per) {
+    const cards = {};
+    for (let p = 1; p <= players; p++) for (let g = 1; g <= games; g++) for (let k = 1; k <= per; k++) cards[`${p}-${g}-${k}`] = generate90Card();
+    return { cards, meta: { perGame: per, games, players, code: newEveningCode(), t: Date.now() } };
 }
-function updateGenNote() {
-    const el = document.getElementById('gen-note'); if (!el) return;
-    const { players, games, per } = genCounts(), da = currentLang === 'da', n = games * per;
-    const ex = per > 1 ? '4-1-1, 4-1-2' : '4-1-1';
-    el.textContent = da ? `${players * n} plader, ${n} pr. spiller. Spiller 4 får ${ex} til SPIL 1${games > 1 ? ', 4-2-1 … til SPIL 2' : ''}. Ved spillets start vælger du, hvilke plader der spilles på.`
-        : `${players * n} cards, ${n} per player. Player 4 gets ${ex} for GAME 1${games > 1 ? ', 4-2-1 … for GAME 2' : ''}. When a game starts you choose which cards are played.`;
-}
-function generateAndPrintCards() {
-    const { players, games, per } = genCounts(), da = currentLang === 'da';
-    generatedCards = {};
-    cardsMeta = { perGame: per, games };
-
-    let html = `<html><head><meta charset="utf-8"><title>Bingo Watch</title><style>
+function printCards(cards, meta) {
+    const da = currentLang === 'da', code = (meta && meta.code) || '';
+    let html = `<html><head><meta charset="utf-8"><title>Bingo Watch${code ? ' · ' + code : ''}</title><style>
         body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif; color:#15171a; margin:0;}
         .page{page-break-after:always; padding:16px 20px;}
-        h1{font-size:20px; margin:0 0 10px;}
+        h1{font-size:20px; margin:0 0 10px; display:flex; align-items:baseline; gap:12px;}
+        h1 small{font-size:13px; font-weight:600; color:#555; letter-spacing:.04em;}
         .card{border:2px solid #15171a; border-radius:6px; display:inline-block; vertical-align:top; margin:0 10px 14px 0; width:450px; overflow:hidden; break-inside:avoid;}
         .card-header{display:flex; align-items:center; gap:10px; padding:6px 10px; border-bottom:2px solid #15171a;}
         .game{font-size:22px; font-weight:800; letter-spacing:.04em;}
@@ -178,38 +171,24 @@ function generateAndPrintCards() {
         td{border:1px solid #bbb; width:11%; height:50px; text-align:center; font-size:24px; font-weight:700; font-variant-numeric:tabular-nums;}
         td.empty{background:#f1f1f1;}
     </style></head><body>`;
-
-    for (let p = 1; p <= players; p++) {
-        html += `<div class="page"><h1>${da ? 'Spiller' : 'Player'} ${p}</h1>`;
-        for (let c = 1; c <= games * per; c++) {
-            const g = Math.ceil(c / per), k = (c - 1) % per + 1, grid = generate90Card(), id = `${p}-${g}-${k}`;   // player-set-plate
-            generatedCards[id] = grid;
-            html += `<div class="card"><div class="card-header"><span class="game">${da ? 'SPIL' : 'GAME'} ${g}</span><span class="brand">BINGO WATCH</span><span class="id">#${id}</span></div><table>`;
+    const byPlayer = {};
+    Object.keys(cards).forEach(id => { const p = +id.split('-')[0]; (byPlayer[p] = byPlayer[p] || []).push(id); });
+    const ord = id => id.split('-').map(Number);
+    Object.keys(byPlayer).map(Number).sort((a, b) => a - b).forEach(p => {
+        html += `<div class="page"><h1>${da ? 'Spiller' : 'Player'} ${p}${code ? `<small>${da ? 'Aftenens kode' : "Evening's code"} ${code}</small>` : ''}</h1>`;
+        byPlayer[p].sort((a, b) => { const x = ord(a), y = ord(b); return x[1] - y[1] || x[2] - y[2]; }).forEach(id => {
+            const grid = cards[id], g = ord(id)[1];
+            html += `<div class="card"><div class="card-header"><span class="game">${da ? 'SPIL' : 'GAME'} ${g}</span><span class="brand">BINGO WATCH${code ? ' · ' + code : ''}</span><span class="id">#${id}</span></div><table>`;
             for (let r = 0; r < 3; r++) {
                 html += '<tr>';
                 for (let col = 0; col < 9; col++) { const val = grid[col][r]; html += `<td class="${val ? '' : 'empty'}">${val || ''}</td>`; }
                 html += '</tr>';
             }
             html += `</table></div>`;
-        }
+        });
         html += `</div>`;
-    }
+    });
     html += `</body></html>`;
-
-    try {
-        localStorage.setItem('bingoGeneratedCards', JSON.stringify(generatedCards));
-        localStorage.setItem('bingoCardsMeta', JSON.stringify(cardsMeta));
-    } catch (e) {
-        console.warn('Could not save generated cards to localStorage', e);
-    }
-    if (typeof gameSetup !== 'undefined') {   // new plates: play the first set unless the chosen sets still exist
-        if (!gameSetup.mode || gameSetup.mode === 'own') gameSetup.mode = 'print';
-        gameSetup.sets = gameSetup.sets.filter(n => n <= games); if (!gameSetup.sets.length) gameSetup.sets = [Math.min(games, ((gameNo - 1) % games) + 1)];
-        applyPlayMode(); saveGame();
-    }
-    updateVerifyEmptyState();
-    if (typeof bankoRefresh === 'function') bankoRefresh(false);
-
     const w = window.open('', '', 'width=800,height=600');
     if (!w) {
         showToast(da ? 'Pop op-vindue blokeret! Tillad pop op-vinduer.' : 'Popup blocked! Please allow popups.');
@@ -218,6 +197,32 @@ function generateAndPrintCards() {
         w.document.close();
         w.print();
     }
+}
+function reprintCards() { if (Object.keys(generatedCards || {}).length) printCards(generatedCards, cardsMeta); }
+// make plates directly (outside the evening's steps) – used by tests and the news pictures
+function generateAndPrintCards(players = 10, games = 3, per = 1) {
+    const made = makeCards(players, games, per);
+    generatedCards = made.cards; cardsMeta = made.meta;
+    archiveCards(made.cards, made.meta);
+    try {
+        localStorage.setItem('bingoGeneratedCards', JSON.stringify(generatedCards));
+        localStorage.setItem('bingoCardsMeta', JSON.stringify(cardsMeta));
+    } catch (e) {
+        console.warn('Could not save generated cards to localStorage', e);
+    }
+    applyPlayMode(); updateVerifyEmptyState(); bankoRefresh(false);
+    printCards(made.cards, made.meta);
+}
+// the card generator window: the evening's plates (fixed), or the way to the evening's steps
+function renderGenLock() {
+    const el = document.getElementById('gen-lock'); if (!el) return;
+    const da = currentLang === 'da', n = Object.keys(generatedCards || {}).length;
+    if (evening.done && n) el.innerHTML = `<div class="gl-sum"><span class="material-icons-outlined">lock</span><div><b>${da ? 'Aftenens plader er lavet' : "Tonight's cards are made"}</b><span>${eveningSummary()}</span></div></div>
+        <div class="gs-note">${da ? 'Pladerne og spillemåden ligger fast resten af aftenen. Nye plader kræver en ny aften.' : 'The cards and the way of playing are fixed for the rest of the evening. New cards take a new evening.'}</div>
+        <button type="button" class="btn-action" onclick="reprintCards()">${da ? 'Print pladerne igen' : 'Print the cards again'}</button>
+        <button type="button" class="btn-quiet" onclick="startEvening()">${da ? 'Start ny aften' : 'Start a new evening'}</button>`;
+    else el.innerHTML = `<div class="gs-note">${da ? 'Pladerne laves, når aftenen gøres klar: du vælger spillemåde, antal spillere og spil, og så printes pladerne.' : 'The cards are made when the evening is set up: you choose how to play, the number of players and games, and the cards are printed.'}</div>
+        <button type="button" class="btn-action" onclick="startEvening()">${da ? 'Gør aftenen klar' : 'Set up the evening'}</button>`;
 }
 
 function updateVerifyEmptyState() {
@@ -230,7 +235,7 @@ function updateVerifyEmptyState() {
         : (da ? `Skriv plade-ID'et, fx ${ex} – eller ${ex.replace(/-/g, '.')} eller ${ex.replace(/-/g, ' ')}.${mix ? ' Egne plader: skriv tallene (fx 4 17 23 58 81).' : ''}`
               : `Type the card ID, e.g. ${ex} – or ${ex.replace(/-/g, '.')} or ${ex.replace(/-/g, ' ')}.${mix ? ' Own cards: type the numbers (e.g. 4 17 23 58 81).' : ''}`);
     renderVerifyActions(null);
-    updateGenNote();
+    renderGenLock();
 }
 function setVerifyStatus(text, kind) {
     const el = document.getElementById('verify-status-text');
