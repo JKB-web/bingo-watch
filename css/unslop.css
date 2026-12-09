@@ -473,7 +473,8 @@ body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
 
 /* a found win and the way on (next round / next game) */
 .banko-bar { display: none; flex-direction: column; gap: 6px; flex: none; }
-.banko-bar.show { display: flex; }
+.banko-bar.show { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.banko-bar .bb-next, .banko-bar .bb-reg { grid-column: 1 / -1; }
 .bb-next { display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: var(--r-md); background: rgba(var(--accent-rgb), 0.08); color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .bb-next:hover { background: rgba(var(--accent-rgb), 0.14); }
 .bb-next .material-icons-outlined { font-size: 18px; }
@@ -529,9 +530,16 @@ body.stage-winners .stage-wins { display: flex; flex-direction: column; gap: 2vh
 .game-setup:hover { background: var(--card-hover); color: var(--text-main); }
 .game-setup .material-icons-outlined { font-size: 16px; flex: none; }
 .game-setup span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bb-own { display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border: 1px solid var(--border-light); border-radius: var(--r-md); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.bb-own:hover { background: var(--card-hover); }
-.bb-own .material-icons-outlined { font-size: 18px; color: var(--text-muted); }
+.bb-own, .bb-check, .bb-cancel { display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border: 1px solid var(--border-light); border-radius: var(--r-md); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.bb-own:hover, .bb-check:hover, .bb-cancel:hover { background: var(--card-hover); }
+.bb-own .material-icons-outlined, .bb-check .material-icons-outlined { font-size: 18px; color: var(--text-muted); }
+/* own plates: the winner is registered right here, not in a browser prompt (that would show on the projector) */
+.bb-reg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
+.bb-reg input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border-light); border-radius: var(--r-md); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13.5px; }
+.bb-ok { height: 34px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--success-green); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.verify-actions { flex-wrap: wrap; align-items: center; }
+.verify-actions .va-next { display: inline-flex; align-items: center; gap: 6px; }
+.verify-actions .va-next .material-icons-outlined { font-size: 18px; }
 /* own plates only: nothing to generate or check */
 body.play-own #dock-btn-panel-gen, body.play-own #dock-btn-panel-verify { display: none !important; }
 
@@ -610,3 +618,15 @@ body.play-own #dock-btn-panel-gen, body.play-own #dock-btn-panel-verify { displa
 .gl-sum .material-icons-outlined { color: var(--text-muted); font-size: 20px; }
 .gl-sum div { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .gl-sum span { color: var(--text-muted); }
+
+/* the big screen is for the players: no operator messages on it */
+body.stage-open #toast { display: none !important; }
+/* prizes were set in the evening's steps: changing the number applies it, no SET needed */
+body.evening-done .prize-set-btn { display: none; }
+#banko-overlay { pointer-events: auto; cursor: pointer; }
+/* welcome card: the four steps of an evening, in plain words */
+.briefing-howto { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-2); }
+.briefing-howto-h { font-size: 13px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; }
+.briefing-howto-list { margin: 0; padding-left: 20px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; row-gap: 2px; font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
+.briefing-howto-list b { color: var(--text-main); font-weight: 600; }
+@media (max-width: 700px) { .briefing-howto-list { grid-template-columns: 1fr; } }

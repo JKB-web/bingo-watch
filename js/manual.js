@@ -15,13 +15,13 @@ const MANUAL = [
           <li>Vælg <b>Dansk</b> eller <b>English</b> i velkomstvinduet og tryk <b>Bekræft &amp; start</b>.</li>
           <li>Vælg hvad der spilles om øverst i <b>Flight Deck-kontrol</b>: <i>1 række</i>, <i>2 rækker</i> eller <i>Fuld plade</i>.</li>
           <li>Tryk <b>TRÆK NUMMER</b> eller ${K('Mellemrum')}. Tallet ruller, lander og et nyt fly letter.</li>
-          <li>Når nogen råber banko: tjek pladen i <b>Tjek plade</b>, tryk <b>BANKO!</b> i topbjælken for fejring, og skift runde.</li>
+          <li>Når nogen råber banko: tryk <b>Banko</b> i topbjælken (eller ${K('B')}). <b>Tjek plade</b> åbner med feltet klar – skriv plade-ID'et og tryk <b>Godkend gevinst</b>. Bagefter trykker du <b>Videre til …</b>.</li>
           <li>Til næste spil trykker du <b>Næste spil</b>. Skal det samme spil startes forfra, trykker du <b>Nulstil spil</b>.</li>
         </ol>
         <div class="tip">${I('tips_and_updates')} Har du en projektor eller et TV: læg hovedskærmen derop, og åbn <b>Opråber-skærmen</b> (${K('O')}) på din egen skærm. Så styrer du spillet derfra.</div>
         <h4>Skærmens dele</h4>
         <ul>
-          <li><b>Topbjælken</b>: logo, BANKO!, Næste spil, Nulstil spil, UTC-ur, opråber-skærm, sæson, lys/mørk og indstillinger.</li>
+          <li><b>Topbjælken</b>: logo, Banko (tjek en plade), Næste spil, Nulstil spil, UTC-ur, opråber-skærm, sæson, lys/mørk og indstillinger.</li>
           <li><b>Sidemenuen</b> til venstre: åbner og lukker vinduerne (${I('menu')} folder den ud med navne).</li>
           <li><b>Kortet</b> i baggrunden med fly, ruter, lufthavne og vejrlag.</li>
           <li><b>Værktøjslinjen</b> til højre: zoom, globus, ringe, radar, vejrlag og sol.</li>
@@ -35,13 +35,13 @@ const MANUAL = [
           <li>Choose <b>English</b> or <b>Dansk</b> in the welcome window and press <b>Confirm &amp; launch</b>.</li>
           <li>Choose what is being played for at the top of <b>Flight Deck Control</b>: <i>1 row</i>, <i>2 rows</i> or <i>Full card</i>.</li>
           <li>Press <b>DRAW NUMBER</b> or ${K('Space')}. The number rolls, lands and a new aircraft takes off.</li>
-          <li>When someone calls bingo: check the card in <b>Verify Win</b>, press <b>BANKO!</b> in the top bar to celebrate, and change the round.</li>
+          <li>When someone calls bingo: press <b>Banko</b> in the top bar (or ${K('B')}). <b>Verify Win</b> opens with the field ready – type the card ID and press <b>Approve win</b>. Then press <b>On to …</b>.</li>
           <li>For the next game press <b>Next game</b>. To start the same game over, press <b>Reset game</b>.</li>
         </ol>
         <div class="tip">${I('tips_and_updates')} With a projector or TV: put the main screen up there and open the <b>caller screen</b> (${K('O')}) on your own monitor to run the game from there.</div>
         <h4>The parts of the screen</h4>
         <ul>
-          <li><b>Top bar</b>: logo, BANKO!, Next game, Reset game, UTC clock, caller screen, season, light/dark and settings.</li>
+          <li><b>Top bar</b>: logo, Banko (check a card), Next game, Reset game, UTC clock, caller screen, season, light/dark and settings.</li>
           <li><b>Side menu</b> on the left: opens and closes the windows (${I('menu')} expands it with names).</li>
           <li><b>The map</b> in the background with aircraft, routes, airports and weather layers.</li>
           <li><b>Toolbar</b> on the right: zoom, globe, rings, radar, weather layers and sun.</li>
@@ -82,7 +82,8 @@ const MANUAL = [
         <p>Øverst i Flight Deck står hvilket <b>spil</b> der kører. Et spil går fra 1 række til 2 rækker til fuld plade på de samme tal. Spil 1 spilles på <i>SPIL 1</i>-pladerne, spil 2 på <i>SPIL 2</i> osv.; når pladerne er brugt, starter det forfra med SPIL 1.</p>
         <p>Hvert spil har sine <b>egne tal</b>. Kommer du til at skifte spil med pilene ved spilnummeret, er tallene der stadig, når du går tilbage – og det nye spil får ikke det gamle spils tal.</p>
         <ul>
-          <li>Appen holder ikke selv øje med pladerne – det gør spillerne. Når nogen råber banko, skriver du pladens ID i <b>Tjek plade</b>, og er den gyldig, trykker du <b>Godkend gevinst</b>.</li>
+          <li>Appen holder ikke selv øje med pladerne – det gør spillerne. Når nogen råber banko, trykker du <b>Banko</b> i topbjælken eller <b>Tjek plade</b> i Flight Deck, skriver pladens ID, og er den gyldig, trykker du <b>Godkend gevinst</b>. Tjek plade åbner ved siden af Flight Deck, og knappen <b>Videre til …</b> står både der og i Flight Deck.</li>
+          <li>Spilles der kun på <b>egne plader</b>, åbner <b>Banko</b> i stedet et felt i Flight Deck: skriv vinderens navn eller pladenummer (eller lad det stå tomt) og tryk <b>Godkend gevinst</b>.</li>
           <li>Når der er en vinder i runden, kommer knappen <b>Videre til 2 rækker</b> → <b>Videre til fuld plade</b> → <b>Næste spil</b>. Det nye spil starter med en tom tavle – det forrige spils tal gemmes, og vinderlisten bliver.</li>
           <li>Spiller nogen på <b>egne plader</b>, kan appen ikke se dem. Så siger den aldrig, at der ikke er nogen vinder – du tjekker pladen og registrerer gevinsten.</li>
         </ul>
@@ -122,7 +123,8 @@ const MANUAL = [
         <p>The top of the Flight Deck shows which <b>game</b> is running. A game goes from 1 row to 2 rows to full card on the same numbers. Game 1 is played on the <i>GAME 1</i> cards, game 2 on <i>GAME 2</i> and so on; when the cards are used up it starts over with GAME 1.</p>
         <p>Every game has its <b>own numbers</b>. If you switch game by mistake with the arrows next to the game number, the numbers are still there when you go back – and the new game does not get the old game's numbers.</p>
         <ul>
-          <li>The app does not watch the cards itself – the players do. When someone shouts bingo, type the card ID in <b>Verify win</b>, and if it is valid press <b>Approve win</b>.</li>
+          <li>The app does not watch the cards itself – the players do. When someone shouts bingo, press <b>Banko</b> in the top bar or <b>Check card</b> in the Flight Deck, type the card ID, and if it is valid press <b>Approve win</b>. Verify Win opens next to the Flight Deck, and the <b>On to …</b> button is both there and in the Flight Deck.</li>
+          <li>When only <b>own cards</b> are played, <b>Banko</b> opens a field in the Flight Deck instead: type the winner's name or card number (or leave it empty) and press <b>Approve win</b>.</li>
           <li>Once the round has a winner, the button <b>On to 2 rows</b> → <b>On to full card</b> → <b>Next game</b> appears. The new game starts with an empty board – the previous game's numbers are kept, and so is the winners list.</li>
           <li>When people play on <b>their own cards</b> the app cannot see them, so it never says there is no winner – you check the card and register the win.</li>
         </ul>
@@ -304,10 +306,10 @@ const MANUAL = [
         <ul>
           <li><b>Gyldig gevinst</b> – pladen har nok rækker til det, der spilles om.</li>
           <li><b>Ikke nok</b> – fx 1 række, når der spilles om 2 rækker.</li>
-          <li><b>Ingen gevinst</b> – med antal ramte tal ud af 15.</li>
+          <li><b>Ingen gevinst</b> – med hvor mange tal den bedste række har ud af 5.</li>
           <li><b>Pladen er fra SPIL 2</b> – pladen er ikke med i det spil, der kører nu.</li>
         </ul>
-        <p>Er gevinsten gyldig, kan du trykke <b>Godkend gevinst</b>, så kommer den på vinderlisten.</p>
+        <p>Er gevinsten gyldig, kan du trykke <b>Godkend gevinst</b>, så kommer den på vinderlisten, og knappen <b>Videre til …</b> kommer frem. Resultatet ryddes, når runden eller spillet skifter.</p>
         <h4>Egne plader</h4>
         <p>Ved <b>Begge dele</b> (se Flight Deck): plader folk selv har med, kender appen ikke, og den kan ikke afgøre om de har banko. Du kan skrive pladens tal i feltet (fx <i>4 18 33 52 71</i>) – appen viser hvilke der ikke er trukket. Tryk <b>Godkend egen plade</b> for at sætte gevinsten på vinderlisten. Skriver du et navn i stedet for tal, kommer navnet med på listen.</p>` },
       en: { t: 'Bingo cards and Verify Win', h: `
@@ -319,21 +321,21 @@ const MANUAL = [
         <ul>
           <li><b>Valid win</b> – the card has enough rows for what is being played for.</li>
           <li><b>Not enough</b> – e.g. 1 row while playing for 2 rows.</li>
-          <li><b>No win</b> – with the number of hits out of 15.</li>
+          <li><b>No win</b> – with how many numbers the best row has out of 5.</li>
           <li><b>The card is from GAME 2</b> – the card is not part of the game being played now.</li>
         </ul>
-        <p>When the win is valid, press <b>Approve win</b> to put it on the winners list.</p>
+        <p>When the win is valid, press <b>Approve win</b> to put it on the winners list, and the <b>On to …</b> button appears. The result is cleared when the round or the game changes.</p>
         <h4>Own cards</h4>
         <p>With <b>Both</b> (see Flight Deck): the app does not know cards people bring themselves and cannot tell whether they have bingo. You can type the card's numbers in the field (e.g. <i>4 18 33 52 71</i>) – the app shows which are not drawn. Press <b>Approve own card</b> to put the win on the winners list. Type a name instead of numbers and the name goes on the list.</p>` } },
     { id: 'extras', icon: 'redeem',
       da: { t: 'Gavefordeling og konfliktløsning', h: `
         <h4>Gavefordeling</h4>
-        <p>Skriv antal gaver og tryk <b>Sæt</b> for at fylde puljen. <b>Træk</b> finder et tilfældigt gavenummer, som fjernes fra puljen. Når puljen er tom, står der “Tom – tryk SET”. Der er en pulje til små og en til store gaver.</p>
+        <p>Antallet af gaver sættes, når aftenen gøres klar. Ændrer du tallet i feltet, fyldes puljen igen med det nye antal. <b>Træk</b> finder et tilfældigt gavenummer, som fjernes fra puljen. Når puljen er tom, står der “Alle gaver er trukket”. Der er en pulje til små og en til store gaver.</p>
         <h4>Konfliktløsning</h4>
         <p>Har flere banko på samme tal: skriv antal spillere og tryk <b>Afgør</b>. Et hjul ruller og lander på en vinder.</p>` },
       en: { t: 'Prizes and conflict resolution', h: `
         <h4>Prize distribution</h4>
-        <p>Type the number of prizes and press <b>Set</b> to fill the pool. <b>Draw</b> picks a random prize number and removes it from the pool. When the pool is empty it says “Empty – press SET”. There is one pool for small and one for big prizes.</p>
+        <p>The number of prizes is set when the evening is set up. Change the number in the field and the pool is filled again with the new number. <b>Draw</b> picks a random prize number and removes it from the pool. When the pool is empty it says “All prizes are drawn”. There is one pool for small and one for big prizes.</p>
         <h4>Conflict resolution</h4>
         <p>When several players call bingo on the same number: type the number of players and press <b>Resolve</b>. A reel rolls and lands on a winner.</p>` } },
     { id: 'caller', icon: 'dvr',
@@ -341,7 +343,7 @@ const MANUAL = [
         <p>Opråber-skærmen er dit eget kontrolpanel, mens hovedskærmen med OCC-kortet vises for salen. Åbn den med ${I('dvr')} i topbjælken, i Flight Deck eller med ${K('O')}, og flyt vinduet over på din egen skærm.</p>
         <ul>
           <li><b>NÆSTE NUMMER</b> (${K('Mellemrum')} / ${K('Enter')}), det aktuelle tal, de seneste fem og hvor mange der er trukket.</li>
-          <li>Fortryd (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) og runde.</li>
+          <li>Fortryd (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')} – sætter feltet Tjek plade klar) og runde.</li>
           <li>Øverst: <b>spil og runde</b>. Tjek en plade i feltet <b>Tjek plade</b> og godkend den der; bagefter kommer knappen til næste runde eller næste spil (det næste spil starter på de næste plader). Ved egne plader er der en knap til at registrere vinderen.</li>
           <li><b>Talgitter</b>: klik på et tal for at markere det (til fysiske kugler) – klik igen for at fjerne det.</li>
           <li><b>Tjek plade</b> direkte i vinduet, og <b>Vis på storskærm</b> for at vise tjekket for salen.</li>
@@ -352,7 +354,7 @@ const MANUAL = [
         <p>The caller screen is your own control panel while the main screen with the OCC map is shown to the room. Open it with ${I('dvr')} in the top bar, in the Flight Deck or with ${K('O')}, and move the window to your own monitor.</p>
         <ul>
           <li><b>NEXT NUMBER</b> (${K('Space')} / ${K('Enter')}), the current number, the last five and how many are drawn.</li>
-          <li>Undo (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')}) and the round.</li>
+          <li>Undo (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')} – gets the check field ready) and the round.</li>
           <li>At the top: <b>game and round</b>. Check a card in the <b>Verify</b> field and approve it there; then the button to the next round or the next game appears (the next game starts on the next cards). With own cards there is a button to register the winner.</li>
           <li><b>Number grid</b>: click a number to mark it (for physical balls) – click again to remove it.</li>
           <li><b>Verify a card</b> right in the window, and <b>Show on big screen</b> to show the check to the room.</li>
@@ -362,11 +364,11 @@ const MANUAL = [
     { id: 'stage', icon: 'tv',
       da: { t: 'Storskærm', h: `
         <h4>Storskærm</h4>
-        <p>${K('P')} eller ${I('tv')} viser en ren visning til projektor/TV i fuld skærm: et kæmpe tal, kaldenavnet, de seneste tal, hele talgitteret, spil og runde og antal trukne. ${K('Mellemrum')} trækker stadig, ${K('Esc')} lukker.</p>
+        <p>${K('P')} eller ${I('tv')} viser en ren visning til projektor/TV i fuld skærm: et kæmpe tal, kaldenavnet, de seneste tal, hele talgitteret, spil og runde, hvilken plade der spilles på (fx <i>brug SPIL 2-pladen</i>) og antal trukne. Beskeder til opråberen vises ikke på storskærmen. ${K('Mellemrum')} trækker stadig, ${K('Esc')} lukker.</p>
         <p><b>Vis på storskærm</b> i Vindere skifter talgitteret ud med aftenens vindere. Luk storskærmen (${K('Esc')}) for at komme tilbage til talgitteret.</p>` },
       en: { t: 'Big screen', h: `
         <h4>Big screen</h4>
-        <p>${K('P')} or ${I('tv')} shows a clean full-screen view for a projector/TV: a huge number, its nickname, the last numbers, the whole grid, game and round and the count. ${K('Space')} still draws, ${K('Esc')} closes.</p>
+        <p>${K('P')} or ${I('tv')} shows a clean full-screen view for a projector/TV: a huge number, its nickname, the last numbers, the whole grid, game and round, which card is played (e.g. <i>use the GAME 2 card</i>) and the count. Messages for the caller are not shown on the big screen. ${K('Space')} still draws, ${K('Esc')} closes.</p>
         <p><b>Show on big screen</b> in Winners swaps the grid for tonight's winners. Close the big screen (${K('Esc')}) to go back to the grid.</p>` } },
     { id: 'seasons', icon: 'celebration',
       da: { t: 'Sæsontilstande', h: `
@@ -411,7 +413,7 @@ const MANUAL = [
         <table class="keys">
           <tr><td>${K('Mellemrum')}</td><td>Træk næste tal</td></tr>
           <tr><td>${K('A')}</td><td>Autopilot til/fra</td></tr>
-          <tr><td>${K('B')}</td><td>BANKO! (fejring)</td></tr>
+          <tr><td>${K('B')}</td><td>Banko – åbner Tjek plade (egne plader: feltet til vinderen)</td></tr>
           <tr><td>${K('M')}</td><td>Lyd til/fra</td></tr>
           <tr><td>${K('R')}</td><td>Næste spil (det forrige spil gemmes)</td></tr>
           <tr><td>${K('P')}</td><td>Storskærm</td></tr>
@@ -426,7 +428,7 @@ const MANUAL = [
         <table class="keys">
           <tr><td>${K('Space')}</td><td>Draw next number</td></tr>
           <tr><td>${K('A')}</td><td>Autopilot on/off</td></tr>
-          <tr><td>${K('B')}</td><td>BANKO! (celebration)</td></tr>
+          <tr><td>${K('B')}</td><td>Bingo – opens Verify Win (own cards: the winner field)</td></tr>
           <tr><td>${K('M')}</td><td>Sound on/off</td></tr>
           <tr><td>${K('R')}</td><td>Next game (the previous game is kept)</td></tr>
           <tr><td>${K('P')}</td><td>Big screen</td></tr>

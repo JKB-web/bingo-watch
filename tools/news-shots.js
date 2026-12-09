@@ -44,6 +44,21 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-08.2': async (b) => {
+    // someone shouted bingo: Banko opened Tjek plade next to the Flight Deck, the win is approved and "On to 2 rows" is ready
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg);
+    await pg.evaluate(async () => { const wo = window.open; window.open = () => null;
+      generateAndPrintCards(12, 3, 1); window.open = wo; evening = { ...evening, done: true, mode: 'print', per: 1 }; applyPlayMode(); bankoRefresh(false);
+      const g = generatedCards['5-1-1'], rest = [];
+      for (let n = 1; n <= 90 && rest.length < 6; n++) if (!g.some(c => c.includes(n))) rest.push(n);
+      rest.forEach(n => finalize(n)); g.map(c => c[0]).filter(Boolean).forEach(n => finalize(n));
+      bankoCalled(); document.getElementById('verify-id').value = '5-1-1'; verifyWin();
+      for (let i = 0; i < 100 && !document.querySelector('#verify-actions .va-ok'); i++) await new Promise(r => setTimeout(r, 50));
+      document.querySelector('#verify-actions .va-ok').click(); document.getElementById('banko-overlay').click(); });
+    await sleep(5500);   // let the confetti fall
+    const png = await pg.screenshot({ clip: { x: 360, y: 50, width: 680, height: 520 } }); await ctx.close(); return png;
+  },
   '2026-12-08.1': async (b) => {
     // the evening's steps: the plates step, with the plates of earlier evenings that can be used again by their code
     const { ctx, pg } = await open(b, DESK);

@@ -129,7 +129,7 @@ function drawPrize(type) {
     const resEl = document.getElementById(type === 'small' ? 'resSmall' : 'resBig');
     const boxEl = document.getElementById(type === 'small' ? 'box-small' : 'box-big');
     if (pool.length === 0) {
-        resEl.innerHTML = `<div class="reel-idle prize-empty">${currentLang === 'da' ? 'Tom – tryk SET' : 'Empty – press SET'}</div>`;
+        resEl.innerHTML = `<div class="reel-idle prize-empty">${currentLang === 'da' ? 'Alle gaver er trukket' : 'All prizes are drawn'}</div>`;
         return;
     }
     prizeBusy[type] = true;
@@ -234,6 +234,11 @@ function updateVerifyEmptyState() {
         ? (da ? 'Ingen plader fra appen. Skriv tallene fra en egen plade (fx 4 17 23 58 81), eller lav plader i Pladegenerator.' : 'No cards from the app. Type the numbers of an own card (e.g. 4 17 23 58 81), or make cards in the card generator.')
         : (da ? `Skriv plade-ID'et, fx ${ex} – eller ${ex.replace(/-/g, '.')} eller ${ex.replace(/-/g, ' ')}.${mix ? ' Egne plader: skriv tallene (fx 4 17 23 58 81).' : ''}`
               : `Type the card ID, e.g. ${ex} – or ${ex.replace(/-/g, '.')} or ${ex.replace(/-/g, ' ')}.${mix ? ' Own cards: type the numbers (e.g. 4 17 23 58 81).' : ''}`);
+    // the field's hint follows the way of playing: plate IDs, an own plate's numbers, or both
+    const inp = document.getElementById('verify-id'), m = typeof playMode === 'function' ? playMode() : 'print';
+    if (inp) inp.placeholder = ids.length && m !== 'own'
+        ? (m === 'mix' ? (da ? `Plade-ID (fx ${ex}) eller tal` : `Card ID (e.g. ${ex}) or numbers`) : (da ? `Plade-ID, fx ${ex}` : `Card ID, e.g. ${ex}`))
+        : (da ? 'Tallene fra pladen, fx 4 17 23' : 'The numbers on the card, e.g. 4 17 23');
     renderVerifyActions(null);
     renderGenLock();
 }
@@ -247,17 +252,19 @@ function renderVerifyActions(v) {
     const el = document.getElementById('verify-actions'); if (!el) return;
     const da = currentLang === 'da';
     if (!drawnNumbers.length) { el.innerHTML = ''; return; }
+    const next = () => typeof wonThisRound === 'function' && wonThisRound() ? nextStepBtn('btn-action va-next') : '';
     if (v && v.id) {
-        el.innerHTML = v.ok ? (isRegistered(v.id) ? `<span class="va-done">${da ? 'Godkendt' : 'Approved'} ✓</span>` : `<button type="button" class="btn-action va-ok" onclick="approveWin('${v.id}'); renderVerifyActions({ id: '${v.id}', ok: true })">${da ? 'Godkend gevinst' : 'Approve win'}</button>`) : '';
+        el.innerHTML = v.ok ? (isRegistered(v.id) ? `<span class="va-done">${da ? 'Godkendt' : 'Approved'} ✓</span>${next()}` : `<button type="button" class="btn-action va-ok" onclick="approveWin('${v.id}'); renderVerifyActions({ id: '${v.id}', ok: true })">${da ? 'Godkend gevinst' : 'Approve win'}</button>`) : '';
         return;
     }
+    if (v && v.done) { el.innerHTML = `<span class="va-done">${da ? 'Godkendt' : 'Approved'} ✓</span>${next()}`; return; }
     // own plates: the app cannot check them, the caller decides (not when only printed plates are played)
     if (typeof playMode === 'function' && playMode() === 'print') { el.innerHTML = ''; return; }
     const label = v && v.label ? v.label : '';
-    el.innerHTML = `<button type="button" class="btn-quiet va-own" onclick="approveWin('', ${JSON.stringify(label).replace(/"/g, '&quot;')})">${da ? 'Godkend egen plade' : 'Approve own card'}</button>`;
+    el.innerHTML = `<button type="button" class="btn-quiet va-own" onclick="approveWin('', ${JSON.stringify(label).replace(/"/g, '&quot;')}); renderVerifyActions({ done: true })">${da ? 'Godkend egen plade' : 'Approve own card'}</button>`;
 }
 
-let verifyBusy = false;
+let verifyBusy = false, verifyToken = 0;
 function verifyWin() {
     if (verifyBusy) return;
     const raw = document.getElementById('verify-id').value.trim();
@@ -284,6 +291,7 @@ function verifyWin() {
         return;
     }
     verifyBusy = true;
+    const token = ++verifyToken;
     const grid = generatedCards[id], pg = plateSet(id), inPlay = plateInPlay(id);
     empty.style.display = 'none';
     frame.classList.remove('is-hidden', 'scanned', 'own'); frame.classList.add('scanning');
@@ -304,11 +312,13 @@ function verifyWin() {
     }
     const scanMs = prefersReducedMotion() ? 0 : 1100;
     setTimeout(() => {
+        if (token !== verifyToken) return;   // cleared meanwhile
         frame.classList.remove('scanning'); frame.classList.add('scanned');
         const hits = cells.filter(x => x.hit);
         hits.forEach((x, i) => setTimeout(() => { x.div.classList.add('hit'); playSound('tick'); }, prefersReducedMotion() ? 0 : i * 70));
         const doneAt = (prefersReducedMotion() ? 0 : hits.length * 70) + 150;
         setTimeout(() => {
+            if (token !== verifyToken) return;   // cleared meanwhile
             let rowWins = 0;
             rows.forEach((rh, r) => {
                 if (rh.length && rh.every(Boolean)) {
@@ -326,7 +336,10 @@ function verifyWin() {
                 particleBurst(frame, rowWins === 3 ? 22 : 14); playSound(rowWins === 3 ? 'fanfare' : 'chime');
             } else if (rowWins > 0) {
                 setVerifyStatus(da ? `Ikke nok – ${rowsTxt}, der spilles om ${roundName().toLowerCase()}` : `Not enough – ${rowsTxt}, playing for ${roundName().toLowerCase()}`, 'none');
-            } else setVerifyStatus(da ? `Ingen gevinst · ${hits.length}/${cells.length} tal ramt` : `No win · ${hits.length}/${cells.length} numbers hit`, 'none');
+            } else {
+                const best = Math.max(...rows.map(rh => rh.filter(Boolean).length));
+                setVerifyStatus(da ? `Ingen gevinst – bedste række har ${best} af 5` : `No win – the best row has ${best} of 5`, 'none');
+            }
             renderVerifyActions({ id, ok });
             verifyBusy = false;
         }, doneAt);
@@ -349,10 +362,12 @@ function verifyOwnNumbers(raw) {
 }
 
 function clearVerify() {
-    document.getElementById('verify-id').value = '';
+    const inp = document.getElementById('verify-id'); if (!inp) return;
+    verifyToken++; verifyBusy = false;
+    inp.value = '';
     document.getElementById('verify-grid-render').innerHTML = '';
     document.getElementById('verify-frame').classList.add('is-hidden');
-    document.getElementById('verify-frame').classList.remove('own');
+    document.getElementById('verify-frame').classList.remove('own', 'scanning', 'scanned');
     document.getElementById('verify-empty').style.display = '';
     setVerifyStatus('');
     updateVerifyEmptyState();

@@ -141,7 +141,7 @@ const CALLER_JS = `
         if (a === 'next') m.drawNumber();
         if (a === 'undo') m.undoLastNumber();
         if (a === 'auto') m.toggleAutopilot();
-        if (a === 'banko') m.triggerConfetti();
+        if (a === 'banko') { if (!st.drawn.length) return; if (st.mode === 'own') return act('own'); const c = document.getElementById('cid'), o = document.getElementById('cres'); c.value = ''; o.textContent = ''; o.className = ''; c.focus(); return; }
         if (a === 'round') m.setRound(v);
         if (a === 'stage') m.toggleStage();
         if (a === 'approve') m.approveWin(v);

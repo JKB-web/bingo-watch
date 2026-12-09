@@ -57,7 +57,7 @@ const acarsLog = {};       // num -> [{ t, up, text, sim }]
 const acarsUtc = (t = Date.now()) => new Date(t).toISOString().slice(11, 16);
 function acarsAdd(num, up, text, sim) {
     (acarsLog[num] = acarsLog[num] || []).push({ t: Date.now(), up, text, sim: !!sim });
-    if (acarsLog[num].length > 60) acarsLog[num].shift();
+    if (acarsLog[num].length > 60) { acarsLog[num].shift(); if (acarsSeen[num]) acarsSeen[num]--; }   // keep 'seen' in step, or a full log never shows new messages
     const p = activePlaneMarkers[num];
     if (p) renderAcars(p);
 }

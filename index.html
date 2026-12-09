@@ -41,6 +41,10 @@
                 </div>
             </div>
             <div class="briefing-content">
+                <div class="briefing-howto">
+                    <div class="briefing-howto-h" data-lang="brHowH">How to run an evening</div>
+                    <ol class="briefing-howto-list" data-lang-html="brHowList"><li><b>Set up the evening</b> – how to play, cards and prizes</li><li><b>Draw numbers</b> – Space or the big button</li><li><b>Someone calls bingo:</b> press <b>Banko</b> and type the card ID</li><li><b>Approve the win</b> and move on</li></ol>
+                </div>
                 <div class="briefing-section briefing-news" id="briefingNews" hidden></div>
                 <div class="briefing-section">
                     <div class="briefing-h3" data-lang="brWelcomeH">Welcome Controller</div>
@@ -239,8 +243,8 @@
                         <div class="prize-number-display" id="resSmall">--</div>
                     </div>
                     <div class="prize-controls">
-                        <input type="number" id="totalSmall" class="prize-input" value="10" min="1">
-                        <button class="prize-action-btn" onclick="initPrizes('small')" data-lang="btnSet">SET</button>
+                        <input type="number" id="totalSmall" class="prize-input" value="10" min="1" onchange="initPrizes('small')">
+                        <button class="prize-action-btn prize-set-btn" onclick="initPrizes('small')" data-lang="btnSet">SET</button>
                         <button class="prize-action-btn" style="flex:2; background:rgba(255,255,255,0.3);" onclick="drawPrize('small')" data-lang="btnDrawSmall">DRAW</button>
                     </div>
                 </div>
@@ -254,8 +258,8 @@
                         <div class="prize-number-display" id="resBig">--</div>
                     </div>
                     <div class="prize-controls">
-                        <input type="number" id="totalBig" class="prize-input" value="3" min="1">
-                        <button class="prize-action-btn" onclick="initPrizes('big')" data-lang="btnSet">SET</button>
+                        <input type="number" id="totalBig" class="prize-input" value="3" min="1" onchange="initPrizes('big')">
+                        <button class="prize-action-btn prize-set-btn" onclick="initPrizes('big')" data-lang="btnSet">SET</button>
                         <button class="prize-action-btn" style="flex:2; background:rgba(255,255,255,0.3);" onclick="drawPrize('big')" data-lang="btnDrawBig">DRAW</button>
                     </div>
                 </div>
@@ -275,7 +279,7 @@
             <div class="window-header"><span class="window-title" data-lang="verifyTitle">Verify Win</span><div class="window-actions"><div class="close-btn" onclick="closeWindow('panel-verify')">×</div></div></div>
             <div class="window-content" style="position:relative;">
                 <div class="verify-input-group">
-                    <input type="text" id="verify-id" class="select-input" placeholder="Card ID" data-lang-ph="phCard" style="flex:1; font-size:15px; padding:8px;">
+                    <input type="text" id="verify-id" class="select-input" placeholder="Card ID" style="flex:1; font-size:15px; padding:8px;">
                     <button class="btn-action" style="width:auto; margin:0; padding:0 14px;" onclick="verifyWin()" data-lang="btnCheck">CHECK</button>
                     <button class="btn-quiet" style="width:auto; margin:0; padding:0 12px;" onclick="clearVerify()" data-lang="btnClr">CLR</button>
                 </div>
@@ -429,7 +433,7 @@
         </div>
     </div>
 
-    <div id="banko-overlay"><div class="banko-text">BANKO!</div></div>
+    <div id="banko-overlay" onclick="this.style.display='none'"><div class="banko-text">BANKO!</div></div>
     <div id="manual" role="dialog" aria-modal="true" aria-labelledby="manualTitle" onclick="if (event.target === this) closeManual()">
         <div class="manual-card">
             <div class="manual-head">
@@ -490,7 +494,7 @@
         </div>
         <div class="progress-bar-container"><div class="progress-bar" id="flightProgress"></div></div>
         <div class="toolbar">
-            <button class="tool-btn banko-btn" onclick="triggerConfetti()">
+            <button class="tool-btn banko-btn" onclick="bankoCalled()" data-lang-title="ttBanko" title="Banko – tjek plade (B)">
                 <span class="material-icons" style="font-size:15px;">celebration</span>
                 Banko
             </button>

@@ -40,7 +40,7 @@ js/                 almindelige scripts, indlæst i denne rækkefølge fra index
   divert.js           ACARS-vinduet (samme samtale i flypanelet og Flyv med flyet) og omdirigering til ALT1/ALT2 (ny rute, ETA og nedstigning)
   payload.js          kabine (sæder, klasser, passagerer) og last for fragtfly (paller, vægt, tyngdepunkt)
   game.js             gem/gendan, runder, seneste tal, storskærm
-  banko.js            aftenens trin (spillemåde, plader, gaver), spil 1, 2, 3 … med egne tal, plade-ID, gemte aftener med kode, vinderlisten
+  banko.js            aftenens trin (spillemåde, plader, gaver), spil 1, 2, 3 … med egne tal, plade-ID, gemte aftener med kode, Banko-knappen (åbner Tjek plade), vinderlisten
   seasons.js          sæsontilstande og julemanden
   caller.js           opråber-skærm
   changelog.js        nyheder: "Nyt siden sidst" på velkomstkortet og kapitlet Nyheder i manualen

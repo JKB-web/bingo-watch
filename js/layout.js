@@ -35,9 +35,15 @@ function ensureInitialPositions() {
     place['panel-prizes'] = { left: deckL, top: Math.min(pTop, H - 360 - G), w: deckW, h: 360, show: false };
     const cx = Math.max(deckL, Math.round(W / 2 - 180));
     place['panel-gen'] = { left: cx, top: 90, w: 360, h: 410, show: false };
-    place['panel-verify'] = { left: cx, top: 90, w: 360, h: 380, show: false };
-    place['panel-tie'] = { left: cx, top: 90, w: 360, h: 280, show: false };
-    place['panel-winners'] = { left: cx, top: 90, w: 380, h: 420, show: false };
+    // the banko windows open next to the Flight Deck, never on top of it: its "On to …" / "Next game" must stay visible
+    const side = deckL + deckW + G;
+    const gridLeft = place['panel-grid'].right !== undefined ? W - RIGHT - place['panel-grid'].w : W - RIGHT;
+    const sideW = Math.max(300, Math.min(380, gridLeft - G - side));
+    const sideL = Math.min(side, Math.max(G, W - RIGHT - sideW));
+    place['panel-verify'] = { left: sideL, top: G, w: sideW, h: 380, show: false };
+    place['panel-tie'] = { left: sideL, top: G, w: sideW, h: 280, show: false };
+    place['panel-winners'] = { left: sideL, top: Math.max(G, Math.min(G + 390, H - 420 - G)), w: sideW, h: 420, show: false };
+    place['panel-prizes'] = { left: sideL, top: G, w: sideW, h: 360, show: false };
     place['panel-settings'] = { left: cx, top: 70, w: 380, h: 460, show: false };
 
     const mobile = isMobileUI();

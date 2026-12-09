@@ -291,7 +291,7 @@ document.addEventListener('keydown', (e) => {
     switch(e.key.toLowerCase()) {
         case 'h': openManual(); break;
         case ' ': e.preventDefault(); drawNumber(); break;
-        case 'b': triggerConfetti(); break;
+        case 'b': e.preventDefault(); bankoCalled(); break;   // no 'b' in the field it focuses
         case 'a': toggleAutopilot(); break;
         case 'm': toggleMute(); break;
         case 'r': confirmNewGame(); break;
@@ -423,8 +423,9 @@ function triggerConfetti() {
     playSound(season !== 'none' ? SEASONS[season].fanfare : 'fanfare');
     
     const overlay = document.getElementById('banko-overlay');
-    overlay.style.display = 'flex';
-    setTimeout(() => { overlay.style.display = 'none'; }, 4000);
+    overlay.style.display = 'flex';   // a click closes it at once
+    clearTimeout(triggerConfetti.timer);
+    triggerConfetti.timer = setTimeout(() => { overlay.style.display = 'none'; }, 2500);
 
     const colors = ({ xmas: ['#c8102e', '#0b7a3e', '#f4c542', '#ffffff', '#e8f1ff'], newyear: ['#f4c542', '#fff1b8', '#c9b6ff', '#ffffff', '#ff9ad5'],
                       easter: ['#ffc8dd', '#ffe57a', '#bde0a6', '#cdb4ff', '#ffffff'], halloween: ['#ff7a1a', '#2b1838', '#8b5cf6', '#ffd23f', '#3fbf3f'],

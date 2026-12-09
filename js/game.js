@@ -66,6 +66,8 @@ function restoreGame() {
 // --- round: what is being played for (1 row / 2 rows / full card) ---
 function setRound(r, silent) {
     currentRound = Math.min(3, Math.max(1, r | 0));
+    if (typeof clearVerify === 'function') clearVerify();   // a check from the last round must not linger
+    if (typeof ownRegOpen !== 'undefined') ownRegOpen = false;
     document.querySelectorAll('.round-seg button').forEach(b => b.classList.toggle('active', +b.dataset.round === currentRound));
     if (typeof bankoRefresh === 'function') bankoRefresh(false); else renderStage();
     if (!silent) { saveGame(); showToast((currentLang === 'da' ? 'Der spilles nu om: ' : 'Now playing for: ') + roundName()); }
@@ -104,7 +106,10 @@ function renderStage(full) {
     const t = translations[currentLang];
     document.getElementById('stageLingo').textContent = last ? lingoFor(last) : '';
     document.getElementById('stageRecent').innerHTML = drawnNumbers.slice(-6, -1).reverse().map(n => `<span>${n}</span>`).join('');
-    document.getElementById('stageRound').textContent = (typeof gameNo !== 'undefined' ? (currentLang === 'da' ? `Spil ${gameNo} · ` : `Game ${gameNo} · `) : '') + `${t.roundLabel}: ${roundName()}`;
+    // which printed card the players should hold up: "Game 2 · use the GAME 2 card"
+    const set = typeof setsLabel === 'function' ? setsLabel() : '';
+    const useTxt = set ? (currentLang === 'da' ? `brug ${set}-pladen · ` : `use the ${set} card · `) : '';
+    document.getElementById('stageRound').textContent = (typeof gameNo !== 'undefined' ? (currentLang === 'da' ? `Spil ${gameNo} · ` : `Game ${gameNo} · `) : '') + useTxt + `${t.roundLabel}: ${roundName()}`;
     const sw = document.getElementById('stageWinners'); if (sw && document.body.classList.contains('stage-winners') && typeof stageWinnersHtml === 'function') sw.innerHTML = stageWinnersHtml();
     document.getElementById('stageCount').textContent = `${drawnNumbers.length} / ${maxNumber}`;
     const sp = document.getElementById('stageParty'); if (sp) { sp.textContent = (typeof partyText !== 'undefined' && partyText.trim()) ? '🎉 ' + partyText.trim() + ' 🎉' : ''; sp.classList.toggle('show', !!sp.textContent); }

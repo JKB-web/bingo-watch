@@ -122,11 +122,39 @@ function approveWin(id, label) {
     triggerConfetti();
     bankoRefresh(false);
 }
-// own plates: the app cannot see them – the caller has checked the plate and registers the winner (a name is optional)
-function approveOwnPrompt() {
-    const name = prompt(bT('Vinderens navn eller pladenummer (kan være tomt):', "The winner's name or card number (may be empty):"), '');
-    if (name !== null) approveWin('', name);
+// own plates: the app cannot see them – the caller has checked the plate and registers the winner (a name is optional).
+// An inline field in the banko bar, not a browser prompt (that would show on the projector).
+let ownRegOpen = false;
+function openOwnRegister() {
+    if (!drawnNumbers.length) return showToast(bT('Træk først et tal', 'Draw a number first'));
+    ownRegOpen = true; renderBankoUI();
+    const inp = document.getElementById('bb-name'); if (inp) inp.focus();
 }
+function closeOwnRegister() { ownRegOpen = false; renderBankoUI(); }
+function submitOwnRegister() {
+    const inp = document.getElementById('bb-name');
+    const name = inp ? inp.value : '';
+    ownRegOpen = false;
+    approveWin('', name);
+}
+const approveOwnPrompt = openOwnRegister;   // older name
+// "Banko!" – someone shouts: open the check with the field ready (only own plates: the register field)
+function bankoCalled() {
+    if (!drawnNumbers.length) return showToast(bT('Træk først et tal', 'Draw a number first'));
+    if (playMode() === 'own') return openOwnRegister();
+    openVerify();
+}
+function openVerify() {
+    const win = document.getElementById('panel-verify'); if (!win) return;
+    if (isMobileUI()) mobileSetTab('panel-verify');
+    else if (win.style.display === 'none') toggleWindow('panel-verify');
+    else { windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500; }
+    clearVerify();
+    const inp = document.getElementById('verify-id'); if (inp) inp.focus();
+}
+// the next step after a win: the next round of this game, or the next game
+const nextStepText = () => currentRound < 3 ? bT('Videre til ', 'On to ') + roundTxt(currentRound + 1).toLowerCase() : bT('Næste spil', 'Next game');
+const nextStepBtn = cls => `<button type="button" class="${cls}" onclick="nextStep()">${nextStepText()}<span class="material-icons-outlined">arrow_forward</span></button>`;
 function removeWinner(i) {
     if (!winners[i] || !confirm(bT('Fjern denne gevinst fra vinderlisten?', 'Remove this win from the winners list?'))) return;
     winners.splice(i, 1); saveGame(); bankoRefresh(false);
@@ -278,7 +306,7 @@ function renderEvening(focusKey) {
     let body = '';
     if (step === 'mode') {
         const modes = [
-            ['print', 'print', bT('Printede plader', 'Printed cards'), bT('Plader fra appen. Appen finder banko og kan tjekke pladerne.', 'Cards from the app. The app finds bingo and can check the cards.')],
+            ['print', 'print', bT('Printede plader', 'Printed cards'), bT('Appen laver og printer pladerne. Når nogen råber banko, tjekker du pladen i appen.', 'The app makes and prints the cards. When someone calls bingo, you check the card in the app.')],
             ['own', 'style', bT('Egne plader', 'Own cards'), bT('Spillerne har deres egne plader. Du godkender vinderen.', 'The players bring their own cards. You approve the winner.')],
             ['mix', 'join_inner', bT('Begge dele', 'Both'), bT('Printede og egne plader i samme spil.', 'Printed and own cards in the same game.')]];
         body = `<div class="gs-label">${bT('Hvordan spilles der i aften?', 'How is it played tonight?')}</div>
@@ -334,6 +362,7 @@ function finishEvening() {
     winners = []; gameDraws = {};
     resetGame(true); gameNo = 1; setRound(1, true);
     applyPlayMode(); updateVerifyEmptyState(); saveGame(); bankoRefresh(false);
+    if (isMobileUI()) mobileSetTab('draw');   // on the phone: straight to the draw button
     showToast(bT('Aftenen er klar – spil 1', 'The evening is ready – game 1') + (playMode() !== 'own' ? ' · ' + setupText() : ''));
 }
 function resetEvening() { startEvening(); }
@@ -341,16 +370,27 @@ function resetEvening() { startEvening(); }
 // --- what the caller sees ---
 function renderBankoUI() {
     const gl = document.getElementById('gameNoLabel'); if (gl) gl.textContent = gameNo;
+    document.body.classList.toggle('evening-done', !!evening.done);   // prizes were set in the evening's steps
     const gp = document.getElementById('gameSetupText');
     if (gp) { gp.textContent = evening.done ? setupText(true) : bT('Gør aftenen klar', 'Set up the evening'); gp.parentElement.title = bT(`Hvordan spil ${gameNo} spilles`, `How game ${gameNo} is played`) + (bankoState.plates ? ' · ' + bT(`${bankoState.plates} af appens plader er med`, `${bankoState.plates} of the app's cards in play`) : ''); }
     const wb = document.getElementById('winnersCount'); if (wb) wb.textContent = winners.length ? String(winners.length) : '';
     const bar = document.getElementById('bankoBar');
     if (bar) {
-        const parts = [];
-        if (drawnNumbers.length && playMode() !== 'print') parts.push(`<button type="button" class="bb-own" onclick="approveOwnPrompt()"><span class="material-icons-outlined">how_to_reg</span>${playMode() === 'own' ? bT('Registrér vinder', 'Register winner') : bT('Registrér egen plade', 'Register own card')}</button>`);
-        if (wonThisRound()) parts.push(`<button type="button" class="bb-next" onclick="nextStep()">${currentRound < 3 ? bT('Videre til ', 'On to ') + roundTxt(currentRound + 1).toLowerCase() : bT(`Næste spil`, `Next game`)}<span class="material-icons-outlined">arrow_forward</span></button>`);
+        const parts = [], m = playMode(), keep = document.getElementById('bb-name');
+        if (ownRegOpen && drawnNumbers.length) {
+            parts.push(`<label class="bb-reg"><span>${bT('Vinder', 'Winner')}</span><input id="bb-name" type="text" maxlength="40" autocomplete="off" placeholder="${bT('Navn eller pladenr. (kan være tomt)', 'Name or card no. (may be empty)')}" onkeydown="if(event.key==='Enter')submitOwnRegister();if(event.key==='Escape')closeOwnRegister()"></label>`,
+                `<button type="button" class="bb-ok" onclick="submitOwnRegister()">${bT('Godkend gevinst', 'Approve win')}</button>`,
+                `<button type="button" class="bb-cancel" onclick="closeOwnRegister()">${bT('Fortryd', 'Cancel')}</button>`);
+        } else {
+            ownRegOpen = false;
+            if (drawnNumbers.length && m !== 'own') parts.push(`<button type="button" class="bb-check" onclick="openVerify()"><span class="material-icons-outlined">fact_check</span>${bT('Tjek plade', 'Check card')}</button>`);
+            if (drawnNumbers.length && m !== 'print') parts.push(`<button type="button" class="bb-own" onclick="openOwnRegister()"><span class="material-icons-outlined">how_to_reg</span>${m === 'own' ? bT('Registrér vinder', 'Register winner') : bT('Registrér egen plade', 'Register own card')}</button>`);
+            if (wonThisRound()) parts.push(nextStepBtn('bb-next'));
+        }
         bar.innerHTML = parts.join('');
         bar.classList.toggle('show', parts.length > 0);
+        bar.classList.toggle('reg', ownRegOpen);
+        const ni = document.getElementById('bb-name'); if (ni && keep) ni.value = keep.value;
     }
     renderWinners();
     if (typeof renderStage === 'function') renderStage();

@@ -37,6 +37,7 @@ let browser;
 
   // ---------- start / language ----------
   check('Start', 'Velkomstkort vises', await pg.isVisible('.briefing-card'));
+  check('Start', 'Velkomstkort viser "Sådan kører du en aften" i 4 trin', await pg.evaluate(() => { const h = document.querySelector('.briefing-howto'); return !!h && h.offsetParent !== null && h.querySelectorAll('li').length === 4; }));
   check('Start', 'Ingen scroll i velkomstkort (desktop)', await pg.evaluate(() => { const c = document.querySelector('.briefing-card'); return getComputedStyle(c).overflowY === 'hidden' || c.scrollHeight <= c.clientHeight + 1; }));
   await pg.click('.lang-btn[data-set-lang="da"]').catch(async () => pg.evaluate(() => setLanguage('da')));
   check('Sprog', 'Dansk valgt', await pg.evaluate(() => currentLang === 'da' && document.querySelector('[data-lang="drawBtn"]').innerText.toUpperCase().includes('TRÆK')));
@@ -191,6 +192,47 @@ let browser;
   check('Spil', 'Egen plade kan godkendes med navn', bk.own && /Egen plade \(Hanne\)/.test(bk.list), bk.list);
   check('Spil', 'Vindere vises på storskærmen', bk.stage);
   check('Spil', 'Efter fuld plade: Næste spil starter spil 2 på SPIL 2-pladerne, tom tavle, vindere bevares', /Næste spil/.test(bk.fullTxt) && bk.game2, JSON.stringify(bk));
+  // ---------- the banko moment: Banko opens Tjek plade, next step from the check, stage line, no toasts on the stage ----------
+  const bc = await pg.evaluate(async () => { const o = {};
+    const until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
+    closeWindow('panel-verify'); bankoCalled();
+    o.noNum = /Træk først et tal/.test(document.getElementById('toast').innerText) && document.getElementById('panel-verify').style.display === 'none';
+    const row0 = generatedCards['1-2-1'].map(c => c[0]).filter(Boolean); row0.forEach(n => finalize(n));
+    o.barCheck = !!document.querySelector('#bankoBar .bb-check');
+    document.getElementById('verify-id').value = 'gammelt';
+    document.querySelector('.banko-btn').click();
+    const vi = document.getElementById('verify-id');
+    o.opened = document.getElementById('panel-verify').style.display !== 'none' && document.activeElement === vi && vi.value === '';
+    const v = document.getElementById('panel-verify').getBoundingClientRect(), d = document.getElementById('panel-control').getBoundingClientRect();
+    o.beside = v.left >= d.right - 1 || v.right <= d.left + 1;
+    o.ph = vi.placeholder;
+    // a plate without a win: the best row is named
+    const drawn = new Set(drawnNumbers), loser = gamePlates().find(id => [0, 1, 2].every(r => generatedCards[id].some(c => c[r] && !drawn.has(c[r]))));
+    const best = Math.max(...[0, 1, 2].map(r => generatedCards[loser].filter(c => c[r] && drawn.has(c[r])).length));
+    vi.value = loser; verifyWin(); await until(() => !verifyBusy && document.getElementById('verify-status-text').innerText);
+    o.nowin = document.getElementById('verify-status-text').innerText; o.best = best;
+    vi.value = '1-2-1'; verifyWin(); await until(() => document.querySelector('#verify-actions .va-ok'));
+    document.querySelector('#verify-actions .va-ok').click();
+    const ov = document.getElementById('banko-overlay'); o.overlay = ov.style.display === 'flex'; ov.click(); o.overlayClosed = ov.style.display === 'none';
+    const nx = document.querySelector('#verify-actions .va-next'); o.nextTxt = nx ? nx.innerText : '';
+    if (nx) nx.click();
+    o.cleared = currentRound === 2 && vi.value === '' && !document.getElementById('verify-status-text').innerText && document.getElementById('verify-frame').classList.contains('is-hidden');
+    toggleStage(true); showToast('test');
+    o.stageLine = document.getElementById('stageRound').innerText; o.toastHidden = getComputedStyle(document.getElementById('toast')).display === 'none';
+    toggleStage(false);
+    // back to how the game was: the caller test below starts from an empty game 2
+    winners = winners.filter(w => w.id !== '1-2-1'); resetGame(true); setRound(1, true); closeWindow('panel-verify');
+    return o; });
+  check('Banko', 'Banko uden trukne tal: besked "Træk først et tal"', bc.noNum, JSON.stringify(bc));
+  check('Banko', 'Flight Deck har en "Tjek plade"-knap når der er trukket tal', bc.barCheck);
+  check('Banko', 'Banko-knappen åbner Tjek plade med tomt felt klar til plade-ID', bc.opened, JSON.stringify(bc));
+  check('Banko', 'Tjek plade åbner ved siden af Flight Deck, ikke ovenpå', bc.beside);
+  check('Banko', 'Feltet viser fx 4-1-1-format (ikke "eller tal") ved printede plader', /^Plade-ID \(fx \d+-2-1\) eller tal$|^Plade-ID, fx \d+-2-1$/.test(bc.ph), bc.ph);
+  check('Banko', 'Ingen gevinst: "bedste række har X af 5"', bc.nowin === `Ingen gevinst – bedste række har ${bc.best} af 5`, bc.nowin);
+  check('Banko', 'BANKO-skiltet kan lukkes med et klik', bc.overlay && bc.overlayClosed);
+  check('Banko', '"Videre til 2 rækker" i Tjek plade efter godkendelse, og den gamle tjek ryddes', /Videre til 2 rækker/.test(bc.nextTxt) && bc.cleared, JSON.stringify(bc));
+  check('Banko', 'Storskærmen viser hvilken plade der spilles på', /Spil 2 · brug SPIL 2-pladen/.test(bc.stageLine), bc.stageLine);
+  check('Banko', 'Beskeder vises ikke på storskærmen', bc.toastHidden);
   check('Talgitter', 'Talgitteret står 1–10, 11–20 … (10 tal pr. række)', await pg.evaluate(() => { const r = id => document.getElementById('cell-' + id).getBoundingClientRect();
     return Math.abs(r(1).top - r(10).top) < 2 && r(11).top > r(10).top + 2 && Math.abs(r(1).left - r(11).left) < 2; }));
   // the caller screen (popup) shows the game and the draw button; a plate is checked and approved in its check field
@@ -223,8 +265,11 @@ let browser;
     o.own = gameNo === 1 && winners.length === 0 && Object.keys(gameDraws).length === 0 && playMode() === 'own' && document.body.classList.contains('play-own') && bankoState.plates === 0 &&
         getComputedStyle(document.getElementById('dock-btn-panel-gen')).display === 'none' && getComputedStyle(document.getElementById('dock-btn-panel-verify')).display === 'none' &&
         !!document.querySelector('#bankoBar .bb-own') && document.getElementById('gameSetupText').textContent === 'Egne plader';
+    let asked = false; const realPrompt = window.prompt; window.prompt = () => { asked = true; return ''; };
     document.querySelector('#bankoBar .bb-own').click();
-    o.ownWin = winners.length === 1 && winners[0].id === '' && winners[0].game === 1;
+    const nameIn = document.getElementById('bb-name'); o.inline = !!nameIn && document.activeElement === nameIn;
+    nameIn.value = 'Hanne'; document.querySelector('#bankoBar .bb-ok').click(); window.prompt = realPrompt; o.noPrompt = !asked;
+    o.ownWin = winners.length === 1 && winners[0].id === '' && winners[0].game === 1 && winners[0].label === 'Hanne';
     const code1 = cardsMeta.code, plate1 = JSON.stringify(generatedCards['1-1-1']);
     o.code = /^[A-Z2-9]{4}$/.test(code1) && loadSavedEvenings()[0].code === code1;
     startEvening(); evSet('mode', 'print'); evGo(1);
@@ -232,6 +277,7 @@ let browser;
     document.querySelector(`.ev-saved-row[data-code="${code1}"]`).click();
     o.reuse = !document.getElementById('ev-next').disabled && new RegExp(code1).test(document.querySelector('.ev-ok').innerText); evGo(1); evGo(1);
     o.ready = document.querySelector('.ev-codeval').textContent === code1; finishEvening();
+    o.ph = document.getElementById('verify-id').placeholder;
     o.print = playMode() === 'print' && winners.length === 0 && !document.body.classList.contains('play-own') && !document.querySelector('#bankoBar .bb-own') && gamePlates().length === 4;
     finalize(1); document.getElementById('verify-id').value = '4 17 23 58 81'; verifyWin(); await new Promise(r => setTimeout(r, 100));
     o.printNoOwn = /findes ikke/.test(document.getElementById('verify-status-text').innerText) && !document.querySelector('#verify-actions button');
@@ -252,7 +298,7 @@ let browser;
   check('Aften', 'Spillemåde og plader ligger fast (kun "Start ny aften" og "Print igen")', gs.locked && gs.gen, JSON.stringify(gs));
   check('Aften', 'Fast rækkefølge: spil 3 spilles på SPIL 1 igen, når der er 2 sæt plader', gs.order, JSON.stringify(gs));
   check('Aften', 'Ny aften med egne plader: intet plade-trin, ingen pladegenerator eller Tjek plade', gs.ownSteps && gs.own, JSON.stringify(gs));
-  check('Aften', 'Egne plader: vinderen registreres', gs.ownWin, JSON.stringify(gs));
+  check('Aften', 'Egne plader: vinderen registreres i et felt på Flight Deck (ingen browser-dialog på storskærmen)', gs.ownWin && gs.inline && gs.noPrompt, JSON.stringify(gs));
   check('Aften', 'Pladerne har en kode og gemmes', gs.code, JSON.stringify(gs));
   check('Aften', 'Ny aften kan bruge pladerne fra en tidligere aften (listen)', gs.list && gs.reuse && gs.ready && gs.print, JSON.stringify(gs));
   check('Aften', 'Nulstil spil: kun dette spils tal og vindere slettes', gs.reset, JSON.stringify(gs));
@@ -261,6 +307,7 @@ let browser;
   check('Aften', 'De gamle plader hentes frem igen med koden', gs.back, JSON.stringify(gs));
   check('Aften', 'Koden står på de printede plader', gs.printed, JSON.stringify(gs));
   check('Aften', 'Kun printede plader: tal fra egne plader tjekkes ikke', gs.printNoOwn, JSON.stringify(gs));
+  check('Aften', 'Kun printede plader: feltet i Tjek plade siger "Plade-ID, fx …-1-1"', /^Plade-ID, fx \d+-1-1$/.test(gs.ph), gs.ph);
 
   // ---------- tie / prizes ----------
   const tie = await pg.evaluate(async () => { document.getElementById('tie-count').value = 5; resolveTie(); await new Promise(r => setTimeout(r, 2700)); return document.getElementById('tie-result').innerText.trim(); });
@@ -268,7 +315,8 @@ let browser;
   const prize = await pg.evaluate(async () => { document.getElementById('totalSmall').value = 3; initPrizes('small'); const got = [];
     for (let i = 0; i < 3; i++) { drawPrize('small'); await new Promise(r => setTimeout(r, 2000)); got.push(document.getElementById('resSmall').innerText.trim()); }
     drawPrize('small'); await new Promise(r => setTimeout(r, 300)); return { got, empty: document.getElementById('resSmall').innerText.trim(), count: document.getElementById('smallCount').innerText }; });
-  check('Gaver', '3 forskellige vindere, derefter tom pulje', new Set(prize.got).size === 3 && /Tom/.test(prize.empty) && prize.count === '0', JSON.stringify(prize));
+  check('Gaver', '3 forskellige vindere, derefter tom pulje', new Set(prize.got).size === 3 && /Alle gaver er trukket/.test(prize.empty) && prize.count === '0', JSON.stringify(prize));
+  check('Gaver', 'Nyt antal i feltet fylder puljen igen (ingen SÆT nødvendig)', await pg.evaluate(() => { const i = document.getElementById('totalSmall'); i.value = '5'; i.dispatchEvent(new Event('change')); return document.getElementById('smallCount').innerText === '5' && prizePools.small.length === 5; }));
 
   // ---------- flights / map ----------
   await pg.evaluate(() => { resetGame(); for (let i = 0; i < 6; i++) finalize(); }); await sleep(2500);
@@ -683,10 +731,12 @@ let browser;
       const inp = document.querySelector('#fly-hud .aw-send input'); inp.value = 'Hello OCC'; document.querySelector('#fly-hud .aw-send').requestSubmit();
       await until(() => rogers() > r0);
       const shown = document.querySelector('#fly-hud .aw-log').textContent;
-      toggleFlyAcars(false); acarsSend(p.num, 'pos'); await until(() => log().filter(m => /^POS /.test(m.text)).length >= 2);
+      toggleFlyAcars(false); const posN = () => log().filter(m => !m.up && /^POS /.test(m.text)).length, pos0 = posN();
+      acarsSend(p.num, 'pos'); await until(() => posN() > pos0);   // wait for this report's answer (the flight may have had reports before)
       const badge = document.querySelector('#fly-hud .fh-acars-btn').classList.contains('new');
+      const badgeInfo = `len ${log().length} seen ${acarsSeen[p.num]} open ${flyAlong.acarsOpen} panel ${acarsPanelOpen}`;
       const acarsR = { open, pos: (log().find(m => /^POS /.test(m.text)) || {}).text, metar: (log().find(m => m.up && /^METAR /.test(m.text)) || {}).text,
-        text: log().some(m => m.up && m.text === 'HELLO OCC'), fromPanel: /FROM THE PANEL/.test(shown), sim: log().filter(m => !m.up).every(m => m.sim) && /simuleret/.test(shown), shown: /HELLO OCC/.test(shown) && /ROGER/.test(shown), badge };
+        text: log().some(m => m.up && m.text === 'HELLO OCC'), fromPanel: /FROM THE PANEL/.test(shown), sim: log().filter(m => !m.up).every(m => m.sim) && /simuleret/.test(shown), shown: /HELLO OCC/.test(shown) && /ROGER/.test(shown), badge, badgeInfo };
       // divert by ACARS while flying along: the fly-along turns to the new destination from where it is
       toggleFlyAcars(true);
       const st0 = faState(flyAlong.s), from = p.destAirport.code;
@@ -705,6 +755,9 @@ let browser;
   check('Fly along', 'Afvigelse fra planlagt rute måles rigtigt (10 NM højre/venstre)', Math.abs(ra.xtk.right - 10) < 0.2 && Math.abs(ra.xtk.left + 10) < 0.2 && ra.xtk.on < 0.05, JSON.stringify(ra.xtk));
   check('Fly along', 'Planlagt rute og fløjet spor på jorden og på navigationsskærmen, med "på ruten"/"afviger"', ra.route.layers && ra.route.planned && ra.route.flown && ra.route.nd && /På ruten|Afviger \d/.test(ra.route.status) && /\d+ NM/.test(ra.route.range), JSON.stringify(ra.route));
   check('Fly along', 'ACARS i flyv med flyet: positionsrapport, METAR, fri tekst; svar mærket simuleret; prik ved ny besked; samme samtale som i flypanelet', ra.acars.open && /^POS [NS]\d\d°\d\d' [EW]\d{3}°\d\d' (FL\d{3}|\d+ FT) GS \d+ KT ETA [A-Z]{4} \d\d:\d\dZ/.test(ra.acars.pos || '') && /^METAR [A-Z]{4} 042120Z/.test(ra.acars.metar || '') && ra.acars.text && ra.acars.fromPanel && ra.acars.sim && ra.acars.shown && ra.acars.badge, JSON.stringify({ ...ra.acars, pos: undefined, metar: undefined }) + ' ' + ra.acars.pos + ' | ' + ra.acars.metar);
+  check('Fly along', 'ACARS: en ny besked giver prik, også når loggen er fuld (60 beskeder)', await pg.evaluate(() => { const n = 'acars-full-test';
+    acarsLog[n] = Array.from({ length: 60 }, (_, i) => ({ t: Date.now(), up: false, text: 'M' + i })); acarsSeen[n] = 60;
+    acarsAdd(n, false, 'NEW'); const ok = acarsLog[n].length === 60 && acarsUnread(n); delete acarsLog[n]; delete acarsSeen[n]; return ok; }));
   check('Fly along', 'Omdirigering via ACARS under flyv med flyet: flyet drejer mod den nye lufthavn uden at hoppe; hele samtalen også i flypanelet', ra.div.dest === ra.div.to && ra.div.to !== ra.div.from && ra.div.flying && ra.div.jumpNm < 1.5 && ra.div.pathTot && ra.div.hud && ra.div.up && ra.panel, JSON.stringify(ra.div));
   check('Fly along', 'Man kan ikke springe til start eller landing (flyet flyver sin egen tur)', fa.on.noJump, JSON.stringify(fa.on));
   { const c = ra.inst.cruise, a = ra.inst.appr;
@@ -958,6 +1011,11 @@ let browser;
   check('Mobil', 'Faneblade åbner ét vindue ad gangen', m.draw.open === 'panel-control' && m.grid.open === 'panel-grid' && m.flights.open === 'panel-log' && m.more.more && m.map.open === '', JSON.stringify(m));
   await pg.tap('#m-nav button[data-tab="draw"]'); await sleep(200); await pg.tap('.btn-draw'); await drawSettled(pg, 1);
   check('Mobil', 'Træk virker på mobil', await pg.evaluate(() => drawnNumbers.length === 1));
+  // the evening is ready on the phone: straight to the draw button, and the message does not cover it
+  const mf = await pg.evaluate(() => { startEvening(); evSet('mode', 'own'); evGo(1); evGo(1); finishEvening();
+    const t = document.getElementById('toast').getBoundingClientRect(), b = document.querySelector('.btn-draw').getBoundingClientRect();
+    return { tab: (document.querySelector('#m-nav button.active') || {}).dataset?.tab, deck: document.getElementById('panel-control').style.display, overlap: !(t.bottom <= b.top || t.top >= b.bottom) }; });
+  check('Mobil', 'Efter "Start spil 1" står telefonen på Træk, og beskeden dækker ikke knappen', mf.tab === 'draw' && mf.deck === 'flex' && !mf.overlap, JSON.stringify(mf));
   check('Mobil', 'Ingen vandret scroll', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await ctx.close();
   await browser.close();
