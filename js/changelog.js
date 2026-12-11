@@ -12,6 +12,13 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-11.1', img: 'img/news/2026-12-11-1.webp',
+      da: { t: 'Ny BANKO-fejring og en pænere plade', p: [
+          'Når en gevinst godkendes, springer <b>BANKO!</b> frem med spil, runde og plade, konfetti fra hjørnerne og en ny fanfare.',
+          'I Tjek plade er pladen flad og rolig: en vundet række er grøn hele vejen, og felterne er brede som på en rigtig plade.'] },
+      en: { t: 'A new BINGO celebration and a cleaner card', p: [
+          'When a win is approved, <b>BINGO!</b> springs up with the game, round and card, confetti from the corners and a new fanfare.',
+          'In Verify Win the card is flat and calm: a winning row is green all the way across, and the squares are wide like on a real card.'] } },
     { id: '2026-12-08.2', img: 'img/news/2026-12-08-2.webp',
       da: { t: 'Banko-knappen tjekker pladen', p: [
           '<b>Banko</b> (eller B) åbner <b>Tjek plade</b> med feltet klar. Ved egne plader kommer et felt til vinderens navn i Flight Deck.',

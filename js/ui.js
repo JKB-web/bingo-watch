@@ -383,22 +383,51 @@ function playSound(type) {
                 o.frequency.setValueAtTime(f, t); o.connect(g); g.connect(masterGain); g.gain.setValueAtTime(0, t);
                 g.gain.linearRampToValueAtTime(0.25, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + len * q + 0.25); o.start(t); o.stop(t + len * q + 0.3); t += len * q; });
         } else if (type === 'fanfare') {
-            const freqs = [523.25, 659.25, 783.99, 1046.50, 523.25, 659.25, 783.99, 1046.50];
-            let delay = 0;
-            freqs.forEach(f => {
-                const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
-                o.connect(g); g.connect(masterGain);
-                o.type = 'triangle'; o.frequency.value = f;
-                g.gain.setValueAtTime(0, now + delay);
-                g.gain.linearRampToValueAtTime(0.3, now + delay + 0.1);
-                g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.6);
-                o.start(now + delay); o.stop(now + delay + 0.6);
-                delay += 0.08;
-            });
+            playWinFanfare(now, masterGain);
         }
     } catch(e) {
         console.warn("Audio failed", e);
     }
+}
+
+// The win sound: a short rising whoosh, a two-step brass "ta-daa" (G major, then a held C major) with a soft boom under it,
+// and a sparkle of bells on top – all synthesized, through a small generated room reverb and a compressor.
+let winImpulseBuf = null;
+function winImpulse(A = audioCtx) {
+    if (winImpulseBuf && winImpulseBuf.sampleRate === A.sampleRate) return winImpulseBuf;
+    const len = Math.floor(A.sampleRate * 2), buf = A.createBuffer(2, len, A.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    return (winImpulseBuf = buf);
+}
+function playWinFanfare(now, out, A = audioCtx) {   // A: another context (e.g. offline) for tests
+    const comp = A.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 4; comp.connect(out);
+    const bus = A.createGain(); bus.gain.value = 1; bus.connect(comp);
+    const verb = A.createConvolver(); verb.buffer = winImpulse(A); const wet = A.createGain(); wet.gain.value = 0.32; bus.connect(verb); verb.connect(wet); wet.connect(comp);
+    const env = (g, t, peak, attack, hold, release) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + attack);
+        g.gain.setValueAtTime(peak, t + attack + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release); };
+    // whoosh: filtered noise sweeping up into the first chord
+    const nb = A.createBuffer(1, Math.floor(A.sampleRate * 0.5), A.sampleRate), nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const ns = A.createBufferSource(), bp = A.createBiquadFilter(), ng = A.createGain(); ns.buffer = nb; bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(300, now); bp.frequency.exponentialRampToValueAtTime(6000, now + 0.2);
+    ns.connect(bp); bp.connect(ng); ng.connect(bus); env(ng, now, 0.14, 0.16, 0, 0.08); ns.start(now); ns.stop(now + 0.3);
+    // brass: two detuned saws per note through a lowpass that opens on the attack
+    const brass = (t, freqs, hold, peak) => freqs.forEach(f => [-8, 7].forEach(det => {
+        const o = A.createOscillator(), lp = A.createBiquadFilter(), g = A.createGain();
+        o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+        lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(3600, t + 0.05); lp.frequency.exponentialRampToValueAtTime(1500, t + 0.05 + hold);
+        o.connect(lp); lp.connect(g); g.connect(bus); env(g, t, peak, 0.02, hold, 0.35);
+        o.start(t); o.stop(t + 0.02 + hold + 0.4); }));
+    const t1 = now + 0.17, t2 = now + 0.34;
+    brass(t1, [392.0, 493.9, 587.3], 0.08, 0.035);                 // ta-
+    brass(t2, [261.6, 523.3, 659.3, 784.0, 1046.5], 1.0, 0.036);   // daa
+    // soft boom under the long chord
+    const k = A.createOscillator(), kg = A.createGain(); k.type = 'sine'; k.frequency.setValueAtTime(120, t2); k.frequency.exponentialRampToValueAtTime(45, t2 + 0.4);
+    k.connect(kg); kg.connect(comp); env(kg, t2, 0.45, 0.005, 0, 0.5); k.start(t2); k.stop(t2 + 0.6);
+    // bells: a quick arpeggio up over the chord (a sine with a bell-like partial)
+    [1046.5, 1318.5, 1568.0, 2093.0, 2637.0].forEach((f, i) => { const t = t2 + 0.1 + i * 0.07;
+        [[f, 0.07], [f * 2.76, 0.018]].forEach(([fr, pk]) => { const o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = fr;
+            o.connect(g); g.connect(bus); env(g, t, pk, 0.004, 0, 0.9); o.start(t); o.stop(t + 1); }); });
 }
 
 function createGrid() {
@@ -416,27 +445,66 @@ function createGrid() {
     }
 }
 
-function triggerConfetti() {
-    if(autopilotInterval) {
+// --- the BANKO celebration: a card with what was won, a confetti burst on a canvas and the win sound ---
+// info (optional): { game, round, who } – shown under the word. A click anywhere closes the card at once.
+const CELEBRATE_COLORS = { xmas: ['#c8102e', '#0b7a3e', '#f4c542', '#ffffff'], newyear: ['#f4c542', '#fff1b8', '#c9b6ff', '#ff9ad5'],
+    easter: ['#ffc8dd', '#ffe57a', '#bde0a6', '#cdb4ff'], halloween: ['#ff7a1a', '#8b5cf6', '#ffd23f', '#3fbf3f'],
+    party: ['#ff5d73', '#ffcd3c', '#4cc9f0', '#7bd389', '#b388ff'] };
+const CELEBRATE_DEFAULT = ['#1e3a6e', '#6f93d6', '#30a46c', '#f4c542', '#e5484d', '#ffffff'];
+function triggerConfetti(info) {
+    if (autopilotInterval) {
         clearInterval(autopilotInterval); autopilotInterval = null; document.getElementById('fab-auto').classList.remove('active');
     }
     playSound(season !== 'none' ? SEASONS[season].fanfare : 'fanfare');
-    
     const overlay = document.getElementById('banko-overlay');
-    overlay.style.display = 'flex';   // a click closes it at once
+    const da = currentLang === 'da';
+    const sub = info ? [info.game ? (da ? 'Spil ' : 'Game ') + info.game : '', info.round ? roundName(info.round) : '', info.who || ''].filter(Boolean).join(' · ') : '';
+    const word = da ? 'BANKO!' : 'BINGO!';
+    overlay.innerHTML = `<div class="bk-card"><div class="bk-rings"><i></i><i></i></div>
+        <div class="banko-text" aria-label="${word}">${[...word].map((c, k) => `<span style="--k:${k}">${c}</span>`).join('')}</div>
+        ${sub ? `<div class="bk-sub">${sub.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])}</div>` : ''}
+        <div class="bk-hint">${da ? 'Klik for at lukke' : 'Click to close'}</div></div>`;
+    overlay.classList.remove('show'); void overlay.offsetWidth;
+    overlay.style.display = 'flex'; overlay.classList.add('show');
     clearTimeout(triggerConfetti.timer);
-    triggerConfetti.timer = setTimeout(() => { overlay.style.display = 'none'; }, 2500);
-
-    const colors = ({ xmas: ['#c8102e', '#0b7a3e', '#f4c542', '#ffffff', '#e8f1ff'], newyear: ['#f4c542', '#fff1b8', '#c9b6ff', '#ffffff', '#ff9ad5'],
-                      easter: ['#ffc8dd', '#ffe57a', '#bde0a6', '#cdb4ff', '#ffffff'], halloween: ['#ff7a1a', '#2b1838', '#8b5cf6', '#ffd23f', '#3fbf3f'],
-                      party: ['#ff5d73', '#ffcd3c', '#4cc9f0', '#7bd389', '#b388ff'] })[season] || ['#1e3a6e', '#15171a', '#e74c3c', '#f1c40f', '#ffffff'];
-    for(let i=0; i<350; i++) {
-        const conf = document.createElement('div'); conf.className = 'confetti';
-        conf.style.left = (Math.random() * 100) + 'vw'; conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
-        conf.style.animationDuration = (Math.random() * 3 + 2) + 's'; conf.style.transform = `rotate(${Math.random()*360}deg)`;
-        conf.style.setProperty('--drift', (Math.random() * 300 - 150) + 'px');
-        const sym = { xmas: ['❄', '✦', '★'], newyear: ['✦', '★', '✧'], easter: ['🌼', '✿', '🥚'], halloween: ['🦇', '🎃', '✦'], party: ['🎈', '★', '✦'] }[season];
-        if (sym && i % 3 === 0) { conf.classList.add('flake'); conf.textContent = sym[i % 9 === 0 ? 2 : (i % 2)]; conf.style.color = conf.style.backgroundColor; conf.style.backgroundColor = 'transparent'; }
-        document.body.appendChild(conf); setTimeout(() => conf.remove(), 5000);
-    }
+    triggerConfetti.timer = setTimeout(() => { overlay.style.display = 'none'; overlay.classList.remove('show'); }, 3200);
+    if (!prefersReducedMotion()) confettiBurst(CELEBRATE_COLORS[season] || CELEBRATE_DEFAULT);
+}
+// Confetti on one canvas: two cannons from the lower corners and a pop from the middle; paper strips that flip as they fall
+function confettiBurst(colors) {
+    let cv = document.getElementById('confetti-canvas');
+    if (!cv) { cv = document.createElement('canvas'); cv.id = 'confetti-canvas'; document.body.appendChild(cv); }
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.display = 'block';
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = W < 700 ? 110 : 190, parts = cv._parts = [];
+    const add = (x, y, ang, spread, speed, count) => { for (let i = 0; i < count; i++) {
+        const a = ang + (Math.random() - 0.5) * spread, v = speed * (0.55 + Math.random() * 0.6);
+        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 6 + Math.random() * 6, h: 10 + Math.random() * 10, r: Math.random() * 6.28,
+            vr: (Math.random() - 0.5) * 0.35, flip: Math.random() * 6.28, vf: 0.08 + Math.random() * 0.18, c: colors[i % colors.length], round: Math.random() < 0.25, life: 0 }); } };
+    const sp = Math.min(W, H) * 0.034;
+    add(0, H, -Math.PI / 3, 0.7, sp * 1.15, n * 0.4);                 // lower left, up and right
+    add(W, H, -Math.PI * 2 / 3, 0.7, sp * 1.15, n * 0.4);             // lower right, up and left
+    add(W / 2, H * 0.42, -Math.PI / 2, Math.PI * 2, sp * 0.7, n * 0.2); // a pop around the word
+    cancelAnimationFrame(cv._raf);
+    const t0 = performance.now(); let last = t0;
+    const step = now => {
+        const dt = Math.min(2.5, (now - last) / 16.7); last = now;
+        ctx.clearRect(0, 0, W, H);
+        let alive = 0;
+        for (const p of parts) {
+            p.life += dt; p.vx *= Math.pow(0.985, dt); p.vy = p.vy * Math.pow(0.985, dt) + 0.32 * dt;
+            p.x += p.vx * dt + Math.sin((p.life + p.flip) * 0.08) * 0.6; p.y += p.vy * dt; p.r += p.vr * dt; p.flip += p.vf * dt;
+            if (p.y > H + 30) continue;
+            alive++;
+            const fade = Math.max(0, Math.min(1, (260 - p.life) / 40));
+            ctx.save(); ctx.globalAlpha = fade; ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(1, Math.cos(p.flip));
+            ctx.fillStyle = p.c;
+            if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.w * 0.45, 0, 6.28); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+        }
+        if (alive && now - t0 < 6000) cv._raf = requestAnimationFrame(step);
+        else { ctx.clearRect(0, 0, W, H); cv.style.display = 'none'; }
+    };
+    cv._raf = requestAnimationFrame(step);
 }

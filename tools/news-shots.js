@@ -44,6 +44,18 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-11.1': async (b) => {
+    // the celebration just after a win is approved: the word, what was won and the confetti
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg);
+    await pg.evaluate(() => { const wo = window.open; window.open = () => null;
+      generateAndPrintCards(12, 3, 1); window.open = wo; evening = { ...evening, done: true, mode: 'print', per: 1 }; applyPlayMode(); bankoRefresh(false);
+      generatedCards['4-1-1'].map(c => c[0]).filter(Boolean).forEach(n => finalize(n)); });
+    await sleep(1500);
+    await pg.evaluate(() => approveWin('4-1-1'));
+    await sleep(700);
+    const png = await pg.screenshot({ clip: { x: 220, y: 150, width: 1000, height: 600 } }); await ctx.close(); return png;
+  },
   '2026-12-08.2': async (b) => {
     // someone shouted bingo: Banko opened Tjek plade next to the Flight Deck, the win is approved and "On to 2 rows" is ready
     const { ctx, pg } = await open(b, DESK);

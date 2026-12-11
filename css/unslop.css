@@ -109,11 +109,7 @@ body { letter-spacing: 0; }
 
 /* ---------- 9. Motion ---------- */
 .lang-btn { transition: background-color 0.15s var(--ease), color 0.15s var(--ease); }
-.banko-text {
-    font-weight: 600; letter-spacing: 0.02em; text-shadow: none;
-    animation: bankoIn 0.5s var(--ease) both;
-}
-@keyframes bankoIn { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+
 
 /* ---------- mobile ---------- */
 @media (max-width: 899px) {
@@ -623,10 +619,50 @@ body.play-own #dock-btn-panel-gen, body.play-own #dock-btn-panel-verify { displa
 body.stage-open #toast { display: none !important; }
 /* prizes were set in the evening's steps: changing the number applies it, no SET needed */
 body.evening-done .prize-set-btn { display: none; }
-#banko-overlay { pointer-events: auto; cursor: pointer; }
 /* welcome card: the four steps of an evening, in plain words */
 .briefing-howto { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-2); }
 .briefing-howto-h { font-size: 13px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; }
 .briefing-howto-list { margin: 0; padding-left: 20px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; row-gap: 2px; font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
 .briefing-howto-list b { color: var(--text-main); font-weight: 600; }
 @media (max-width: 700px) { .briefing-howto-list { grid-template-columns: 1fr; } }
+
+/* ---------- Tjek plade: the checked card ----------
+   Flat cells without rings or shadows. A number that is drawn is tinted; a winning row turns green as one band,
+   its empty squares included, so the row reads as a whole and not as loose boxes. */
+.verify-grid { gap: 4px; }
+.v-cell { aspect-ratio: 1 / 1; width: 100%; height: auto; max-height: 44px; border: none; border-radius: 6px; box-shadow: none !important;
+          background: rgba(127,127,127,0.10); color: var(--text-main); font-size: 14px; font-weight: 600; }
+.v-cell.empty { background: rgba(127,127,127,0.035); border: none; }
+.v-cell.hit { background: rgba(var(--accent-rgb), 0.16); color: var(--accent); font-weight: 700; animation: cellHit 0.35s cubic-bezier(0.2, 1.3, 0.3, 1); }
+.v-cell.row-done { background: rgba(48,164,108,0.14); }
+.v-cell.row-done.hit { background: var(--success-green); color: #fff; }
+.verify-card-frame.own .v-cell { width: 36px; height: 36px; max-height: none; }
+@keyframes cellHit { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+@media (max-width: 899px) { .v-cell { max-height: 38px; font-size: 13px; } }
+
+/* ---------- the BANKO celebration ----------
+   A dim stage, the word springing in letter by letter, two rings going out, and what was won underneath.
+   The confetti is drawn on its own canvas above it (see confettiBurst in ui.js). */
+#banko-overlay { pointer-events: auto; cursor: pointer; backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: radial-gradient(ellipse at center, rgba(8,14,30,0.72) 0%, rgba(8,14,30,0.88) 70%); }
+#banko-overlay.show { animation: bkStage 3.2s linear both; }
+@keyframes bkStage { 0% { opacity: 0; } 5% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+.bk-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; color: #fff; text-align: center; padding: 0 16px; }
+#banko-overlay .banko-text { font-size: clamp(64px, 13vw, 220px); font-weight: 800; letter-spacing: -0.02em; line-height: 0.9; color: #fff;
+    text-shadow: 0 6px 30px rgba(0,0,0,0.35); animation: none; display: flex; }
+#banko-overlay .banko-text span { display: inline-block; animation: bkLetter 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both; animation-delay: calc(var(--k) * 55ms); }
+@keyframes bkLetter { from { opacity: 0; transform: translateY(45%) scale(0.5) rotate(-8deg); } to { opacity: 1; transform: none; } }
+.bk-sub { font-size: clamp(15px, 1.8vw, 24px); font-weight: 600; padding: 8px 18px; border-radius: 999px; background: rgba(8,14,30,0.6);
+    border: 1px solid rgba(255,255,255,0.28); animation: bkUp 0.5s var(--ease) 0.45s both; }
+.bk-hint { font-size: 12px; color: rgba(255,255,255,0.6); animation: bkUp 0.5s var(--ease) 1s both; }
+@keyframes bkUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.bk-rings { position: absolute; left: 50%; top: 42%; width: 0; height: 0; pointer-events: none; }
+.bk-rings i { position: absolute; left: -24vmin; top: -24vmin; width: 48vmin; height: 48vmin; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.55); animation: bkRing 1.4s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+.bk-rings i + i { border-color: rgba(48,164,108,0.8); animation-delay: 0.18s; }
+@keyframes bkRing { from { opacity: 0.9; transform: scale(0.2); } to { opacity: 0; transform: scale(2.4); } }
+#confetti-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 10001; pointer-events: none; display: none; }
+@media (prefers-reduced-motion: reduce) {
+    #banko-overlay.show, #banko-overlay .banko-text span, .bk-sub, .bk-hint { animation: none; }
+    .bk-rings { display: none; }
+}

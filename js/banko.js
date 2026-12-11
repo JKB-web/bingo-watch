@@ -119,7 +119,7 @@ function approveWin(id, label) {
     winners.push({ game: gameNo, round: currentRound, id: own ? '' : id, label: own ? String(label || '').trim().slice(0, 40) : '',
                    num: drawnNumbers[drawnNumbers.length - 1], count: drawnNumbers.length, t: Date.now() });
     saveGame();
-    triggerConfetti();
+    triggerConfetti({ game: gameNo, round: currentRound, who: own ? (label ? String(label).trim().slice(0, 40) : bT('Egen plade', 'Own card')) : bT('Plade ', 'Card ') + id });
     bankoRefresh(false);
 }
 // own plates: the app cannot see them – the caller has checked the plate and registers the winner (a name is optional).

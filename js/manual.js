@@ -302,14 +302,14 @@ const MANUAL = [
         <p>Pladerne laves, når aftenen gøres klar (se Flight Deck). Hver plade har et ID: <b>spiller-spil-plade</b>. Spiller 3 får <i>3-1-1</i> (SPIL 1), <i>3-2-1</i> (SPIL 2) og <i>3-3-1</i> (SPIL 3). Spiller man flere plader ad gangen, får spiller 3 fx både <i>3-1-1</i> og <i>3-1-2</i> til SPIL 1. Der står <b>SPIL 1</b>, <b>SPIL 2</b> … øverst på hver plade. Vinduet <b>Pladegenerator</b> viser aftenens plader og kan printe dem igen. Pladerne følger de almindelige regler: 3 rækker × 9 kolonner, 5 tal pr. række, kolonne 1 = 1–9, kolonne 2 = 10–19 … kolonne 9 = 80–90.</p>
         <p class="note">Pladerne gemmes i den browser, der lavede dem. Nye plader kræver en ny aften.</p>
         <h4>Tjek plade</h4>
-        <p>Skriv plade-ID'et og tryk <b>Tjek</b> (eller ${K('Enter')}). Du kan skrive det, som det er hurtigst: <i>22-1-2</i>, <i>22.1.2</i>, <i>22,1,2</i> eller <i>22 1 2</i>. Plader fra en tidligere udgave (fx <i>3-2</i>) virker stadig. Pladen scannes, de trukne tal lyser op, og fuldførte rækker bliver grønne. Resultatet bedømmes efter runden:</p>
+        <p>Skriv plade-ID'et og tryk <b>Tjek</b> (eller ${K('Enter')}). Du kan skrive det, som det er hurtigst: <i>22-1-2</i>, <i>22.1.2</i>, <i>22,1,2</i> eller <i>22 1 2</i>. Plader fra en tidligere udgave (fx <i>3-2</i>) virker stadig. Pladen scannes, de trukne tal lyser op, og en fuldført række bliver grøn hele vejen hen over pladen. Resultatet bedømmes efter runden:</p>
         <ul>
           <li><b>Gyldig gevinst</b> – pladen har nok rækker til det, der spilles om.</li>
           <li><b>Ikke nok</b> – fx 1 række, når der spilles om 2 rækker.</li>
           <li><b>Ingen gevinst</b> – med hvor mange tal den bedste række har ud af 5.</li>
           <li><b>Pladen er fra SPIL 2</b> – pladen er ikke med i det spil, der kører nu.</li>
         </ul>
-        <p>Er gevinsten gyldig, kan du trykke <b>Godkend gevinst</b>, så kommer den på vinderlisten, og knappen <b>Videre til …</b> kommer frem. Resultatet ryddes, når runden eller spillet skifter.</p>
+        <p>Er gevinsten gyldig, kan du trykke <b>Godkend gevinst</b>, så kommer den på vinderlisten: skærmen viser <b>BANKO!</b> med spil, runde og plade, konfetti og en fanfare (klik for at lukke), og knappen <b>Videre til …</b> kommer frem. Resultatet ryddes, når runden eller spillet skifter.</p>
         <h4>Egne plader</h4>
         <p>Ved <b>Begge dele</b> (se Flight Deck): plader folk selv har med, kender appen ikke, og den kan ikke afgøre om de har banko. Du kan skrive pladens tal i feltet (fx <i>4 18 33 52 71</i>) – appen viser hvilke der ikke er trukket. Tryk <b>Godkend egen plade</b> for at sætte gevinsten på vinderlisten. Skriver du et navn i stedet for tal, kommer navnet med på listen.</p>` },
       en: { t: 'Bingo cards and Verify Win', h: `
@@ -317,14 +317,14 @@ const MANUAL = [
         <p>The cards are made when the evening is set up (see Flight Deck). Each card has an ID: <b>player-game-card</b>. Player 3 gets <i>3-1-1</i> (GAME 1), <i>3-2-1</i> (GAME 2) and <i>3-3-1</i> (GAME 3). When several cards are played at a time, player 3 gets e.g. both <i>3-1-1</i> and <i>3-1-2</i> for GAME 1. <b>GAME 1</b>, <b>GAME 2</b> … is printed at the top of each card. The <b>Card generator</b> window shows tonight's cards and can print them again. Cards follow the usual rules: 3 rows × 9 columns, 5 numbers per row, column 1 = 1–9, column 2 = 10–19 … column 9 = 80–90.</p>
         <p class="note">Cards are stored in the browser that created them. New cards take a new evening.</p>
         <h4>Verify Win</h4>
-        <p>Type the card ID and press <b>Check</b> (or ${K('Enter')}). Type it whichever way is quickest: <i>22-1-2</i>, <i>22.1.2</i>, <i>22,1,2</i> or <i>22 1 2</i>. Cards from an earlier version (e.g. <i>3-2</i>) still work. The card is scanned, drawn numbers light up and complete rows turn green. The result follows the round:</p>
+        <p>Type the card ID and press <b>Check</b> (or ${K('Enter')}). Type it whichever way is quickest: <i>22-1-2</i>, <i>22.1.2</i>, <i>22,1,2</i> or <i>22 1 2</i>. Cards from an earlier version (e.g. <i>3-2</i>) still work. The card is scanned, drawn numbers light up and a complete row turns green all the way across the card. The result follows the round:</p>
         <ul>
           <li><b>Valid win</b> – the card has enough rows for what is being played for.</li>
           <li><b>Not enough</b> – e.g. 1 row while playing for 2 rows.</li>
           <li><b>No win</b> – with how many numbers the best row has out of 5.</li>
           <li><b>The card is from GAME 2</b> – the card is not part of the game being played now.</li>
         </ul>
-        <p>When the win is valid, press <b>Approve win</b> to put it on the winners list, and the <b>On to …</b> button appears. The result is cleared when the round or the game changes.</p>
+        <p>When the win is valid, press <b>Approve win</b> to put it on the winners list: the screen shows <b>BINGO!</b> with the game, round and card, confetti and a fanfare (click to close), and the <b>On to …</b> button appears. The result is cleared when the round or the game changes.</p>
         <h4>Own cards</h4>
         <p>With <b>Both</b> (see Flight Deck): the app does not know cards people bring themselves and cannot tell whether they have bingo. You can type the card's numbers in the field (e.g. <i>4 18 33 52 71</i>) – the app shows which are not drawn. Press <b>Approve own card</b> to put the win on the winners list. Type a name instead of numbers and the name goes on the list.</p>` } },
     { id: 'extras', icon: 'redeem',
