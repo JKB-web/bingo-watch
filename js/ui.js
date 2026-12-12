@@ -39,10 +39,81 @@ function printFlightLog() {
     printWindow.print();
 }
 
+// ---- small transitions (all of them step aside when the viewer asked for reduced motion) ----
+const EASE_OUT = 'cubic-bezier(0.2, 0, 0, 1)';
+
+// A message arrives softly and leaves faster than it came (CSS); a new one while it shows swaps its text
+let toastTimer = 0;
 function showToast(msg) {
-    const t = document.getElementById('toast'); t.innerText = msg; t.className = "show";
-    setTimeout(() => { t.className = t.className.replace("show", ""); }, 3000);
+    const t = document.getElementById('toast');
+    if (t.classList.contains('show')) swapText(t, msg); else { t.innerText = msg; t.dataset.swap = msg; t._swapHtml = t.innerHTML; }
+    t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
 }
+
+// Text that changes fades in from a soft blur instead of jumping. The text is set at once, only the look eases.
+function swapText(el, content, isHtml) {
+    if (!el) return;
+    // what we set last time, unless other code has changed the element since
+    const prev = el.dataset.swap !== undefined && el._swapHtml === el.innerHTML ? el.dataset.swap : (isHtml ? el.innerHTML : el.textContent);
+    if (prev === String(content)) return;
+    el.dataset.swap = content;
+    if (isHtml) el.innerHTML = content; else el.textContent = content;
+    el._swapHtml = el.innerHTML;
+    if (!prev || prefersReducedMotion() || !el.animate) return;
+    el.animate([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 280, easing: EASE_OUT });
+}
+
+// A counter: only the digits that change roll in, left to right with a small stagger
+function setDigits(el, value) {
+    if (!el) return;
+    const txt = String(value), old = el.textContent;
+    if (txt === old) return;
+    if (!old || prefersReducedMotion()) { el.textContent = txt; return; }
+    const L = Math.max(txt.length, old.length), a = old.padStart(L), b = txt.padStart(L);
+    let k = 0, html = '';
+    for (let i = 0; i < L; i++) {
+        if (b[i] === ' ') continue;
+        html += b[i] === a[i] ? b[i] : `<span class="dg-in" style="animation-delay:${(k++) * 45}ms">${b[i]}</span>`;
+    }
+    el.innerHTML = html;
+}
+
+// A window opens out of the button that opened it
+function growFrom(win, from) {
+    if (!win || prefersReducedMotion() || !win.animate) return;
+    const w = win.getBoundingClientRect(); let o = '50% 0%';
+    if (from && from.offsetParent) { const r = from.getBoundingClientRect(); o = `${Math.round(r.left + r.width / 2 - w.left)}px ${Math.round(r.top + r.height / 2 - w.top)}px`; }
+    win.animate([{ opacity: 0, transform: 'scale(0.94)', transformOrigin: o }, { opacity: 1, transform: 'none', transformOrigin: o }], { duration: 260, easing: EASE_OUT });
+}
+
+// Something that is cleared dissolves: a copy of it blurs away on top while the real one is already empty
+function dissolveAway(el) {
+    if (!el || prefersReducedMotion() || !el.animate || !el.offsetParent || !el.parentNode) return;
+    const c = el.cloneNode(true);
+    c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    c.classList.add('dissolving'); c.setAttribute('aria-hidden', 'true');
+    Object.assign(c.style, { position: 'absolute', left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px', margin: '0', pointerEvents: 'none', zIndex: 5 });
+    el.parentNode.insertBefore(c, el.nextSibling);
+    const done = () => c.remove();
+    c.animate([{ opacity: 1, filter: 'blur(0px)', transform: 'none' }, { opacity: 0, filter: 'blur(6px)', transform: 'scale(0.98)' }], { duration: 280, easing: 'cubic-bezier(0.4, 0, 1, 1)' }).finished.then(done, done);
+}
+// The text in a field dissolves letter by letter when it is cleared
+function dissolveInput(inp) {
+    if (!inp || !inp.value || prefersReducedMotion() || !inp.offsetParent || !inp.parentNode) return;
+    const cs = getComputedStyle(inp), s = document.createElement('span');
+    s.className = 'dissolving dissolve-text'; s.setAttribute('aria-hidden', 'true');
+    Object.assign(s.style, { position: 'absolute', left: inp.offsetLeft + 'px', top: inp.offsetTop + 'px', width: inp.offsetWidth + 'px', height: inp.offsetHeight + 'px',
+        paddingLeft: (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) + 'px', font: cs.font, color: cs.color, letterSpacing: cs.letterSpacing });
+    s.innerHTML = [...inp.value].map((ch, i) => `<i style="animation-delay:${i * 18}ms">${ch === ' ' ? '&nbsp;' : ch.replace(/[<&]/g, m => m === '<' ? '&lt;' : '&amp;')}</i>`).join('');
+    inp.parentNode.insertBefore(s, inp.nextSibling);
+    inp.classList.add('ph-hide');                                       // the hint waits until the old text is gone
+    setTimeout(() => { s.remove(); inp.classList.remove('ph-hide'); }, 320 + inp.value.length * 18);
+}
+// A check mark that draws itself
+const DRAW_CHECK = '<svg class="draw-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7.5"/></svg>';
+// A chevron that opens into an arrow on hover
+const OPEN_ARROW = '<svg class="open-arrow" viewBox="0 0 16 16" aria-hidden="true"><path class="oa-shaft" d="M2.5 8h9"/><path class="oa-head" d="M7.5 4l4 4-4 4"/></svg>';
 
 function toggleMute() { 
     isMuted = !isMuted; 
@@ -245,7 +316,7 @@ function toggleDock() {
 function toggleWindow(id) {
     if (isMobileUI()) { const open = document.getElementById(id).style.display !== 'none'; mobileSetTab(open ? 'map' : id); return; }
     const win = document.getElementById(id); const btn = document.querySelector(`.dock-btn[data-item-id="${id}"]`);
-    if (win.style.display === 'none') { win.style.display = 'flex'; windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500; if(btn) btn.classList.add('active'); } 
+    if (win.style.display === 'none') { win.style.display = 'flex'; windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500; if(btn) btn.classList.add('active'); growFrom(win, btn); } 
     else { win.style.display = 'none'; if(btn) btn.classList.remove('active'); }
 }
 function closeWindow(id) {

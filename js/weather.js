@@ -113,6 +113,7 @@ function setWxStatus() {
         txt = (da ? 'Live Open-Meteo · opdateret ' : 'Live Open-Meteo · updated ') + hh + ':' + mm + ' UTC';
     } else txt = da ? 'Global model (live-data ikke tilgængelig)' : 'Global model (live data unavailable)';
     el.innerText = txt;
+    el.classList.toggle('shimmer-text', !!ATMO.fetching);
 }
 function loadAtmoCache() {
     try {

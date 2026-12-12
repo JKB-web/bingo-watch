@@ -12,6 +12,17 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-12.1',
+      da: { t: 'Roligere udseende og bløde overgange', p: [
+          'Knapper og overskrifter er skrevet med almindelige bogstaver, og <b>Gavefordeling</b> har rolige kort i stedet for skinnende farver.',
+          'Tal der tæller ruller ind, tekst der skifter glider blødt over, og vinduer vokser ud fra knappen, der åbner dem.',
+          'I <b>Tjek plade</b> tegner fluebenet sig selv ved en gyldig gevinst, en forkert plade ryster roligt af, og <b>Ryd</b> opløser pladen.',
+          'Mens vejret hentes, viser vejrkortet et pladsholder-skelet. Har du slået animationer fra på din enhed, er overgangene slået fra.'] },
+      en: { t: 'A calmer look and soft transitions', p: [
+          'Buttons and headings use normal letters, and <b>Prize Distribution</b> has calm cards instead of shiny colours.',
+          'Counting numbers roll in, changing text fades softly, and windows grow out of the button that opens them.',
+          'In <b>Verify Win</b> the check mark draws itself on a valid win, a wrong card shakes off calmly, and <b>Clear</b> dissolves the card.',
+          'While the weather loads, the weather card shows a placeholder skeleton. If animations are turned off on your device, the transitions are off too.'] } },
     { id: '2026-12-11.1', img: 'img/news/2026-12-11-1.webp',
       da: { t: 'Ny BANKO-fejring og en pænere plade', p: [
           'Når en gevinst godkendes, springer <b>BANKO!</b> frem med spil, runde og plade, konfetti fra hjørnerne og en ny fanfare.',
@@ -324,7 +335,7 @@ function renderBriefingNews() {
     box.hidden = false;
     box.innerHTML = `<div class="briefing-h3 news-title"><span class="material-icons-outlined">new_releases</span>${da ? 'Nyt siden sidst' : 'New since your last visit'}</div>` +
         list.slice(0, max).map(changelogEntryHtml).join('') +
-        `<button type="button" class="news-all" onclick="openManual('news')">${more ? (da ? `+ ${more} mere – se alle nyheder` : `+ ${more} more – see all updates`) : (da ? 'Se alle nyheder' : 'See all updates')} ›</button>`;
+        `<button type="button" class="news-all" onclick="openManual('news')">${more ? (da ? `+ ${more} mere – se alle nyheder` : `+ ${more} more – see all updates`) : (da ? 'Se alle nyheder' : 'See all updates')}${typeof OPEN_ARROW === 'string' ? OPEN_ARROW : ' ›'}</button>`;
     if (typeof fitBriefingCard === 'function') fitBriefingCard();
 }
 // Manual chapter body (all entries).

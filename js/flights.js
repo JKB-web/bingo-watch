@@ -874,7 +874,7 @@ function finalize(presetNum) {
         const lingoEl = document.getElementById('lingoText');
         const t = translations[currentLang];
         const lingo = lingoFor(num);
-        lingoEl.innerHTML = `<span style="color:var(--accent-orange); font-weight:bold;">${lingo}</span>`;
+        swapText(lingoEl, `<span style="color:var(--accent-orange); font-weight:bold;">${lingo}</span>`, true);
 
         document.querySelectorAll('.grid-cell.latest').forEach(el => el.classList.remove('latest'));
         const cell = document.getElementById('cell-' + num);
@@ -928,7 +928,7 @@ function showCurrentNumber() {
     const lingoEl = document.getElementById('lingoText');
     if (last) {
         const c = document.getElementById('cell-' + last); if (c) c.classList.add('latest');
-        lingoEl.innerHTML = `<span style="color:var(--accent-orange); font-weight:bold;">${lingoFor(last)}</span>`;
+        swapText(lingoEl, `<span style="color:var(--accent-orange); font-weight:bold;">${lingoFor(last)}</span>`, true);
     } else lingoEl.innerText = t.systemReady;
 }
 
@@ -937,8 +937,8 @@ function updateCommonUI() {
     updateRecent();
     const percent = (drawnNumbers.length / maxNumber) * 100;
     document.getElementById('flightProgress').style.width = percent + '%';
-    document.getElementById('drawnCount').innerText = drawnNumbers.length;
-    document.getElementById('remainCount').innerText = maxNumber - drawnNumbers.length;
+    setDigits(document.getElementById('drawnCount'), drawnNumbers.length);
+    setDigits(document.getElementById('remainCount'), maxNumber - drawnNumbers.length);
 }
 
 function updateLog(flight) {

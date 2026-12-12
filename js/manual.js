@@ -453,7 +453,7 @@ const MANUAL = [
           <li><b>Ny version vises ikke</b>: tryk ${K('Ctrl')}+${K('F5')} (Mac: ${K('Cmd')}+${K('Shift')}+${K('R')}).</li>
           <li><b>Vinduerne er rodet</b>: Indstillinger → Generelt → Nulstil vindueslayout, eller ${K('L')}.</li>
           <li><b>Kører det tungt</b>: slå vindfaner og andre vejrlag fra.</li>
-          <li><b>Mindre bevægelse</b>: har computeren “reducér bevægelse” slået til, bliver animationer korte og effekter roligere.</li>
+          <li><b>Mindre bevægelse</b>: har computeren “reducér bevægelse” slået til, bliver animationer korte og effekter roligere, og de små overgange (rullende tal, bløde tekstskift, vinduer der vokser frem, opløsning ved Ryd) er slået fra.</li>
         </ul>` },
       en: { t: 'Tips and troubleshooting', h: `
         <ul>
@@ -463,7 +463,7 @@ const MANUAL = [
           <li><b>New version not showing</b>: press ${K('Ctrl')}+${K('F5')} (Mac: ${K('Cmd')}+${K('Shift')}+${K('R')}).</li>
           <li><b>Windows are messy</b>: Settings → General → Reset window layout, or ${K('L')}.</li>
           <li><b>Running slowly</b>: turn off wind barbs and other weather layers.</li>
-          <li><b>Less motion</b>: if the computer has “reduce motion” on, animations are short and effects calmer.</li>
+          <li><b>Less motion</b>: if the computer has “reduce motion” on, animations are short and effects calmer, and the small transitions (rolling numbers, soft text changes, windows growing in, dissolve on Clear) are off.</li>
         </ul>` } }
 ];
 let manualSection = 'start';

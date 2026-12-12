@@ -155,7 +155,7 @@ function openVerify() {
 }
 // the next step after a win: the next round of this game, or the next game
 const nextStepText = () => currentRound < 3 ? bT('Videre til ', 'On to ') + roundTxt(currentRound + 1).toLowerCase() : bT('Næste spil', 'Next game');
-const nextStepBtn = cls => `<button type="button" class="${cls}" onclick="nextStep()">${nextStepText()}<span class="material-icons-outlined">arrow_forward</span></button>`;
+const nextStepBtn = cls => `<button type="button" class="${cls}" onclick="nextStep()">${nextStepText()}${OPEN_ARROW}</button>`;
 function removeWinner(i) {
     if (!winners[i] || !confirm(bT('Fjern denne gevinst fra vinderlisten?', 'Remove this win from the winners list?'))) return;
     winners.splice(i, 1); saveGame(); bankoRefresh(false);
@@ -370,10 +370,10 @@ function resetEvening() { startEvening(); }
 
 // --- what the caller sees ---
 function renderBankoUI() {
-    const gl = document.getElementById('gameNoLabel'); if (gl) gl.textContent = gameNo;
+    swapText(document.getElementById('gameNoLabel'), String(gameNo));
     document.body.classList.toggle('evening-done', !!evening.done);   // prizes were set in the evening's steps
     const gp = document.getElementById('gameSetupText');
-    if (gp) { gp.textContent = evening.done ? setupText(true) : bT('Gør aftenen klar', 'Set up the evening'); gp.parentElement.title = bT(`Hvordan spil ${gameNo} spilles`, `How game ${gameNo} is played`) + (evening.done ? ': ' + setupText() : '') + (bankoState.plates ? ' · ' + bT(`${bankoState.plates} af appens plader er med`, `${bankoState.plates} of the app's cards in play`) : ''); }
+    if (gp) { swapText(gp, evening.done ? setupText(true) : bT('Gør aftenen klar', 'Set up the evening')); gp.parentElement.title = bT(`Hvordan spil ${gameNo} spilles`, `How game ${gameNo} is played`) + (evening.done ? ': ' + setupText() : '') + (bankoState.plates ? ' · ' + bT(`${bankoState.plates} af appens plader er med`, `${bankoState.plates} of the app's cards in play`) : ''); }
     const wb = document.getElementById('winnersCount'); if (wb) wb.textContent = winners.length ? String(winners.length) : '';
     const bar = document.getElementById('bankoBar');
     if (bar) {

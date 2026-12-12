@@ -89,7 +89,8 @@ async function fetchWeatherData(icao) {
     const myId = ++wxRequestId;
     const stale = () => myId !== wxRequestId;
     const rawEl = document.getElementById('metarRawText');
-    rawEl.innerText = `Fetching live METAR for ${icao}...`;
+    rawEl.innerHTML = `<span class="shimmer-text">${currentLang === 'da' ? `Henter METAR for ${icao}…` : `Fetching METAR for ${icao}…`}</span>`;
+    wxLoading(true);
 
     let metarLoaded = false;
 
@@ -173,6 +174,7 @@ async function fetchWeatherData(icao) {
     }
     if (stale()) return;
 
+    wxLoading(false);
     if (!metarLoaded) {
         rawEl.innerText = ap
             ? (currentLang === 'da' ? `Ingen METAR for ${icao} (stationen udsender måske ikke METAR, eller vejrtjenesten kan ikke nås).` : `No METAR available for ${icao} (station may not issue METARs, or the weather service/proxies are unreachable).`)
@@ -217,9 +219,19 @@ setInterval(() => {
     refreshAllWeatherData(false);
 }, 10 * 60 * 1000);
 
+// While a METAR is on its way the values are a shimmering skeleton; when it lands they come in through a soft blur
+function wxLoading(on) {
+    const dash = document.querySelector('#wx-tab-metar .wx-dashboard'), raw = document.getElementById('metarRawText');
+    if (!dash || !raw) return;
+    const was = dash.classList.contains('wx-loading');
+    dash.classList.toggle('wx-loading', on);
+    if (!on && was && !prefersReducedMotion() && raw.animate)
+        [raw, ...dash.querySelectorAll('.wx-value')].forEach((el, i) => el.animate([{ opacity: 0, filter: 'blur(5px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 320, delay: i * 40, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' }));
+}
 function parseAndDisplayMetarString(metar) {
     const rawEl = document.getElementById('metarRawText');
     rawEl.innerText = metar;
+    wxLoading(false);
     updateWxTimestamp();
 
     const windMatch = metar.match(/(\d{3}|VRB)(\d{2,3})(G\d{2,3})?KT/);

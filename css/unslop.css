@@ -473,7 +473,6 @@ body.fly-cockpit #fly-hud .fh-cockpit { display: block; }
 .banko-bar .bb-next, .banko-bar .bb-reg { grid-column: 1 / -1; }
 .bb-next { display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: var(--r-md); background: rgba(var(--accent-rgb), 0.08); color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .bb-next:hover { background: rgba(var(--accent-rgb), 0.14); }
-.bb-next .material-icons-outlined { font-size: 18px; }
 
 /* a quiet secondary button (clear, own card, start over) */
 .btn-quiet { height: 36px; padding: 0 14px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -535,7 +534,6 @@ body.stage-winners .stage-wins { display: flex; flex-direction: column; gap: 2vh
 .bb-ok { height: 34px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--success-green); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .verify-actions { flex-wrap: wrap; align-items: center; }
 .verify-actions .va-next { display: inline-flex; align-items: center; gap: 6px; }
-.verify-actions .va-next .material-icons-outlined { font-size: 18px; }
 /* own plates only: nothing to generate or check */
 body.play-own #dock-btn-panel-gen, body.play-own #dock-btn-panel-verify { display: none !important; }
 
@@ -690,3 +688,59 @@ body.evening-done .prize-set-btn { display: none; }
 .btn-quiet.btn-block { width: 100%; }
 [data-theme="dark"] .prize-action-btn.prize-draw-btn { background: #e9ecf1; color: #0c0d10; }
 [data-theme="dark"] .prize-action-btn.prize-draw-btn:hover { background: #ffffff; opacity: 1; }
+
+/* ---------- transitions: small, quick, and off for reduced motion ---------- */
+/* error shake that settles: each swing smaller than the one before */
+@keyframes inputShake { 0%, 100% { transform: none; } 14% { transform: translateX(-7px); } 32% { transform: translateX(6px); } 50% { transform: translateX(-4px); } 68% { transform: translateX(2.5px); } 84% { transform: translateX(-1px); } }
+.input-shake { animation: inputShake 0.42s cubic-bezier(0.3, 0, 0.3, 1); }
+
+/* toast: arrives with a little spring, leaves quicker than it came */
+#toast { bottom: 90px; transform: translate(-50%, 10px) scale(0.98);
+    transition: opacity 0.14s ease-in, transform 0.14s ease-in, visibility 0s linear 0.14s; }
+#toast.show { transform: translate(-50%, 0); transition: opacity 0.24s var(--ease), transform 0.36s cubic-bezier(0.2, 1.3, 0.4, 1), visibility 0s; }
+
+/* counters: changed digits roll up out of a blur */
+.dg-in { display: inline-block; animation: dgIn 0.4s cubic-bezier(0.2, 1, 0.3, 1) both; }
+@keyframes dgIn { from { opacity: 0; transform: translateY(0.4em); filter: blur(3px); } to { opacity: 1; transform: none; filter: blur(0); } }
+
+/* a check mark that draws itself */
+.draw-check { width: 1.15em; height: 1.15em; vertical-align: -0.22em; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.draw-check path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: drawCheck 0.42s cubic-bezier(0.65, 0, 0.35, 1) 0.06s forwards; }
+@keyframes drawCheck { to { stroke-dashoffset: 0; } }
+.va-done { display: inline-flex; align-items: center; }
+
+/* a chevron that opens into an arrow on hover */
+.open-arrow { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-left: 4px; vertical-align: -3px; overflow: visible; }
+.open-arrow .oa-shaft { stroke-dasharray: 9; stroke-dashoffset: 9; transition: stroke-dashoffset 0.22s var(--ease); }
+.open-arrow .oa-head { transform: translateX(-3px); transition: transform 0.22s var(--ease); }
+:is(button, a):hover > .open-arrow .oa-shaft, :is(button, a):focus-visible > .open-arrow .oa-shaft { stroke-dashoffset: 0; }
+:is(button, a):hover > .open-arrow .oa-head, :is(button, a):focus-visible > .open-arrow .oa-head { transform: none; }
+.news-all { display: inline-flex; align-items: center; }
+
+/* cleared things dissolve */
+.dissolve-text { display: flex; align-items: center; white-space: pre; pointer-events: none; z-index: 5; box-sizing: border-box; }
+.dissolve-text i { font-style: normal; display: inline-block; animation: charOut 0.26s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes charOut { to { opacity: 0; filter: blur(4px); transform: translateY(-3px) scale(0.9); } }
+
+/* loading: shimmering text and a skeleton for the weather values */
+.shimmer-text { background: linear-gradient(90deg, var(--text-muted) 0%, var(--text-muted) 35%, var(--text-main) 50%, var(--text-muted) 65%, var(--text-muted) 100%);
+    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: shimmer 1.6s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.wx-loading .wx-value { position: relative; color: transparent; }
+.wx-loading .wx-value::after { content: ''; position: absolute; left: 50%; top: 50%; width: 46px; height: 12px; transform: translate(-50%, -50%); border-radius: 4px;
+    background: linear-gradient(90deg, rgba(128,138,155,0.16) 0%, rgba(128,138,155,0.34) 50%, rgba(128,138,155,0.16) 100%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .input-shake, .dg-in, .dissolve-text i, .shimmer-text, .wx-loading .wx-value::after { animation: none; }
+    .shimmer-text { color: var(--text-muted) !important; background: none; }
+    .draw-check path { animation: none; stroke-dashoffset: 0; }
+    #toast, #toast.show { transition: opacity 0.15s; transform: translate(-50%, 0); }
+    .open-arrow .oa-shaft, .open-arrow .oa-head { transition: none; }
+}
+.ph-hide::placeholder { color: transparent; }
+/* the phone's Mere sheet grows out of the Mere tab (bottom right) */
+@media (max-width: 768px), (max-height: 520px) and (max-width: 1100px) {
+    #m-more.open { transform-origin: 90% 100%; animation: mMoreIn 0.26s cubic-bezier(0.2, 0, 0, 1); }
+}
+@keyframes mMoreIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #m-more.open { animation: none; } }

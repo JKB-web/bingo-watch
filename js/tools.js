@@ -140,7 +140,7 @@ function drawPrize(type) {
     boxEl.classList.remove('gift-open'); boxEl.classList.add('gift-wobble');
     spinReel(resEl, '#' + winner, () => '#' + (Math.floor(Math.random() * total) + 1), { duration: 1700 }).then(() => {
         boxEl.classList.remove('gift-wobble'); void boxEl.offsetWidth; boxEl.classList.add('gift-open');
-        document.getElementById(type === 'small' ? 'smallCount' : 'bigCount').innerText = `${pool.length}`;
+        setDigits(document.getElementById(type === 'small' ? 'smallCount' : 'bigCount'), pool.length);
         playSound('chime');
         prizeBusy[type] = false;
     });
@@ -246,6 +246,7 @@ function setVerifyStatus(text, kind) {
     const el = document.getElementById('verify-status-text');
     el.className = 'verify-status' + (kind ? ' show ' + kind : '');
     el.innerText = text || '';
+    if (kind === 'win' && text) el.insertAdjacentHTML('afterbegin', DRAW_CHECK);
 }
 // The approve button under the check: an app plate that has won, or an own plate the caller has checked
 function renderVerifyActions(v) {
@@ -254,10 +255,10 @@ function renderVerifyActions(v) {
     if (!drawnNumbers.length) { el.innerHTML = ''; return; }
     const next = () => typeof wonThisRound === 'function' && wonThisRound() ? nextStepBtn('btn-action va-next') : '';
     if (v && v.id) {
-        el.innerHTML = v.ok ? (isRegistered(v.id) ? `<span class="va-done">${da ? 'Godkendt' : 'Approved'} ✓</span>${next()}` : `<button type="button" class="btn-action va-ok" onclick="approveWin('${v.id}'); renderVerifyActions({ id: '${v.id}', ok: true })">${da ? 'Godkend gevinst' : 'Approve win'}</button>`) : '';
+        el.innerHTML = v.ok ? (isRegistered(v.id) ? `<span class="va-done">${DRAW_CHECK}${da ? 'Godkendt' : 'Approved'}</span>${next()}` : `<button type="button" class="btn-action va-ok" onclick="approveWin('${v.id}'); renderVerifyActions({ id: '${v.id}', ok: true })">${da ? 'Godkend gevinst' : 'Approve win'}</button>`) : '';
         return;
     }
-    if (v && v.done) { el.innerHTML = `<span class="va-done">${da ? 'Godkendt' : 'Approved'} ✓</span>${next()}`; return; }
+    if (v && v.done) { el.innerHTML = `<span class="va-done">${DRAW_CHECK}${da ? 'Godkendt' : 'Approved'}</span>${next()}`; return; }
     // own plates: the app cannot check them, the caller decides (not when only printed plates are played)
     if (typeof playMode === 'function' && playMode() === 'print') { el.innerHTML = ''; return; }
     const label = v && v.label ? v.label : '';
@@ -361,8 +362,9 @@ function verifyOwnNumbers(raw) {
     renderVerifyActions({ label: '' });
 }
 
-function clearVerify() {
+function clearVerify(byHand) {
     const inp = document.getElementById('verify-id'); if (!inp) return;
+    if (byHand) { const fr = document.getElementById('verify-frame'); if (fr && !fr.classList.contains('is-hidden')) dissolveAway(fr); dissolveInput(inp); }
     verifyToken++; verifyBusy = false;
     inp.value = '';
     document.getElementById('verify-grid-render').innerHTML = '';
@@ -371,6 +373,9 @@ function clearVerify() {
     document.getElementById('verify-empty').style.display = '';
     setVerifyStatus('');
     updateVerifyEmptyState();
+    // after a clear by hand the empty hint comes in once the plate has dissolved
+    const em = document.getElementById('verify-empty');
+    if (byHand && em && em.animate && !prefersReducedMotion()) em.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 200, easing: 'ease-out', fill: 'backwards' });
 }
 
 function generate90Card() {

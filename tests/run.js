@@ -203,6 +203,7 @@ let browser;
     document.querySelector('.banko-btn').click();
     const vi = document.getElementById('verify-id');
     o.opened = document.getElementById('panel-verify').style.display !== 'none' && document.activeElement === vi && vi.value === '';
+    document.getElementById('panel-verify').getAnimations().forEach(a => a.finish());   // measure where it lands, not the grow-in
     const v = document.getElementById('panel-verify').getBoundingClientRect(), d = document.getElementById('panel-control').getBoundingClientRect();
     o.beside = v.left >= d.right - 1 || v.right <= d.left + 1;
     o.ph = vi.placeholder;
@@ -241,6 +242,34 @@ let browser;
   check('Banko', '"Videre til 2 rækker" i Tjek plade efter godkendelse, og den gamle tjek ryddes', /Videre til 2 rækker/.test(bc.nextTxt) && bc.cleared, JSON.stringify(bc));
   check('Banko', 'Storskærmen viser hvilken plade der spilles på', /Spil 2 · brug SPIL 2-pladen/.test(bc.stageLine), bc.stageLine);
   check('Banko', 'Beskeder vises ikke på storskærmen', bc.toastHidden);
+  // ---- small transitions: they only change how things look, never when the real state is there ----
+  const transit = async () => pg.evaluate(async () => {
+    const o = {}, until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
+    const el = document.createElement('span'); document.body.appendChild(el);
+    el.textContent = '9'; setDigits(el, 10); o.d1 = el.textContent + ':' + el.querySelectorAll('.dg-in').length;
+    setDigits(el, 11); o.d2 = el.textContent + ':' + el.querySelectorAll('.dg-in').length;
+    el.textContent = 'x'; swapText(el, 'Spil 2'); o.s1 = el.textContent; const n0 = el.getAnimations().length; swapText(el, 'Spil 2'); o.sameNoAnim = el.getAnimations().length === n0;
+    el.textContent = 'andet'; swapText(el, 'Spil 2'); o.s2 = el.textContent; el.remove();
+    const t = document.getElementById('toast'); showToast('En'); const id1 = toastTimer; showToast('To'); o.toast = toastTimer !== id1 && t.classList.contains('show') && t.innerText === 'To';
+    const win = document.getElementById('panel-prizes'); toggleWindow('panel-prizes'); o.grow = win.getAnimations().length; closeWindow('panel-prizes');
+    openVerify(); const inp = document.getElementById('verify-id'); inp.value = '1-2-1'; clearVerify(true);
+    o.clearNow = inp.value === ''; o.clones = document.querySelectorAll('.dissolving').length; o.gone = await until(() => !document.querySelector('.dissolving')) && !inp.classList.contains('ph-hide');
+    setVerifyStatus('Gyldig gevinst – 1 række', 'win'); const vs = document.getElementById('verify-status-text');
+    o.check = !!vs.querySelector('.draw-check') && vs.innerText.trim() === 'Gyldig gevinst – 1 række'; setVerifyStatus(''); closeWindow('panel-verify');
+    o.arrow = /open-arrow/.test(nextStepBtn('x'));
+    return o; });
+  const tr = await transit();
+  check('Overgange', 'Tæller: kun cifre der skifter ruller ind (9→10: to, 10→11: ét), teksten er rigtig med det samme', tr.d1 === '10:2' && tr.d2 === '11:1', JSON.stringify(tr));
+  check('Overgange', 'Tekstskift sætter teksten med det samme, og samme tekst animeres ikke igen', tr.s1 === 'Spil 2' && tr.sameNoAnim && tr.s2 === 'Spil 2');
+  check('Overgange', 'Ny besked mens en anden vises: teksten skifter og tiden starter forfra', tr.toast);
+  check('Overgange', 'Et vindue vokser ud fra sin knap', tr.grow > 0, String(tr.grow));
+  check('Overgange', 'Ryd: feltet er tomt med det samme, teksten opløses og kopien forsvinder igen', tr.clearNow && tr.clones > 0 && tr.gone, JSON.stringify(tr));
+  check('Overgange', 'Gyldig gevinst har et flueben der tegner sig selv', tr.check);
+  check('Overgange', '"Videre til …" har en pil der åbner sig', tr.arrow);
+  await pg.emulateMedia({ reducedMotion: 'reduce' });
+  const trr = await transit();
+  await pg.emulateMedia({ reducedMotion: null });
+  check('Overgange', 'Reduceret bevægelse: ingen rullende cifre, ingen opløsning, vinduer åbner uden animation', trr.d1 === '10:0' && trr.clones === 0 && trr.grow === 0 && trr.clearNow, JSON.stringify(trr));
   check('Talgitter', 'Talgitteret står 1–10, 11–20 … (10 tal pr. række)', await pg.evaluate(() => { const r = id => document.getElementById('cell-' + id).getBoundingClientRect();
     return Math.abs(r(1).top - r(10).top) < 2 && r(11).top > r(10).top + 2 && Math.abs(r(1).left - r(11).left) < 2; }));
   // the caller screen (popup) shows the game and the draw button; a plate is checked and approved in its check field
@@ -866,6 +895,10 @@ let browser;
     check('Vejrdata', 'RainViewer-radar lag oprettet', radar);
     const metar = await pg.evaluate(async () => { await fetchWeatherData('EKCH'); return document.getElementById('metarRawText').innerText; });
     check('Vejrdata', 'METAR for EKCH hentes og vises', /EKCH \d{6}Z/.test(metar), metar.slice(0, 80));
+    const wxl = await pg.evaluate(async () => { const p = fetchWeatherData('EKCH');
+      const o = { skeleton: !!document.querySelector('#wx-tab-metar .wx-loading'), shimmer: !!document.querySelector('#metarRawText .shimmer-text') }; await p;
+      o.after = !document.querySelector('.wx-loading') && !document.querySelector('#metarRawText .shimmer-text') && /EKCH/.test(document.getElementById('metarRawText').innerText); return o; });
+    check('Vejrdata', 'Mens METAR hentes: skelet og glimtende tekst – bagefter de rigtige værdier', wxl.skeleton && wxl.shimmer && wxl.after, JSON.stringify(wxl));
     // METAR must not depend on the free CORS proxies (they come and go): MET Norway is called directly
     const metarNoProxy = await pg.evaluate(async () => { const keep = fetchWithFallback; fetchWithFallback = () => Promise.reject(new Error('proxies down'));
       try { await fetchWeatherData('EGLL'); return document.getElementById('metarRawText').innerText; } finally { fetchWithFallback = keep; } });
