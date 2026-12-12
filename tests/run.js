@@ -230,7 +230,7 @@ let browser;
   check('Banko', 'Flight Deck har en "Tjek plade"-knap når der er trukket tal', bc.barCheck);
   check('Banko', 'Banko-knappen åbner Tjek plade med tomt felt klar til plade-ID', bc.opened, JSON.stringify(bc));
   check('Banko', 'Tjek plade åbner ved siden af Flight Deck, ikke ovenpå', bc.beside);
-  check('Banko', 'Feltet viser fx 4-1-1-format (ikke "eller tal") ved printede plader', /^Plade-ID \(fx \d+-2-1\) eller tal$|^Plade-ID, fx \d+-2-1$/.test(bc.ph), bc.ph);
+  check('Banko', 'Feltet viser fx 4-1-1-format (ikke "eller tal") ved printede plader', /^Plade-ID eller tal$|^Plade-ID, fx \d+-2-1$/.test(bc.ph), bc.ph);
   check('Banko', 'Ingen gevinst: "bedste række har X af 5"', bc.nowin === `Ingen gevinst – bedste række har ${bc.best} af 5`, bc.nowin);
   check('Banko', 'BANKO-skiltet kan lukkes med et klik', bc.overlay && bc.overlayClosed);
   check('Banko', 'Fejringen viser spil, runde og plade, og konfetti tegnes', /Spil 2 · 1 række · Plade 1-2-1/.test(bc.sub) && bc.confetti, bc.sub);

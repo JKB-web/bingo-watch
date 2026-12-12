@@ -31,13 +31,12 @@
     <div id="start-overlay">
         <div class="briefing-card">
             <div class="briefing-header">
-                <span class="briefing-title" data-lang="brTitle">FLIGHT DECK ORIENTATION</span>
+                <span class="briefing-title" data-lang="brTitle">Bingo Watch</span>
                 <div class="briefing-header-right">
                     <div class="lang-switch" role="group" aria-label="Language">
                         <button type="button" class="lang-btn active" data-set-lang="en" onclick="setLanguage('en')">English</button>
                         <button type="button" class="lang-btn" data-set-lang="da" onclick="setLanguage('da')">Dansk</button>
                     </div>
-                    <span class="briefing-badge">OPSCONTROL EDITION</span>
                 </div>
             </div>
             <div class="briefing-content">
@@ -150,7 +149,7 @@
                         <label class="switch"><input type="checkbox" onchange="toggleManualMode(this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-row"><span class="setting-label" data-lang="apInterval">AP Interval (Sek)</span><input type="number" id="apSpeed" class="ap-input" value="5" min="1" max="60" onchange="updateApSpeed()"></div>
-                    <div style="margin-top: 16px;"><button class="btn-action" onclick="resetPositions()" data-lang="resetLayout">Nulstil Vindue Layout</button></div>
+                    <div style="margin-top: 16px;"><button class="btn-quiet btn-block" onclick="resetPositions()" data-lang="resetLayout">Nulstil Vindue Layout</button></div>
                 </div>
 
                 <div id="tab-audio" class="tab-content">
@@ -245,7 +244,7 @@
                     <div class="prize-controls">
                         <input type="number" id="totalSmall" class="prize-input" value="10" min="1" onchange="initPrizes('small')">
                         <button class="prize-action-btn prize-set-btn" onclick="initPrizes('small')" data-lang="btnSet">SET</button>
-                        <button class="prize-action-btn" style="flex:2; background:rgba(255,255,255,0.3);" onclick="drawPrize('small')" data-lang="btnDrawSmall">DRAW</button>
+                        <button class="prize-action-btn prize-draw-btn" onclick="drawPrize('small')" data-lang="btnDrawSmall">DRAW</button>
                     </div>
                 </div>
                 <div class="prize-card card-gold">
@@ -260,7 +259,7 @@
                     <div class="prize-controls">
                         <input type="number" id="totalBig" class="prize-input" value="3" min="1" onchange="initPrizes('big')">
                         <button class="prize-action-btn prize-set-btn" onclick="initPrizes('big')" data-lang="btnSet">SET</button>
-                        <button class="prize-action-btn" style="flex:2; background:rgba(255,255,255,0.3);" onclick="drawPrize('big')" data-lang="btnDrawBig">DRAW</button>
+                        <button class="prize-action-btn prize-draw-btn" onclick="drawPrize('big')" data-lang="btnDrawBig">DRAW</button>
                     </div>
                 </div>
             </div>

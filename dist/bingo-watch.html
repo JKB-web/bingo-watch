@@ -2642,6 +2642,30 @@ body.evening-done .prize-set-btn { display: none; }
     #banko-overlay.show, #banko-overlay .banko-text span, .bk-sub, .bk-hint { animation: none; }
     .bk-rings { display: none; }
 }
+
+/* ---------- polish: prizes as plain surfaces ---------- */
+.prize-card, .card-silver, .card-gold { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-light); }
+.prize-card-header { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 13px; }
+.prize-count { background: none; padding: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.gift-box { font-size: 28px; color: var(--text-muted); }
+.prize-number-display { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.prize-number-display .reel-idle { color: var(--text-muted); }
+.prize-number-display .prize-empty { color: var(--text-muted); font-weight: 500; }
+.prize-card .reel-won .reel-final { color: var(--accent); text-shadow: none; }
+.prize-card .reel-won::before { border-color: rgba(var(--accent-rgb), 0.35); }
+.prize-card .burst i { background: var(--accent); }
+.prize-controls { border-top: 1px solid var(--hairline); gap: 6px; }
+.prize-input { width: 56px; height: 32px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; }
+.prize-action-btn { height: 32px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; text-transform: none; }
+.prize-action-btn:hover { background: var(--card-hover); }
+.prize-action-btn.prize-draw-btn { flex: 2; background: var(--accent); border-color: transparent; color: #fff; }
+.prize-action-btn.prize-draw-btn:hover { background: var(--accent); opacity: 0.92; }
+
+/* ---------- polish: small sentence-case fixes ---------- */
+.mm-title { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+.btn-quiet.btn-block { width: 100%; }
+[data-theme="dark"] .prize-action-btn.prize-draw-btn { background: #e9ecf1; color: #0c0d10; }
+[data-theme="dark"] .prize-action-btn.prize-draw-btn:hover { background: #ffffff; opacity: 1; }
 </style>
 </head>
 <body>
@@ -2659,13 +2683,12 @@ body.evening-done .prize-set-btn { display: none; }
     <div id="start-overlay">
         <div class="briefing-card">
             <div class="briefing-header">
-                <span class="briefing-title" data-lang="brTitle">FLIGHT DECK ORIENTATION</span>
+                <span class="briefing-title" data-lang="brTitle">Bingo Watch</span>
                 <div class="briefing-header-right">
                     <div class="lang-switch" role="group" aria-label="Language">
                         <button type="button" class="lang-btn active" data-set-lang="en" onclick="setLanguage('en')">English</button>
                         <button type="button" class="lang-btn" data-set-lang="da" onclick="setLanguage('da')">Dansk</button>
                     </div>
-                    <span class="briefing-badge">OPSCONTROL EDITION</span>
                 </div>
             </div>
             <div class="briefing-content">
@@ -2778,7 +2801,7 @@ body.evening-done .prize-set-btn { display: none; }
                         <label class="switch"><input type="checkbox" onchange="toggleManualMode(this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-row"><span class="setting-label" data-lang="apInterval">AP Interval (Sek)</span><input type="number" id="apSpeed" class="ap-input" value="5" min="1" max="60" onchange="updateApSpeed()"></div>
-                    <div style="margin-top: 16px;"><button class="btn-action" onclick="resetPositions()" data-lang="resetLayout">Nulstil Vindue Layout</button></div>
+                    <div style="margin-top: 16px;"><button class="btn-quiet btn-block" onclick="resetPositions()" data-lang="resetLayout">Nulstil Vindue Layout</button></div>
                 </div>
 
                 <div id="tab-audio" class="tab-content">
@@ -2873,7 +2896,7 @@ body.evening-done .prize-set-btn { display: none; }
                     <div class="prize-controls">
                         <input type="number" id="totalSmall" class="prize-input" value="10" min="1" onchange="initPrizes('small')">
                         <button class="prize-action-btn prize-set-btn" onclick="initPrizes('small')" data-lang="btnSet">SET</button>
-                        <button class="prize-action-btn" style="flex:2; background:rgba(255,255,255,0.3);" onclick="drawPrize('small')" data-lang="btnDrawSmall">DRAW</button>
+                        <button class="prize-action-btn prize-draw-btn" onclick="drawPrize('small')" data-lang="btnDrawSmall">DRAW</button>
                     </div>
                 </div>
                 <div class="prize-card card-gold">
@@ -2888,7 +2911,7 @@ body.evening-done .prize-set-btn { display: none; }
                     <div class="prize-controls">
                         <input type="number" id="totalBig" class="prize-input" value="3" min="1" onchange="initPrizes('big')">
                         <button class="prize-action-btn prize-set-btn" onclick="initPrizes('big')" data-lang="btnSet">SET</button>
-                        <button class="prize-action-btn" style="flex:2; background:rgba(255,255,255,0.3);" onclick="drawPrize('big')" data-lang="btnDrawBig">DRAW</button>
+                        <button class="prize-action-btn prize-draw-btn" onclick="drawPrize('big')" data-lang="btnDrawBig">DRAW</button>
                     </div>
                 </div>
             </div>
@@ -3439,12 +3462,12 @@ const translations = {
         tipRadar: "Live nedbørsradar (RainViewer)", tipWxMenu: "Vejrlag", tipSun: "Sol / dag-nat-terminator", tipZoomIn: "Zoom ind (+)", tipZoomOut: "Zoom ud (−)",
         tipCenter: "Centrér på lufthavn", tipGlobe: "3D globus / 2D kort", tipRings: "OCC-rækkeviddecirkler og waypoints",
         phFlights: "Søg efter fly...", phWx: "By eller ICAO (fx Odense)", phCard: "Plade-ID eller tal",
-        tieTitle: "Konfliktløsning", tiePlayers: "Spillere i dødt løb", tieBtn: "AFGØR", btnCheck: "TJEK", btnClr: "RYD",
+        tieTitle: "Konfliktløsning", tiePlayers: "Spillere i dødt løb", tieBtn: "Afgør", btnCheck: "Tjek", btnClr: "Ryd",
         lblOrigin: "Afgang", lblDest: "Destination", lblSpeed: "Hastighed / flyveniveau", lblHdg: "Kurs", lblRem: "Resterende distance", stInFlight: "I LUFTEN", stLanded: "LANDET",
         tracking: "FØLGER",
-        brTitle: "Flight deck-orientering", brWelcomeH: "Velkommen, controller", brHowH: "Sådan kører du en aften", brHowList: "<li><b>Gør aftenen klar</b> – spillemåde, plader og gaver</li><li><b>Træk tal</b> – mellemrum eller den store knap</li><li><b>Nogen råber banko:</b> tryk <b>Banko</b> og skriv plade-ID</li><li><b>Godkend gevinsten</b> og gå videre</li>",
-        brWelcomeP1: "Du har nu kommandoen over <strong>BINGO WATCH</strong>. Din mission er at guide passagererne sikkert gennem luftrummet (tallene 1-90) til landing (BANKO).",
-        brWelcomeP2: "Baggrunden viser et monokromt <strong>OCC taktisk radarkort</strong> (2D / 3D globus, rækkeviddecirkler, flyruter og ni live vejrlag: <strong>jetstrømme, vindfaner, skyområder, CAT, tropopause, isdannelse, tropiske cykloner, vulkaner &amp; SIGMET</strong> samt RainViewer-radar).",
+        brTitle: "Bingo Watch", brWelcomeH: "Om Bingo Watch", brHowH: "Sådan kører du en aften", brHowList: "<li><b>Gør aftenen klar</b> – spillemåde, plader og gaver</li><li><b>Træk tal</b> – mellemrum eller den store knap</li><li><b>Nogen råber banko:</b> tryk <b>Banko</b> og skriv plade-ID</li><li><b>Godkend gevinsten</b> og gå videre</li>",
+        brWelcomeP1: "Bingo Watch trækker tallene 1–90 til banko, og hvert tal bliver et fly på et levende kort.",
+        brWelcomeP2: "Kortet i baggrunden er et radarkort (2D / 3D globus, rækkeviddecirkler, flyruter og ni live vejrlag: <strong>jetstrømme, vindfaner, skyområder, CAT, tropopause, isdannelse, tropiske cykloner, vulkaner &amp; SIGMET</strong> samt RainViewer-radar).",
         brInstrH: "Instrumentoversigt",
         brI1T: "Talgitter og log", brI1P: "Visuel oversigt over alle trukne tal og den historiske flyvelog.",
         brI2T: "Pladegenerator", brI2P: "Print nye flyveplaner (bankoplader) til hele holdet.",
@@ -3452,12 +3475,12 @@ const translations = {
         brI4T: "Gavefordeling", brI4P: "Administrér gaver og træk tilfældige vindere til sidegevinster.",
         brI5T: "Live vejr og OCC", brI5P: "Skift 3D globus, sol / dag-nat, rækkeviddecirkler og menuen Vejrlag i højre værktøjslinje.",
         brI6T: "Konfliktløsning", brI6P: "Afgør «dødt løb» mellem spillere med tilfældigt udtræk.",
-        brKeysH: "Cockpit-kontroller (genveje)",
+        brKeysH: "Genveje",
         brK1: "Træk næste nummer", brK2: "Banko – tjek pladen", ttBanko: "Banko – tjek pladen (B)", brK3: "Autopilot (auto-træk)", brK4: "Lyd til / fra", brK5: "Næste spil", brK6: "Fuldskærm",
         brStatus: "Live vejr", brLaunch: "Start spillet",
         thFlight: "Fly", thDep: "AFG", thDest: "DEST", tieShort: "Konfliktløsning", mMute: "Lyd fra/til", keyBanko: "Banko", keyReset: "Næste spil", ttAutoUpd: "Opdateres automatisk hvert 10. min", ttWxRefresh: "Opdatér vejrdata nu", ttSearch: "Søg", ttPrint: "Print flyvelog", ttRelease: "Slip kameraet", ttFull: "Fuldskærm (F)", ttMute: "Lyd fra/til (M)", ttUndo: "Fortryd", ttAuto: "Autopilot (A)", ttTheme: "Skift lys / mørk tilstand", ttSettings: "Indstillinger", thLight: "OCC Taktisk lys", thNight: "OCC Taktisk nat", thMatrix: "OCC Matrix-radar", roundLabel: "Der spilles om", round1: "1 række", round2: "2 rækker", round3: "Fuld plade", ttStage: "Storskærm (P)", ttStageClose: "Luk (Esc)", xmasMode: "Juletilstand", ttXmas: "Juletilstand (julemand, sne og julelyde)", seasonMode: "Sæson", seasonNone: "Fra", seasonAuto: "Automatisk (efter dato)", seasonXmas: "Jul", seasonNewyear: "Nytår", seasonEaster: "Påske", seasonHalloween: "Halloween", seasonParty: "Fest / fødselsdag", partyText: "Bannertekst", ttSeason: "Sæsontilstand", ttCaller: "Opråber-skærm (O)", manualLabel: "Manual", ttManual: "Manual (H)", tipStage: "Storskærm", keyFull: "Fuldskærm", mUndo: "Fortryd", gadssLabel: "GADSS-simulering", mMap: "Kort", mDraw: "Træk", mGrid: "Tal", mFlights: "Fly", mMore: "Mere", flightLog: "Aktive fly", statsTitle: "Missionsstatistik", statDrawn: "Trukket", statRemain: "Tilbage", statTime: "Flyvetid", statPrev: "Forrige",
         newGame: "Næste spil", resetGame: "Nulstil spil", ttResetGame: "Start dette spil forfra – tal og vindere i spillet slettes", bankoMsg: "BANKO!",
-        prizeTitle: "Gavefordeling", prizeSmall: "Små gaver", prizeBig: "Store gaver", btnSet: "SÆT", btnDrawSmall: "TRÆK", btnDrawBig: "TRÆK",
+        prizeTitle: "Gavefordeling", prizeSmall: "Små gaver", prizeBig: "Store gaver", btnSet: "Sæt", btnDrawSmall: "Træk", btnDrawBig: "Træk",
         lingoDefault: "Waypoint bekræftet",
         genTitle: "Pladegenerator", genPlayers: "Antal spillere", genCards: "Plader pr. spiller", genPrint: "GENERÉR & PRINT PDF",
         verifyTitle: "Tjek plade", verifyBtn: "Tjek",
@@ -3476,12 +3499,12 @@ const translations = {
         tipRadar: "Live Precipitation Radar (RainViewer)", tipWxMenu: "Weather Layers", tipSun: "Sun / Day-Night Terminator", tipZoomIn: "Zoom In (+)", tipZoomOut: "Zoom Out (-)",
         tipCenter: "Center on Airport", tipGlobe: "3D Globe / 2D Map", tipRings: "OCC Tactical Range Rings & Waypoints",
         phFlights: "Search flights", phWx: "City or ICAO (e.g. Odense)", phCard: "Card ID or numbers",
-        tieTitle: "Conflict Resolution", tiePlayers: "Players in Dead Heat", tieBtn: "RESOLVE", btnCheck: "CHECK", btnClr: "CLR",
+        tieTitle: "Conflict Resolution", tiePlayers: "Players in Dead Heat", tieBtn: "Resolve", btnCheck: "Check", btnClr: "Clear",
         lblOrigin: "Origin", lblDest: "Destination", lblSpeed: "Speed / Flight Level", lblHdg: "Track Heading", lblRem: "Remaining Distance", stInFlight: "IN FLIGHT", stLanded: "LANDED",
         tracking: "TRACKING",
-        brTitle: "Flight deck briefing", brWelcomeH: "Welcome, controller", brHowH: "How to run an evening", brHowList: "<li><b>Set up the evening</b> – how to play, cards and prizes</li><li><b>Draw numbers</b> – Space or the big button</li><li><b>Someone calls bingo:</b> press <b>Banko</b> and type the card ID</li><li><b>Approve the win</b> and move on</li>",
-        brWelcomeP1: "You are now in command of <strong>BINGO WATCH</strong>. Your mission is to guide passengers safely through the airspace (numbers 1-90) until landing (BINGO).",
-        brWelcomeP2: "The background features a monochrome <strong>OCC Tactical Radar Map</strong> (2D / 3D Globe, range rings, flight tracks and nine live weather layers: <strong>Jetstreams, Wind barbs, Cloud areas, CAT, Tropopause, Icing, Tropical cyclones, Volcanoes &amp; SIGMET</strong>, plus RainViewer radar).",
+        brTitle: "Bingo Watch", brWelcomeH: "About Bingo Watch", brHowH: "How to run an evening", brHowList: "<li><b>Set up the evening</b> – how to play, cards and prizes</li><li><b>Draw numbers</b> – Space or the big button</li><li><b>Someone calls bingo:</b> press <b>Banko</b> and type the card ID</li><li><b>Approve the win</b> and move on</li>",
+        brWelcomeP1: "Bingo Watch draws the numbers 1–90 for bingo, and every number becomes a plane on a live map.",
+        brWelcomeP2: "The map in the background is a radar map (2D / 3D Globe, range rings, flight tracks and nine live weather layers: <strong>Jetstreams, Wind barbs, Cloud areas, CAT, Tropopause, Icing, Tropical cyclones, Volcanoes &amp; SIGMET</strong>, plus RainViewer radar).",
         brInstrH: "Instruments",
         brI1T: "Number grid and log", brI1P: "Visual tracking of all drawn numbers and historical flight log.",
         brI2T: "Card generator", brI2P: "Print new flight plans (bingo cards) for the entire crew.",
@@ -3489,12 +3512,12 @@ const translations = {
         brI4T: "Prize draw", brI4P: "Manage inventory and randomly draw winners for side prizes.",
         brI5T: "Live weather and OCC", brI5P: "Toggle 3D Globe, sun / day-night, range rings and the Weather Layers menu on the right toolbar.",
         brI6T: "Tie-breaker", brI6P: "Resolve \"dead heat\" tie-breaker situations between players.",
-        brKeysH: "Cockpit shortcuts",
+        brKeysH: "Shortcuts",
         brK1: "Draw next number", brK2: "Bingo – check the card", ttBanko: "Bingo – check the card (B)", brK3: "Autopilot (auto-draw)", brK4: "Mute", brK5: "Next game", brK6: "Fullscreen",
         brStatus: "Live weather", brLaunch: "Start the game",
         thFlight: "Flight", thDep: "DEP", thDest: "DEST", tieShort: "Conflict Res.", mMute: "Mute", keyBanko: "Banko", keyReset: "Next game", ttAutoUpd: "Auto-updates every 10 min", ttWxRefresh: "Refresh weather data now", ttSearch: "Search", ttPrint: "Print flight log", ttRelease: "Release camera", ttFull: "Fullscreen (F)", ttMute: "Mute / unmute (M)", ttUndo: "Undo", ttAuto: "Autopilot (A)", ttTheme: "Switch light / dark mode", ttSettings: "Settings", thLight: "OCC Tactical Light", thNight: "OCC Tactical Night", thMatrix: "OCC Matrix Radar", roundLabel: "Playing for", round1: "1 row", round2: "2 rows", round3: "Full card", ttStage: "Big screen (P)", ttStageClose: "Close (Esc)", xmasMode: "Christmas mode", ttXmas: "Christmas mode (Santa, snow and sleigh bells)", seasonMode: "Season", seasonNone: "Off", seasonAuto: "Automatic (by date)", seasonXmas: "Christmas", seasonNewyear: "New Year", seasonEaster: "Easter", seasonHalloween: "Halloween", seasonParty: "Party / birthday", partyText: "Banner text", ttSeason: "Season mode", ttCaller: "Caller screen (O)", manualLabel: "Manual", ttManual: "Manual (H)", tipStage: "Big screen", keyFull: "Fullscreen", mUndo: "Undo", gadssLabel: "GADSS simulation", mMap: "Map", mDraw: "Draw", mGrid: "Numbers", mFlights: "Flights", mMore: "More", flightLog: "Active Flights", statsTitle: "Mission Stats", statDrawn: "Drawn", statRemain: "Remain", statTime: "Flight Time", statPrev: "Previous",
         newGame: "Next game", resetGame: "Reset game", ttResetGame: "Start this game over – its numbers and winners are deleted", bankoMsg: "BINGO!",
-        prizeTitle: "Prize Distribution", prizeSmall: "Small Prizes", prizeBig: "Big Prizes", btnSet: "SET", btnDrawSmall: "DRAW", btnDrawBig: "DRAW",
+        prizeTitle: "Prize Distribution", prizeSmall: "Small Prizes", prizeBig: "Big Prizes", btnSet: "Set", btnDrawSmall: "Draw", btnDrawBig: "Draw",
         lingoDefault: "Waypoint confirmed",
         genTitle: "Card Generator", genPlayers: "Number of Players", genCards: "Cards per Player", genPrint: "GENERATE & PRINT PDF",
         verifyTitle: "Verify Win", verifyBtn: "Check",
@@ -6308,7 +6331,7 @@ function printCards(cards, meta) {
     html += `</body></html>`;
     const w = window.open('', '', 'width=800,height=600');
     if (!w) {
-        showToast(da ? 'Pop op-vindue blokeret! Tillad pop op-vinduer.' : 'Popup blocked! Please allow popups.');
+        showToast(da ? 'Pop op-vinduet blev blokeret. Tillad pop op-vinduer for siden.' : 'The popup was blocked. Allow popups for this page.');
     } else {
         w.document.write(html);
         w.document.close();
@@ -6349,12 +6372,12 @@ function updateVerifyEmptyState() {
     const ex = (typeof gamePlates === 'function' && gamePlates()[0]) || ids[0], mix = typeof playMode === 'function' && playMode() === 'mix';
     if (txt) txt.innerText = ids.length === 0
         ? (da ? 'Ingen plader fra appen. Skriv tallene fra en egen plade (fx 4 17 23 58 81), eller lav plader i Pladegenerator.' : 'No cards from the app. Type the numbers of an own card (e.g. 4 17 23 58 81), or make cards in the card generator.')
-        : (da ? `Skriv plade-ID'et, fx ${ex} – eller ${ex.replace(/-/g, '.')} eller ${ex.replace(/-/g, ' ')}.${mix ? ' Egne plader: skriv tallene (fx 4 17 23 58 81).' : ''}`
-              : `Type the card ID, e.g. ${ex} – or ${ex.replace(/-/g, '.')} or ${ex.replace(/-/g, ' ')}.${mix ? ' Own cards: type the numbers (e.g. 4 17 23 58 81).' : ''}`);
+        : (da ? `Skriv plade-ID'et, fx ${ex}. Punktum eller mellemrum virker også.${mix ? ' Egen plade: skriv tallene.' : ''}`
+              : `Type the card ID, e.g. ${ex}. Dots or spaces work too.${mix ? ' Own card: type the numbers.' : ''}`);
     // the field's hint follows the way of playing: plate IDs, an own plate's numbers, or both
     const inp = document.getElementById('verify-id'), m = typeof playMode === 'function' ? playMode() : 'print';
     if (inp) inp.placeholder = ids.length && m !== 'own'
-        ? (m === 'mix' ? (da ? `Plade-ID (fx ${ex}) eller tal` : `Card ID (e.g. ${ex}) or numbers`) : (da ? `Plade-ID, fx ${ex}` : `Card ID, e.g. ${ex}`))
+        ? (m === 'mix' ? (da ? 'Plade-ID eller tal' : 'Card ID or numbers') : (da ? `Plade-ID, fx ${ex}` : `Card ID, e.g. ${ex}`))
         : (da ? 'Tallene fra pladen, fx 4 17 23' : 'The numbers on the card, e.g. 4 17 23');
     renderVerifyActions(null);
     renderGenLock();
@@ -11581,7 +11604,8 @@ function setupText(short) {
     const m = playMode(), own = bT('egne plader', 'own cards');
     if (m === 'own') return short ? bT('Egne plader', 'Own cards') : bT('Egne plader', 'Own cards');
     const s = setsLabel() || bT('ingen plader', 'no cards');
-    return m === 'mix' ? `${s} + ${own}` : s;
+    // the deck chip is narrow: "SPIL 1 + egne" there, the full text in its tooltip
+    return m === 'mix' ? `${s} + ${short ? bT('egne', 'own') : own}` : s;
 }
 
 // the game a plate belongs to – kept for older callers: the set it is marked with
@@ -11868,7 +11892,7 @@ function renderBankoUI() {
     const gl = document.getElementById('gameNoLabel'); if (gl) gl.textContent = gameNo;
     document.body.classList.toggle('evening-done', !!evening.done);   // prizes were set in the evening's steps
     const gp = document.getElementById('gameSetupText');
-    if (gp) { gp.textContent = evening.done ? setupText(true) : bT('Gør aftenen klar', 'Set up the evening'); gp.parentElement.title = bT(`Hvordan spil ${gameNo} spilles`, `How game ${gameNo} is played`) + (bankoState.plates ? ' · ' + bT(`${bankoState.plates} af appens plader er med`, `${bankoState.plates} of the app's cards in play`) : ''); }
+    if (gp) { gp.textContent = evening.done ? setupText(true) : bT('Gør aftenen klar', 'Set up the evening'); gp.parentElement.title = bT(`Hvordan spil ${gameNo} spilles`, `How game ${gameNo} is played`) + (evening.done ? ': ' + setupText() : '') + (bankoState.plates ? ' · ' + bT(`${bankoState.plates} af appens plader er med`, `${bankoState.plates} of the app's cards in play`) : ''); }
     const wb = document.getElementById('winnersCount'); if (wb) wb.textContent = winners.length ? String(winners.length) : '';
     const bar = document.getElementById('bankoBar');
     if (bar) {
@@ -11880,7 +11904,7 @@ function renderBankoUI() {
         } else {
             ownRegOpen = false;
             if (drawnNumbers.length && m !== 'own') parts.push(`<button type="button" class="bb-check" onclick="openVerify()"><span class="material-icons-outlined">fact_check</span>${bT('Tjek plade', 'Check card')}</button>`);
-            if (drawnNumbers.length && m !== 'print') parts.push(`<button type="button" class="bb-own" onclick="openOwnRegister()"><span class="material-icons-outlined">how_to_reg</span>${m === 'own' ? bT('Registrér vinder', 'Register winner') : bT('Registrér egen plade', 'Register own card')}</button>`);
+            if (drawnNumbers.length && m !== 'print') parts.push(`<button type="button" class="bb-own" onclick="openOwnRegister()"><span class="material-icons-outlined">how_to_reg</span>${m === 'own' ? bT('Registrér vinder', 'Register winner') : bT('Egen plade', 'Own card')}</button>`);
             if (wonThisRound()) parts.push(nextStepBtn('bb-next'));
         }
         bar.innerHTML = parts.join('');
@@ -12473,7 +12497,7 @@ function CALLER_HTML() {
     '<section class="now"><div class="num" id="num">--</div><div class="lingo" id="lingo"></div><div class="recent" id="recent"></div></section>' +
     '<div class="bk" id="bk"></div>' +
     '<button id="next" class="next" onclick="act(\'next\')">NEXT</button>' +
-    '<div class="row"><button id="undo" onclick="act(\'undo\')"></button><button id="auto" onclick="act(\'auto\')"></button><button id="banko" class="banko" onclick="act(\'banko\')">BANKO!</button></div>' +
+    '<div class="row"><button id="undo" onclick="act(\'undo\')"></button><button id="auto" onclick="act(\'auto\')"></button><button id="banko" class="banko" onclick="act(\'banko\')">Banko</button></div>' +
     '<div class="seg" id="round"><button data-r="1" onclick="act(\'round\',1)"></button><button data-r="2" onclick="act(\'round\',2)"></button><button data-r="3" onclick="act(\'round\',3)"></button></div>' +
     '<div class="grid" id="grid"></div>' +
     '<div class="check"><input id="cid" autocomplete="off"><button id="cbtn" onclick="act(\'check\')"></button><button id="cshow" onclick="act(\'show\')"></button></div><div id="cres"></div>' +
@@ -12496,7 +12520,7 @@ const CALLER_CSS = `
     .recent span { min-width:34px; padding:4px 6px; border:1px solid var(--line); border-radius:7px; font-weight:600; font-variant-numeric:tabular-nums; }
     button { font-family:inherit; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:7px; font-weight:600; font-size:13px; padding:10px; cursor:pointer; }
     button:hover { filter:brightness(1.05); } button:disabled { opacity:.5; cursor:default; }
-    .next { font-size:22px; font-weight:700; letter-spacing:.06em; padding:18px; border:none; color:#fff; background:linear-gradient(180deg, var(--acc2), var(--acc)); box-shadow:0 8px 22px rgba(0,0,0,.18); }
+    .next { font-size:22px; font-weight:600; letter-spacing:0; padding:18px; border:none; color:#fff; background:linear-gradient(180deg, var(--acc2), var(--acc)); box-shadow:0 8px 22px rgba(0,0,0,.18); }
     body.dark .next { color:#fff; }
     .row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; } .row.small { grid-template-columns:1fr 1fr; }
     #auto.on { background:var(--on); color:var(--onText); border-color:transparent; }
@@ -12523,13 +12547,13 @@ const CALLER_CSS = `
     #cres button { margin-left:8px; padding:5px 10px; background:#30a46c; color:#fff; border-color:transparent; }`;
 const CALLER_JS = `
     const M = () => { try { return window.opener && !window.opener.closed && window.opener.callerState ? window.opener : null; } catch (e) { return null; } };
-    const T = { da: { next:'NÆSTE NUMMER', undo:'↶ Fortryd', auto:'Autopilot', round:['1 række','2 rækker','Fuld plade'], check:'Tjek', show:'Vis på storskærm', ph:'Plade-ID',
+    const T = { da: { next:'Næste nummer', undo:'↶ Fortryd', auto:'Autopilot', round:['1 række','2 rækker','Fuld plade'], check:'Tjek', show:'Vis på storskærm', ph:'Plade-ID',
                       stage:'Storskærm', of:'af 90', lost:'Forbindelsen til hovedskærmen er tabt. Tryk på "Genforbind opråber-skærm" på hovedskærmen.',
                       remove:'Fjern tallet {n} fra spillet?', nf:'Plade {id} findes ikke', okTxt:'Gyldig gevinst – {r}', noTxt:'Ikke nok – {r}', rows:['0 rækker','1 række','2 rækker','fuld plade'], nocards:'Ingen plader genereret',
                       game:'Spil', own:'Egne plader – tjek dem i hånden', approve:'Godkend', approved:'Godkendt ✓',
                       step:['Videre til 2 rækker','Videre til fuld plade','Start spil {g}'], wrong:'Pladen er fra SPIL {g} – der spilles på {c}',
                       ownBtn:'Registrér vinder', ownMix:'Registrér egen plade', ownAsk:'Vinderens navn eller pladenummer (kan være tomt):', ownLine:'Egne plader – godkend vinderen' },
-               en: { next:'NEXT NUMBER', undo:'↶ Undo', auto:'Autopilot', round:['1 row','2 rows','Full card'], check:'Check', show:'Show on big screen', ph:'Card ID',
+               en: { next:'Next number', undo:'↶ Undo', auto:'Autopilot', round:['1 row','2 rows','Full card'], check:'Check', show:'Show on big screen', ph:'Card ID',
                       stage:'Big screen', of:'of 90', lost:'Lost the connection to the main screen. Press "Reconnect caller screen" on the main screen.',
                       remove:'Remove number {n} from the game?', nf:'Card {id} not found', okTxt:'Valid win – {r}', noTxt:'Not enough – {r}', rows:['0 rows','1 row','2 rows','full card'], nocards:'No cards generated',
                       game:'Game', own:'Own cards – check them by hand', approve:'Approve', approved:'Approved ✓',
@@ -12954,7 +12978,7 @@ const MANUAL = [
         <ol>
           <li>Vælg <b>Dansk</b> eller <b>English</b> i velkomstvinduet og tryk <b>Bekræft &amp; start</b>.</li>
           <li>Vælg hvad der spilles om øverst i <b>Flight Deck-kontrol</b>: <i>1 række</i>, <i>2 rækker</i> eller <i>Fuld plade</i>.</li>
-          <li>Tryk <b>TRÆK NUMMER</b> eller ${K('Mellemrum')}. Tallet ruller, lander og et nyt fly letter.</li>
+          <li>Tryk <b>Træk nummer</b> eller ${K('Mellemrum')}. Tallet ruller, lander og et nyt fly letter.</li>
           <li>Når nogen råber banko: tryk <b>Banko</b> i topbjælken (eller ${K('B')}). <b>Tjek plade</b> åbner med feltet klar – skriv plade-ID'et og tryk <b>Godkend gevinst</b>. Bagefter trykker du <b>Videre til …</b>.</li>
           <li>Til næste spil trykker du <b>Næste spil</b>. Skal det samme spil startes forfra, trykker du <b>Nulstil spil</b>.</li>
         </ol>
@@ -12974,7 +12998,7 @@ const MANUAL = [
         <ol>
           <li>Choose <b>English</b> or <b>Dansk</b> in the welcome window and press <b>Confirm &amp; launch</b>.</li>
           <li>Choose what is being played for at the top of <b>Flight Deck Control</b>: <i>1 row</i>, <i>2 rows</i> or <i>Full card</i>.</li>
-          <li>Press <b>DRAW NUMBER</b> or ${K('Space')}. The number rolls, lands and a new aircraft takes off.</li>
+          <li>Press <b>Draw number</b> or ${K('Space')}. The number rolls, lands and a new aircraft takes off.</li>
           <li>When someone calls bingo: press <b>Banko</b> in the top bar (or ${K('B')}). <b>Verify Win</b> opens with the field ready – type the card ID and press <b>Approve win</b>. Then press <b>On to …</b>.</li>
           <li>For the next game press <b>Next game</b>. To start the same game over, press <b>Reset game</b>.</li>
         </ol>
@@ -12996,7 +13020,7 @@ const MANUAL = [
         <ul>
           <li><b>Der spilles om</b>: 1 række, 2 rækker eller Fuld plade. Bruges af <i>Tjek plade</i> og vises på storskærmen.</li>
           <li><b>Det store tal</b> er det senest trukne. Under det står <b>Forrige</b> med de fem tal før, og et kaldenavn for tallet (fx “Den tykke dame”).</li>
-          <li><b>TRÆK NUMMER</b> / ${K('Mellemrum')} trækker et tilfældigt tal blandt dem, der er tilbage. Man kan ikke komme til at trække to på én gang, og der trækkes aldrig et tal to gange.</li>
+          <li><b>Træk nummer</b> / ${K('Mellemrum')} trækker et tilfældigt tal blandt dem, der er tilbage. Man kan ikke komme til at trække to på én gang, og der trækkes aldrig et tal to gange.</li>
           <li>${I('dvr')} åbner <b>Opråber-skærmen</b>, ${I('tv')} åbner <b>Storskærmen</b>.</li>
         </ul>
         <h4>Autopilot</h4>
@@ -13037,7 +13061,7 @@ const MANUAL = [
         <ul>
           <li><b>Playing for</b>: 1 row, 2 rows or Full card. Used by <i>Verify Win</i> and shown on the big screen.</li>
           <li><b>The big number</b> is the latest draw. Below it, <b>Previous</b> shows the five before, plus a nickname for the number.</li>
-          <li><b>DRAW NUMBER</b> / ${K('Space')} draws a random number from those left. You cannot draw two at once, and a number is never drawn twice.</li>
+          <li><b>Draw number</b> / ${K('Space')} draws a random number from those left. You cannot draw two at once, and a number is never drawn twice.</li>
           <li>${I('dvr')} opens the <b>caller screen</b>, ${I('tv')} opens the <b>big screen</b>.</li>
         </ul>
         <h4>Autopilot</h4>
@@ -13282,8 +13306,8 @@ const MANUAL = [
       da: { t: 'Opråber-skærm', h: `
         <p>Opråber-skærmen er dit eget kontrolpanel, mens hovedskærmen med OCC-kortet vises for salen. Åbn den med ${I('dvr')} i topbjælken, i Flight Deck eller med ${K('O')}, og flyt vinduet over på din egen skærm.</p>
         <ul>
-          <li><b>NÆSTE NUMMER</b> (${K('Mellemrum')} / ${K('Enter')}), det aktuelle tal, de seneste fem og hvor mange der er trukket.</li>
-          <li>Fortryd (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')} – sætter feltet Tjek plade klar) og runde.</li>
+          <li><b>Næste nummer</b> (${K('Mellemrum')} / ${K('Enter')}), det aktuelle tal, de seneste fem og hvor mange der er trukket.</li>
+          <li>Fortryd (${K('U')}), Autopilot (${K('A')}), Banko (${K('B')} – sætter feltet Tjek plade klar) og runde.</li>
           <li>Øverst: <b>spil og runde</b>. Tjek en plade i feltet <b>Tjek plade</b> og godkend den der; bagefter kommer knappen til næste runde eller næste spil (det næste spil starter på de næste plader). Ved egne plader er der en knap til at registrere vinderen.</li>
           <li><b>Talgitter</b>: klik på et tal for at markere det (til fysiske kugler) – klik igen for at fjerne det.</li>
           <li><b>Tjek plade</b> direkte i vinduet, og <b>Vis på storskærm</b> for at vise tjekket for salen.</li>
@@ -13293,8 +13317,8 @@ const MANUAL = [
       en: { t: 'Caller screen', h: `
         <p>The caller screen is your own control panel while the main screen with the OCC map is shown to the room. Open it with ${I('dvr')} in the top bar, in the Flight Deck or with ${K('O')}, and move the window to your own monitor.</p>
         <ul>
-          <li><b>NEXT NUMBER</b> (${K('Space')} / ${K('Enter')}), the current number, the last five and how many are drawn.</li>
-          <li>Undo (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')} – gets the check field ready) and the round.</li>
+          <li><b>Next number</b> (${K('Space')} / ${K('Enter')}), the current number, the last five and how many are drawn.</li>
+          <li>Undo (${K('U')}), Autopilot (${K('A')}), Banko (${K('B')} – gets the check field ready) and the round.</li>
           <li>At the top: <b>game and round</b>. Check a card in the <b>Verify</b> field and approve it there; then the button to the next round or the next game appears (the next game starts on the next cards). With own cards there is a button to register the winner.</li>
           <li><b>Number grid</b>: click a number to mark it (for physical balls) – click again to remove it.</li>
           <li><b>Verify a card</b> right in the window, and <b>Show on big screen</b> to show the check to the room.</li>
@@ -13363,7 +13387,7 @@ const MANUAL = [
           <tr><td>${K('L')}</td><td>Nulstil vindueslayout</td></tr>
           <tr><td>${K('Esc')}</td><td>Luk storskærm / manual</td></tr>
         </table>
-        <p>På opråber-skærmen: ${K('Mellemrum')}/${K('Enter')} næste, ${K('U')} fortryd, ${K('A')} autopilot, ${K('B')} BANKO!, ${K('P')} storskærm.</p>` },
+        <p>På opråber-skærmen: ${K('Mellemrum')}/${K('Enter')} næste, ${K('U')} fortryd, ${K('A')} autopilot, ${K('B')} banko, ${K('P')} storskærm.</p>` },
       en: { t: 'Keyboard shortcuts', h: `
         <table class="keys">
           <tr><td>${K('Space')}</td><td>Draw next number</td></tr>
@@ -13378,7 +13402,7 @@ const MANUAL = [
           <tr><td>${K('L')}</td><td>Reset window layout</td></tr>
           <tr><td>${K('Esc')}</td><td>Close big screen / manual</td></tr>
         </table>
-        <p>On the caller screen: ${K('Space')}/${K('Enter')} next, ${K('U')} undo, ${K('A')} autopilot, ${K('B')} BANKO!, ${K('P')} big screen.</p>` } },
+        <p>On the caller screen: ${K('Space')}/${K('Enter')} next, ${K('U')} undo, ${K('A')} autopilot, ${K('B')} banko, ${K('P')} big screen.</p>` } },
     { id: 'mobile', icon: 'smartphone',
       da: { t: 'Mobil', h: `
         <p>På en telefon er Bingo Watch forenklet: fanebladene i bunden – <b>Kort, Træk, Tal, Fly, Mere</b> – åbner ét vindue ad gangen i fuld bredde. Tryk på samme fane igen for at komme tilbage til kortet. Under <b>Mere</b> finder du vejr, gaver, tjek plade, konfliktløsning, pladegenerator, indstillinger, autopilot og lyd.</p>` },

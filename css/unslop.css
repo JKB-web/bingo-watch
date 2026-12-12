@@ -666,3 +666,27 @@ body.evening-done .prize-set-btn { display: none; }
     #banko-overlay.show, #banko-overlay .banko-text span, .bk-sub, .bk-hint { animation: none; }
     .bk-rings { display: none; }
 }
+
+/* ---------- polish: prizes as plain surfaces ---------- */
+.prize-card, .card-silver, .card-gold { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-light); }
+.prize-card-header { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 13px; }
+.prize-count { background: none; padding: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.gift-box { font-size: 28px; color: var(--text-muted); }
+.prize-number-display { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.prize-number-display .reel-idle { color: var(--text-muted); }
+.prize-number-display .prize-empty { color: var(--text-muted); font-weight: 500; }
+.prize-card .reel-won .reel-final { color: var(--accent); text-shadow: none; }
+.prize-card .reel-won::before { border-color: rgba(var(--accent-rgb), 0.35); }
+.prize-card .burst i { background: var(--accent); }
+.prize-controls { border-top: 1px solid var(--hairline); gap: 6px; }
+.prize-input { width: 56px; height: 32px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; }
+.prize-action-btn { height: 32px; border: 1px solid var(--border-light); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 13px; font-weight: 600; text-transform: none; }
+.prize-action-btn:hover { background: var(--card-hover); }
+.prize-action-btn.prize-draw-btn { flex: 2; background: var(--accent); border-color: transparent; color: #fff; }
+.prize-action-btn.prize-draw-btn:hover { background: var(--accent); opacity: 0.92; }
+
+/* ---------- polish: small sentence-case fixes ---------- */
+.mm-title { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+.btn-quiet.btn-block { width: 100%; }
+[data-theme="dark"] .prize-action-btn.prize-draw-btn { background: #e9ecf1; color: #0c0d10; }
+[data-theme="dark"] .prize-action-btn.prize-draw-btn:hover { background: #ffffff; opacity: 1; }

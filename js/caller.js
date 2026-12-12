@@ -70,7 +70,7 @@ function CALLER_HTML() {
     '<section class="now"><div class="num" id="num">--</div><div class="lingo" id="lingo"></div><div class="recent" id="recent"></div></section>' +
     '<div class="bk" id="bk"></div>' +
     '<button id="next" class="next" onclick="act(\'next\')">NEXT</button>' +
-    '<div class="row"><button id="undo" onclick="act(\'undo\')"></button><button id="auto" onclick="act(\'auto\')"></button><button id="banko" class="banko" onclick="act(\'banko\')">BANKO!</button></div>' +
+    '<div class="row"><button id="undo" onclick="act(\'undo\')"></button><button id="auto" onclick="act(\'auto\')"></button><button id="banko" class="banko" onclick="act(\'banko\')">Banko</button></div>' +
     '<div class="seg" id="round"><button data-r="1" onclick="act(\'round\',1)"></button><button data-r="2" onclick="act(\'round\',2)"></button><button data-r="3" onclick="act(\'round\',3)"></button></div>' +
     '<div class="grid" id="grid"></div>' +
     '<div class="check"><input id="cid" autocomplete="off"><button id="cbtn" onclick="act(\'check\')"></button><button id="cshow" onclick="act(\'show\')"></button></div><div id="cres"></div>' +
@@ -93,7 +93,7 @@ const CALLER_CSS = `
     .recent span { min-width:34px; padding:4px 6px; border:1px solid var(--line); border-radius:7px; font-weight:600; font-variant-numeric:tabular-nums; }
     button { font-family:inherit; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:7px; font-weight:600; font-size:13px; padding:10px; cursor:pointer; }
     button:hover { filter:brightness(1.05); } button:disabled { opacity:.5; cursor:default; }
-    .next { font-size:22px; font-weight:700; letter-spacing:.06em; padding:18px; border:none; color:#fff; background:linear-gradient(180deg, var(--acc2), var(--acc)); box-shadow:0 8px 22px rgba(0,0,0,.18); }
+    .next { font-size:22px; font-weight:600; letter-spacing:0; padding:18px; border:none; color:#fff; background:linear-gradient(180deg, var(--acc2), var(--acc)); box-shadow:0 8px 22px rgba(0,0,0,.18); }
     body.dark .next { color:#fff; }
     .row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; } .row.small { grid-template-columns:1fr 1fr; }
     #auto.on { background:var(--on); color:var(--onText); border-color:transparent; }
@@ -120,13 +120,13 @@ const CALLER_CSS = `
     #cres button { margin-left:8px; padding:5px 10px; background:#30a46c; color:#fff; border-color:transparent; }`;
 const CALLER_JS = `
     const M = () => { try { return window.opener && !window.opener.closed && window.opener.callerState ? window.opener : null; } catch (e) { return null; } };
-    const T = { da: { next:'NÆSTE NUMMER', undo:'↶ Fortryd', auto:'Autopilot', round:['1 række','2 rækker','Fuld plade'], check:'Tjek', show:'Vis på storskærm', ph:'Plade-ID',
+    const T = { da: { next:'Næste nummer', undo:'↶ Fortryd', auto:'Autopilot', round:['1 række','2 rækker','Fuld plade'], check:'Tjek', show:'Vis på storskærm', ph:'Plade-ID',
                       stage:'Storskærm', of:'af 90', lost:'Forbindelsen til hovedskærmen er tabt. Tryk på "Genforbind opråber-skærm" på hovedskærmen.',
                       remove:'Fjern tallet {n} fra spillet?', nf:'Plade {id} findes ikke', okTxt:'Gyldig gevinst – {r}', noTxt:'Ikke nok – {r}', rows:['0 rækker','1 række','2 rækker','fuld plade'], nocards:'Ingen plader genereret',
                       game:'Spil', own:'Egne plader – tjek dem i hånden', approve:'Godkend', approved:'Godkendt ✓',
                       step:['Videre til 2 rækker','Videre til fuld plade','Start spil {g}'], wrong:'Pladen er fra SPIL {g} – der spilles på {c}',
                       ownBtn:'Registrér vinder', ownMix:'Registrér egen plade', ownAsk:'Vinderens navn eller pladenummer (kan være tomt):', ownLine:'Egne plader – godkend vinderen' },
-               en: { next:'NEXT NUMBER', undo:'↶ Undo', auto:'Autopilot', round:['1 row','2 rows','Full card'], check:'Check', show:'Show on big screen', ph:'Card ID',
+               en: { next:'Next number', undo:'↶ Undo', auto:'Autopilot', round:['1 row','2 rows','Full card'], check:'Check', show:'Show on big screen', ph:'Card ID',
                       stage:'Big screen', of:'of 90', lost:'Lost the connection to the main screen. Press "Reconnect caller screen" on the main screen.',
                       remove:'Remove number {n} from the game?', nf:'Card {id} not found', okTxt:'Valid win – {r}', noTxt:'Not enough – {r}', rows:['0 rows','1 row','2 rows','full card'], nocards:'No cards generated',
                       game:'Game', own:'Own cards – check them by hand', approve:'Approve', approved:'Approved ✓',

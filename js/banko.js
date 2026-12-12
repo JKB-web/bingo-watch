@@ -85,7 +85,8 @@ function setupText(short) {
     const m = playMode(), own = bT('egne plader', 'own cards');
     if (m === 'own') return short ? bT('Egne plader', 'Own cards') : bT('Egne plader', 'Own cards');
     const s = setsLabel() || bT('ingen plader', 'no cards');
-    return m === 'mix' ? `${s} + ${own}` : s;
+    // the deck chip is narrow: "SPIL 1 + egne" there, the full text in its tooltip
+    return m === 'mix' ? `${s} + ${short ? bT('egne', 'own') : own}` : s;
 }
 
 // the game a plate belongs to – kept for older callers: the set it is marked with
@@ -372,7 +373,7 @@ function renderBankoUI() {
     const gl = document.getElementById('gameNoLabel'); if (gl) gl.textContent = gameNo;
     document.body.classList.toggle('evening-done', !!evening.done);   // prizes were set in the evening's steps
     const gp = document.getElementById('gameSetupText');
-    if (gp) { gp.textContent = evening.done ? setupText(true) : bT('Gør aftenen klar', 'Set up the evening'); gp.parentElement.title = bT(`Hvordan spil ${gameNo} spilles`, `How game ${gameNo} is played`) + (bankoState.plates ? ' · ' + bT(`${bankoState.plates} af appens plader er med`, `${bankoState.plates} of the app's cards in play`) : ''); }
+    if (gp) { gp.textContent = evening.done ? setupText(true) : bT('Gør aftenen klar', 'Set up the evening'); gp.parentElement.title = bT(`Hvordan spil ${gameNo} spilles`, `How game ${gameNo} is played`) + (evening.done ? ': ' + setupText() : '') + (bankoState.plates ? ' · ' + bT(`${bankoState.plates} af appens plader er med`, `${bankoState.plates} of the app's cards in play`) : ''); }
     const wb = document.getElementById('winnersCount'); if (wb) wb.textContent = winners.length ? String(winners.length) : '';
     const bar = document.getElementById('bankoBar');
     if (bar) {
@@ -384,7 +385,7 @@ function renderBankoUI() {
         } else {
             ownRegOpen = false;
             if (drawnNumbers.length && m !== 'own') parts.push(`<button type="button" class="bb-check" onclick="openVerify()"><span class="material-icons-outlined">fact_check</span>${bT('Tjek plade', 'Check card')}</button>`);
-            if (drawnNumbers.length && m !== 'print') parts.push(`<button type="button" class="bb-own" onclick="openOwnRegister()"><span class="material-icons-outlined">how_to_reg</span>${m === 'own' ? bT('Registrér vinder', 'Register winner') : bT('Registrér egen plade', 'Register own card')}</button>`);
+            if (drawnNumbers.length && m !== 'print') parts.push(`<button type="button" class="bb-own" onclick="openOwnRegister()"><span class="material-icons-outlined">how_to_reg</span>${m === 'own' ? bT('Registrér vinder', 'Register winner') : bT('Egen plade', 'Own card')}</button>`);
             if (wonThisRound()) parts.push(nextStepBtn('bb-next'));
         }
         bar.innerHTML = parts.join('');

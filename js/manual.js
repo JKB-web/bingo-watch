@@ -14,7 +14,7 @@ const MANUAL = [
         <ol>
           <li>Vælg <b>Dansk</b> eller <b>English</b> i velkomstvinduet og tryk <b>Bekræft &amp; start</b>.</li>
           <li>Vælg hvad der spilles om øverst i <b>Flight Deck-kontrol</b>: <i>1 række</i>, <i>2 rækker</i> eller <i>Fuld plade</i>.</li>
-          <li>Tryk <b>TRÆK NUMMER</b> eller ${K('Mellemrum')}. Tallet ruller, lander og et nyt fly letter.</li>
+          <li>Tryk <b>Træk nummer</b> eller ${K('Mellemrum')}. Tallet ruller, lander og et nyt fly letter.</li>
           <li>Når nogen råber banko: tryk <b>Banko</b> i topbjælken (eller ${K('B')}). <b>Tjek plade</b> åbner med feltet klar – skriv plade-ID'et og tryk <b>Godkend gevinst</b>. Bagefter trykker du <b>Videre til …</b>.</li>
           <li>Til næste spil trykker du <b>Næste spil</b>. Skal det samme spil startes forfra, trykker du <b>Nulstil spil</b>.</li>
         </ol>
@@ -34,7 +34,7 @@ const MANUAL = [
         <ol>
           <li>Choose <b>English</b> or <b>Dansk</b> in the welcome window and press <b>Confirm &amp; launch</b>.</li>
           <li>Choose what is being played for at the top of <b>Flight Deck Control</b>: <i>1 row</i>, <i>2 rows</i> or <i>Full card</i>.</li>
-          <li>Press <b>DRAW NUMBER</b> or ${K('Space')}. The number rolls, lands and a new aircraft takes off.</li>
+          <li>Press <b>Draw number</b> or ${K('Space')}. The number rolls, lands and a new aircraft takes off.</li>
           <li>When someone calls bingo: press <b>Banko</b> in the top bar (or ${K('B')}). <b>Verify Win</b> opens with the field ready – type the card ID and press <b>Approve win</b>. Then press <b>On to …</b>.</li>
           <li>For the next game press <b>Next game</b>. To start the same game over, press <b>Reset game</b>.</li>
         </ol>
@@ -56,7 +56,7 @@ const MANUAL = [
         <ul>
           <li><b>Der spilles om</b>: 1 række, 2 rækker eller Fuld plade. Bruges af <i>Tjek plade</i> og vises på storskærmen.</li>
           <li><b>Det store tal</b> er det senest trukne. Under det står <b>Forrige</b> med de fem tal før, og et kaldenavn for tallet (fx “Den tykke dame”).</li>
-          <li><b>TRÆK NUMMER</b> / ${K('Mellemrum')} trækker et tilfældigt tal blandt dem, der er tilbage. Man kan ikke komme til at trække to på én gang, og der trækkes aldrig et tal to gange.</li>
+          <li><b>Træk nummer</b> / ${K('Mellemrum')} trækker et tilfældigt tal blandt dem, der er tilbage. Man kan ikke komme til at trække to på én gang, og der trækkes aldrig et tal to gange.</li>
           <li>${I('dvr')} åbner <b>Opråber-skærmen</b>, ${I('tv')} åbner <b>Storskærmen</b>.</li>
         </ul>
         <h4>Autopilot</h4>
@@ -97,7 +97,7 @@ const MANUAL = [
         <ul>
           <li><b>Playing for</b>: 1 row, 2 rows or Full card. Used by <i>Verify Win</i> and shown on the big screen.</li>
           <li><b>The big number</b> is the latest draw. Below it, <b>Previous</b> shows the five before, plus a nickname for the number.</li>
-          <li><b>DRAW NUMBER</b> / ${K('Space')} draws a random number from those left. You cannot draw two at once, and a number is never drawn twice.</li>
+          <li><b>Draw number</b> / ${K('Space')} draws a random number from those left. You cannot draw two at once, and a number is never drawn twice.</li>
           <li>${I('dvr')} opens the <b>caller screen</b>, ${I('tv')} opens the <b>big screen</b>.</li>
         </ul>
         <h4>Autopilot</h4>
@@ -342,8 +342,8 @@ const MANUAL = [
       da: { t: 'Opråber-skærm', h: `
         <p>Opråber-skærmen er dit eget kontrolpanel, mens hovedskærmen med OCC-kortet vises for salen. Åbn den med ${I('dvr')} i topbjælken, i Flight Deck eller med ${K('O')}, og flyt vinduet over på din egen skærm.</p>
         <ul>
-          <li><b>NÆSTE NUMMER</b> (${K('Mellemrum')} / ${K('Enter')}), det aktuelle tal, de seneste fem og hvor mange der er trukket.</li>
-          <li>Fortryd (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')} – sætter feltet Tjek plade klar) og runde.</li>
+          <li><b>Næste nummer</b> (${K('Mellemrum')} / ${K('Enter')}), det aktuelle tal, de seneste fem og hvor mange der er trukket.</li>
+          <li>Fortryd (${K('U')}), Autopilot (${K('A')}), Banko (${K('B')} – sætter feltet Tjek plade klar) og runde.</li>
           <li>Øverst: <b>spil og runde</b>. Tjek en plade i feltet <b>Tjek plade</b> og godkend den der; bagefter kommer knappen til næste runde eller næste spil (det næste spil starter på de næste plader). Ved egne plader er der en knap til at registrere vinderen.</li>
           <li><b>Talgitter</b>: klik på et tal for at markere det (til fysiske kugler) – klik igen for at fjerne det.</li>
           <li><b>Tjek plade</b> direkte i vinduet, og <b>Vis på storskærm</b> for at vise tjekket for salen.</li>
@@ -353,8 +353,8 @@ const MANUAL = [
       en: { t: 'Caller screen', h: `
         <p>The caller screen is your own control panel while the main screen with the OCC map is shown to the room. Open it with ${I('dvr')} in the top bar, in the Flight Deck or with ${K('O')}, and move the window to your own monitor.</p>
         <ul>
-          <li><b>NEXT NUMBER</b> (${K('Space')} / ${K('Enter')}), the current number, the last five and how many are drawn.</li>
-          <li>Undo (${K('U')}), Autopilot (${K('A')}), BANKO! (${K('B')} – gets the check field ready) and the round.</li>
+          <li><b>Next number</b> (${K('Space')} / ${K('Enter')}), the current number, the last five and how many are drawn.</li>
+          <li>Undo (${K('U')}), Autopilot (${K('A')}), Banko (${K('B')} – gets the check field ready) and the round.</li>
           <li>At the top: <b>game and round</b>. Check a card in the <b>Verify</b> field and approve it there; then the button to the next round or the next game appears (the next game starts on the next cards). With own cards there is a button to register the winner.</li>
           <li><b>Number grid</b>: click a number to mark it (for physical balls) – click again to remove it.</li>
           <li><b>Verify a card</b> right in the window, and <b>Show on big screen</b> to show the check to the room.</li>
@@ -423,7 +423,7 @@ const MANUAL = [
           <tr><td>${K('L')}</td><td>Nulstil vindueslayout</td></tr>
           <tr><td>${K('Esc')}</td><td>Luk storskærm / manual</td></tr>
         </table>
-        <p>På opråber-skærmen: ${K('Mellemrum')}/${K('Enter')} næste, ${K('U')} fortryd, ${K('A')} autopilot, ${K('B')} BANKO!, ${K('P')} storskærm.</p>` },
+        <p>På opråber-skærmen: ${K('Mellemrum')}/${K('Enter')} næste, ${K('U')} fortryd, ${K('A')} autopilot, ${K('B')} banko, ${K('P')} storskærm.</p>` },
       en: { t: 'Keyboard shortcuts', h: `
         <table class="keys">
           <tr><td>${K('Space')}</td><td>Draw next number</td></tr>
@@ -438,7 +438,7 @@ const MANUAL = [
           <tr><td>${K('L')}</td><td>Reset window layout</td></tr>
           <tr><td>${K('Esc')}</td><td>Close big screen / manual</td></tr>
         </table>
-        <p>On the caller screen: ${K('Space')}/${K('Enter')} next, ${K('U')} undo, ${K('A')} autopilot, ${K('B')} BANKO!, ${K('P')} big screen.</p>` } },
+        <p>On the caller screen: ${K('Space')}/${K('Enter')} next, ${K('U')} undo, ${K('A')} autopilot, ${K('B')} banko, ${K('P')} big screen.</p>` } },
     { id: 'mobile', icon: 'smartphone',
       da: { t: 'Mobil', h: `
         <p>På en telefon er Bingo Watch forenklet: fanebladene i bunden – <b>Kort, Træk, Tal, Fly, Mere</b> – åbner ét vindue ad gangen i fuld bredde. Tryk på samme fane igen for at komme tilbage til kortet. Under <b>Mere</b> finder du vejr, gaver, tjek plade, konfliktløsning, pladegenerator, indstillinger, autopilot og lyd.</p>` },

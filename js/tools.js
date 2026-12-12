@@ -191,7 +191,7 @@ function printCards(cards, meta) {
     html += `</body></html>`;
     const w = window.open('', '', 'width=800,height=600');
     if (!w) {
-        showToast(da ? 'Pop op-vindue blokeret! Tillad pop op-vinduer.' : 'Popup blocked! Please allow popups.');
+        showToast(da ? 'Pop op-vinduet blev blokeret. Tillad pop op-vinduer for siden.' : 'The popup was blocked. Allow popups for this page.');
     } else {
         w.document.write(html);
         w.document.close();
@@ -232,12 +232,12 @@ function updateVerifyEmptyState() {
     const ex = (typeof gamePlates === 'function' && gamePlates()[0]) || ids[0], mix = typeof playMode === 'function' && playMode() === 'mix';
     if (txt) txt.innerText = ids.length === 0
         ? (da ? 'Ingen plader fra appen. Skriv tallene fra en egen plade (fx 4 17 23 58 81), eller lav plader i Pladegenerator.' : 'No cards from the app. Type the numbers of an own card (e.g. 4 17 23 58 81), or make cards in the card generator.')
-        : (da ? `Skriv plade-ID'et, fx ${ex} – eller ${ex.replace(/-/g, '.')} eller ${ex.replace(/-/g, ' ')}.${mix ? ' Egne plader: skriv tallene (fx 4 17 23 58 81).' : ''}`
-              : `Type the card ID, e.g. ${ex} – or ${ex.replace(/-/g, '.')} or ${ex.replace(/-/g, ' ')}.${mix ? ' Own cards: type the numbers (e.g. 4 17 23 58 81).' : ''}`);
+        : (da ? `Skriv plade-ID'et, fx ${ex}. Punktum eller mellemrum virker også.${mix ? ' Egen plade: skriv tallene.' : ''}`
+              : `Type the card ID, e.g. ${ex}. Dots or spaces work too.${mix ? ' Own card: type the numbers.' : ''}`);
     // the field's hint follows the way of playing: plate IDs, an own plate's numbers, or both
     const inp = document.getElementById('verify-id'), m = typeof playMode === 'function' ? playMode() : 'print';
     if (inp) inp.placeholder = ids.length && m !== 'own'
-        ? (m === 'mix' ? (da ? `Plade-ID (fx ${ex}) eller tal` : `Card ID (e.g. ${ex}) or numbers`) : (da ? `Plade-ID, fx ${ex}` : `Card ID, e.g. ${ex}`))
+        ? (m === 'mix' ? (da ? 'Plade-ID eller tal' : 'Card ID or numbers') : (da ? `Plade-ID, fx ${ex}` : `Card ID, e.g. ${ex}`))
         : (da ? 'Tallene fra pladen, fx 4 17 23' : 'The numbers on the card, e.g. 4 17 23');
     renderVerifyActions(null);
     renderGenLock();
