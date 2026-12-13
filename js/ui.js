@@ -255,36 +255,33 @@ const windows = document.querySelectorAll('.window');
 let activeWindow = null;
 let isResizing = false;
 let startX, startY, startW, startH, startL, startT;
+let dragPointer = null;                   // the one pointer (mouse, pen or finger) moving a window
 
+// Pointer events, so a finger on a touchscreen computer moves and resizes windows like the mouse does
+function startWindowGesture(e, win, resizing) {
+    if (e.button > 0 || (dragPointer !== null && activeWindow)) return;   // main button only, one gesture at a time
+    if (isMobileUI()) return;             // phones show the windows as fixed sheets: nothing to move
+    activeWindow = win; isResizing = resizing; dragPointer = e.pointerId;
+    windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500;
+    startX = e.clientX; startY = e.clientY;
+    if (resizing) { startW = win.offsetWidth; startH = win.offsetHeight; }
+    else { startL = win.offsetLeft; startT = win.offsetTop; }
+    document.addEventListener('pointermove', onMove); document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp);
+}
 windows.forEach(win => {
     const header = win.querySelector('.window-header');
-    header.addEventListener('mousedown', (e) => {
-        if(e.target.classList.contains('close-btn')) return;
-        activeWindow = win; 
-        isResizing = false;
-        windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500;
-        startX = e.clientX; startY = e.clientY;
-        startL = win.offsetLeft; startT = win.offsetTop;
-        document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+    header.addEventListener('pointerdown', (e) => {
+        if (e.target.classList.contains('close-btn')) return;
+        startWindowGesture(e, win, false);
     });
-    win.addEventListener('mousedown', () => { windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500; });
+    win.addEventListener('pointerdown', () => { windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500; });
 
     const resizer = win.querySelector('.window-resizer');
-    if(resizer) {
-        resizer.addEventListener('mousedown', (e) => {
-            e.stopPropagation();
-            activeWindow = win;
-            isResizing = true;
-            windows.forEach(w => w.style.zIndex = 100); win.style.zIndex = 500;
-            startX = e.clientX; startY = e.clientY;
-            startW = win.offsetWidth; startH = win.offsetHeight;
-            document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
-        });
-    }
+    if (resizer) resizer.addEventListener('pointerdown', (e) => { e.stopPropagation(); startWindowGesture(e, win, true); });
 });
 
 function onMove(e) {
-    if(!activeWindow) return;
+    if (!activeWindow || e.pointerId !== dragPointer) return;
     e.preventDefault();
     if(isResizing) {
         let newW = startW + (e.clientX - startX);
@@ -303,11 +300,15 @@ function onMove(e) {
         activeWindow.style.right = 'auto';
     }
 }
-function onUp() {
-    activeWindow = null;
-    document.removeEventListener('mousemove', onMove);
-    document.removeEventListener('mouseup', onUp);
+function onUp(e) {
+    if (e && e.pointerId !== dragPointer) return;
+    activeWindow = null; dragPointer = null;
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    document.removeEventListener('pointercancel', onUp);
 }
+// Remember whether the last press was a finger: a tap leaves :hover behind, so hover tooltips are hidden then
+document.addEventListener('pointerdown', (e) => document.documentElement.classList.toggle('touch-input', e.pointerType === 'touch'), { capture: true, passive: true });
 
 function toggleDock() {
     document.body.classList.toggle('sidebar-is-open');

@@ -178,11 +178,14 @@ function requestAssistance(num, type) {
     const p = activePlaneMarkers[num]; if (!p) return;
     const t = ASSIST_TYPES.find(a => a.k === type);
     if (!t) {
+        if (p.assist) { const o = ASSIST_TYPES.find(a => a.k === p.assist.type); if (o) logFlightEvent(p, { kind: 'assist', level: 'info', title: [`Assistance annulleret: ${o.da}`, `Assistance cancelled: ${o.en}`] }); }
         delete p.assist;
         showToast(apL(`Assistance til ${p.flightNo} annulleret`, `Assistance for ${p.flightNo} cancelled`));
     } else {
         p.assist = { type, at: p.destAirport.code };
         const c = apContacts[p.destAirport.code] || {}, phone = c[type] || c.ops;
+        logFlightEvent(p, { kind: 'assist', level: 'info', title: [`Assistance bestilt: ${t.da}`, `Assistance requested: ${t.en}`],
+            detail: [`Står klar i ${p.destAirport.code} ved landing${phone ? ' · ☎ ' + phone : ''}.`, `Standing by at ${p.destAirport.code} on arrival${phone ? ' · ☎ ' + phone : ''}.`] });
         showToast(apL(`${p.destAirport.code}: ${t.da} bestilt til ${p.flightNo} ved landing`, `${p.destAirport.code}: ${t.en} requested for ${p.flightNo} on arrival`) + (phone ? ` · ☎ ${phone}` : ''));
     }
     if (p.el) p.el.classList.toggle('has-assist', !!p.assist);
@@ -194,6 +197,7 @@ function requestAssistance(num, type) {
 function assistOnLanding(p) {
     if (!p.assist) return;
     const t = ASSIST_TYPES.find(a => a.k === p.assist.type);
+    logFlightEvent(p, { kind: 'assist', level: 'ok', title: [`${t.da} står klar i ${p.destAirport.code}`, `${t.en} standing by at ${p.destAirport.code}`] });
     showToast(apL(`${p.flightNo} er landet i ${p.destAirport.code} – ${t.da.toLowerCase()} står klar`, `${p.flightNo} landed at ${p.destAirport.code} – ${t.en.toLowerCase()} standing by`));
     if (apCard.code === p.destAirport.code) refreshAirportCard();
 }

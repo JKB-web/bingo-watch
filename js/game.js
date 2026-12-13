@@ -11,7 +11,7 @@ let currentRound = 1, gameRestoring = false, gameLoaded = false;
 // the drawn numbers with their aircraft, as stored: also used to park a game while another one is played
 function gameSnapshot() {
     const flights = {};
-    drawnNumbers.forEach(n => { const p = activePlaneMarkers[n]; if (p) flights[n] = { dep: p.depAirport.code, dest: p.divert ? p.divert.from : p.destAirport.code, diverts: p.diverts || undefined, seed: p.routeSeed, stdMs: p.stdMs, reg: p.reg, squawk: p.squawk, flown: p.flownDistNm, gadssLog: p.gadssLog || undefined }; });
+    drawnNumbers.forEach(n => { const p = activePlaneMarkers[n]; if (p) flights[n] = { dep: p.depAirport.code, dest: p.divert ? p.divert.from : p.destAirport.code, diverts: p.diverts || undefined, seed: p.routeSeed, stdMs: p.stdMs, reg: p.reg, squawk: p.squawk, flown: p.flownDistNm, gadssLog: p.gadssLog || undefined, events: p.events && p.events.length ? p.events : undefined }; });
     return { t: Date.now(), drawn: drawnNumbers.slice(), startMs: startTime ? startTime.getTime() : null, round: currentRound, flights };
 }
 function saveGame() {
@@ -36,6 +36,7 @@ function loadDraws(st) {
         if (saved && Array.isArray(saved.diverts)) saved.diverts.forEach(d => applyDivert(f, d.to, d.atNm, d.seed));   // same diversions again
         if (saved && typeof saved.flown === 'number') f.flownDistNm = Math.min(f.totalDistNm, saved.flown + elapsedS * (f.nmps || CONSTANT_NM_PER_SECOND));
         if (saved && Array.isArray(saved.gadssLog)) f.gadssLog = saved.gadssLog;
+        if (saved && Array.isArray(saved.events)) f.events = saved.events;
         addRadarPlane(f);
         updateLog(f);
         if (f.divert) refreshDivertedRow(f);

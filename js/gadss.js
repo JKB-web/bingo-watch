@@ -22,17 +22,20 @@ function startGadss(p) {
     const now = Date.now(), resolvesEarly = Math.random() < 0.75;
     p.gadss = { level: 'caution', levelAt: now, ack: false, escalateAt: resolvesEarly ? Infinity : now + rndIn(15000, 22000), resolveAt: resolvesEarly ? now + rndIn(8000, 14000) : Infinity,
         simFrom: gadssSimNow(p) - 10 * 60000 };          // the last position report was 10 (sim) minutes ago
+    feGadssStart(p);                                      // the flight's event log (js/flight-events.js)
     applyGadssClass(p); renderGadssBar();                 // quiet: no sound and no pop-up for a caution
 }
 function escalateGadss(p) {
     const now = Date.now();
     Object.assign(p.gadss, { level: 'warning', levelAt: now, ack: false, escalateAt: Infinity, resolveAt: now + rndIn(15000, 25000), simWarn: gadssSimNow(p) });
+    feGadssWarning(p);
     playSound('gadss-warning');                           // one soft two-tone chime, no pop-up
     applyGadssClass(p); renderGadssBar();
 }
 function endGadss(p, silent) {
     // keep the episode, so the vertical profile still shows where the aircraft was without reports
     const g = p.gadss;
+    if (g) feGadssEnd(p, p.landed ? 'landed' : !gadss.enabled ? 'off' : 'resumed');
     if (g && g.simFrom != null) (p.gadssLog = p.gadssLog || []).push({ from: g.simFrom, warn: g.simWarn || null, to: gadssSimNow(p) });
     p.gadss = null; gadss.lastEnd = Date.now(); applyGadssClass(p); renderGadssBar();
     // resolved silently: the alert simply disappears
@@ -40,7 +43,7 @@ function endGadss(p, silent) {
 }
 function ackGadss(num) {
     const p = activePlaneMarkers[num]; if (!p || !p.gadss) return;
-    p.gadss.ack = true; applyGadssClass(p); renderGadssBar();
+    p.gadss.ack = true; feGadssAck(p); applyGadssClass(p); renderGadssBar();
     if (focusedFlightNum === num) updateFlightFocus();
 }
 function applyGadssClass(p) {
@@ -62,7 +65,7 @@ function renderGadssBar() {
     if (bar.dataset.sig === sig) return;
     bar.dataset.sig = sig;
     bar.innerHTML = list.map(p => `<div class="gb-chip ${p.gadss.level}${p.gadss.ack ? ' ack' : ''}">
-        <button type="button" class="gb-main" onclick="focusFlightInLog(${p.num})"><span class="gb-dot"></span><b>${p.flightNo}</b><span>${gadssText(p)}</span></button>
+        <button type="button" class="gb-main" onclick="focusFlightInLog(${p.num}); setTimeout(revealFlightEvents, 380)"><span class="gb-dot"></span><b>${p.flightNo}</b><span>${gadssText(p)}</span></button>
         ${p.gadss.ack ? '' : `<button type="button" class="gb-ack" onclick="ackGadss(${p.num})" title="${currentLang === 'da' ? 'Kvittér' : 'Acknowledge'}">✓</button>`}</div>`).join('');
     bar.classList.toggle('show', list.length > 0);
 }

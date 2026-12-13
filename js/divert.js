@@ -186,6 +186,8 @@ function sendAcarsDivert(num) {
     playSound('click');
     const alt0 = AIRPORT_DB.find(x => x.code === a.code);
     acarsAdd(num, true, `DIVERT ${a.code}${alt0 ? ' – ' + alt0.name.toUpperCase() : ''}`);
+    logFlightEvent(p, { kind: 'divert', level: 'info', title: [`Omdirigering til ${a.code} sendt (ACARS)`, `Diversion to ${a.code} sent (ACARS)`],
+        detail: alt0 ? [alt0.name, alt0.name] : null });
     setTimeout(() => {                                   // the crew answers after a moment
         const q = activePlaneMarkers[num]; delete acars[num];
         if (!q || q.landed) { if (q) renderAcars(q); return; }
@@ -193,6 +195,9 @@ function sendAcarsDivert(num) {
         const ok = applyDivert(q, a.code, q.flownDistNm, Math.floor(Math.random() * 2 ** 31));
         if (!ok) { renderAcars(q); return; }
         playSound('chime');
+        logFlightEvent(q, { kind: 'divert', level: 'caution', title: [`Omdirigeret til ${a.code} (fra ${from})`, `Diverted to ${a.code} (from ${from})`],
+            detail: [`Besætningen svarede WILCO. Ny ETA ${acarsUtc(Date.now() + Math.max(0, q.route.total - q.flownDistNm) / q.spd * 3600000)}Z.`,
+                     `The crew answered WILCO. New ETA ${acarsUtc(Date.now() + Math.max(0, q.route.total - q.flownDistNm) / q.spd * 3600000)}Z.`] });
         if (typeof faReroute === 'function' && isFlyingAlong() && flyAlong.num === num) faReroute();   // the fly-along turns with it
         acarsAdd(num, false, `WILCO DIVERTING ${a.code} ETA ${acarsUtc(Date.now() + Math.max(0, q.route.total - q.flownDistNm) / q.spd * 3600000)}Z`, true);
         showToast(currentLang === 'da' ? `ACARS fra ${q.flightNo}: WILCO – omdirigerer til ${a.code} (fra ${from})` : `ACARS from ${q.flightNo}: WILCO – diverting to ${a.code} (from ${from})`);

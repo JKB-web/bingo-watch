@@ -4,7 +4,8 @@
 // A short intro animation made of the game's own parts: the map comes up with its dashed range rings, flights
 // cross it with their callsign tags, a glass card grows in, the big number rolls and lands – and that number
 // takes off as a new flight. It follows the light or dark theme.
-// It plays the very first time the app is opened. When an evening starts, the game's parts animate in instead (revealGame).
+// It plays when "Start" on the welcome card is pressed; the evening's steps open when it is over (or skipped).
+// When an evening starts, the game's parts animate in instead (revealGame).
 // It never blocks anything: it takes no clicks, and any click or key fades it out at once.
 // Off for "reduce motion", and it can be turned off under Settings → Appearance.
 
@@ -35,7 +36,8 @@ function introPlaneEl(code, cat) {
     return w;
 }
 
-function playIntro() {
+// onDone: called once when the intro has gone (played to the end, skipped, or removed)
+function playIntro(onDone) {
     if (!introOn || prefersReducedMotion()) return false;
     stopIntro(true);
     const da = currentLang === 'da';
@@ -75,7 +77,7 @@ function playIntro() {
     let shown = -1;
 
     const t0 = performance.now();
-    const run = { el, raf: 0, timer: 0 };
+    const run = { el, raf: 0, timer: 0, onDone };
     introRun = run;
     const frame = () => {
         if (!run.el.isConnected) return;
@@ -110,6 +112,8 @@ function stopIntro(instant) {
     window.removeEventListener('pointerdown', introSkip, true);
     window.removeEventListener('keydown', introSkip, true);
     clearTimeout(run.timer);
+    // after the click or key that skipped it has been handled, so that key does not land in what opens next
+    if (run.onDone) setTimeout(run.onDone, 120);
     const gone = () => { cancelAnimationFrame(run.raf); run.el.remove(); };
     if (instant) return gone();
     run.el.classList.add('out');                              // it keeps drawing while it fades
@@ -162,14 +166,6 @@ function moveIntroFlight(ctx, f, W, H, t, accent) {
     f.tag.textContent = `${f.cs} ${f.code} FL${String(fl).padStart(3, '0')}`;
 }
 
-// the very first visit: play it once over the welcome card
-(function introFirstVisit() {
-    let seen = false;
-    try { seen = !!localStorage.getItem('bingoIntroSeen'); localStorage.setItem('bingoIntroSeen', '1'); } catch (e) { seen = true; }
-    if (seen) return;
-    const go = () => playIntro();
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
-})();
 document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.intro-toggle').forEach(i => { i.checked = introOn; }));
 
 // When an evening starts the game's parts come in one after the other: the top bar, the side bar, the windows
@@ -186,9 +182,10 @@ function revealGame() {
     add(wins, 'translateY(14px) scale(0.98)');
     add([...document.querySelectorAll('.ops-right-toolbar, #hud-stats, .coord-pill')], 'translateY(10px)');
     add([...document.querySelectorAll('.fab-btn')], 'scale(0.7)');
+    const soft = !isLite();                   // blur is costly on weaker computers
     parts.forEach((p, i) => {
         const base = getComputedStyle(p.el).transform, to = base && base !== 'none' ? base : 'none';   // keep e.g. a centring translate
-        p.el.animate([{ opacity: 0, transform: (to === 'none' ? '' : to + ' ') + p.from, filter: 'blur(6px)' }, { opacity: 1, transform: to, filter: 'blur(0px)' }],
+        p.el.animate([{ opacity: 0, transform: (to === 'none' ? '' : to + ' ') + p.from, ...(soft ? { filter: 'blur(6px)' } : {}) }, { opacity: 1, transform: to, ...(soft ? { filter: 'blur(0px)' } : {}) }],
             { duration: 460, delay: 80 + i * 55, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' });
     });
     return parts.length;

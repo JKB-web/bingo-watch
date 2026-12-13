@@ -39,11 +39,25 @@ async function open(browser, opts, seen) {
   await pg.addStyleTag({ content: '.news-thumb { display: none !important; } #toast { display: none !important; }' });
   return { ctx, pg };
 }
-const start = async pg => { await pg.click('.start-btn'); await sleep(700); await pg.evaluate(() => typeof closeEvening === 'function' && closeEvening()); };   // the evening's steps are not part of the pictures
+const start = async pg => { await pg.click('.start-btn'); await pg.evaluate(() => typeof stopIntro === 'function' && stopIntro(true)); await sleep(700); await pg.evaluate(() => typeof closeEvening === 'function' && closeEvening()); };   // the evening's steps are not part of the pictures
 const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(); }, n);
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-13.1': async (b) => {
+    // the flight panel with the flight's events: a whole GADSS episode with the last known position, and assistance
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg);
+    await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+      [5, 17, 33, 48, 62, 71].forEach(n => finalize(n)); await w(800);
+      const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route).sort((a, b) => b.route.total - a.route.total)[0];
+      p.flownDistNm = p.route.total * 0.35; await w(300);
+      gadss.enabled = true; startGadss(p); p.flownDistNm += 40; escalateGadss(p); p.flownDistNm += 25; ackGadss(p.num); p.flownDistNm += 30; endGadss(p); gadss.enabled = false;
+      p.flownDistNm += 20; requestAssistance(p.num, ASSIST_TYPES[0].k);
+      selectFlightFromLog(p.num); await w(1500); revealFlightEvents(); });
+    await sleep(1500);
+    const png = await pg.screenshot({ clip: { x: 840, y: 150, width: 600, height: 520 } }); await ctx.close(); return png;
+  },
   '2026-12-11.1': async (b) => {
     // the celebration just after a win is approved: the word, what was won and the confetti
     const { ctx, pg } = await open(b, DESK);

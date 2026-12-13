@@ -864,9 +864,9 @@ function flowSpawn(p, w, h) {
     p.age = 0;
 }
 function flowReset() {
-    const c = flowCanvas(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const c = flowCanvas(), dpr = isLite() ? 1 : Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr);
-    const n = Math.round(Math.min(2200, c.clientWidth * c.clientHeight / 380) * (prefersReducedMotion() ? 0.3 : 1));
+    const n = Math.round(Math.min(2200, c.clientWidth * c.clientHeight / 380) * (prefersReducedMotion() || isLite() ? 0.3 : 1));
     flow.parts = Array.from({ length: n }, () => { const p = { x: 0, y: 0, age: 0 }; flowSpawn(p, c.clientWidth, c.clientHeight); p.age = Math.random() * 80; return p; });
     const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
 }

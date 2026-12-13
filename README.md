@@ -29,10 +29,12 @@ js/                 almindelige scripts, indlæst i denne rækkefølge fra index
   layout.js           startlayout, mobil-faneblade
   tools.js            animationer, konfliktløsning, sprog, gaver, plader og Tjek plade
   metar.js            vejrsøgning og METAR
-  ui.js               vinduer, sidemenu, taster, lyde, talgitter, konfetti
+  intro.js            intro-animationen efter Start spillet, og spillet der glider frem når aftenen starter
+  ui.js               vinduer (flyt og størrelse med mus, pen eller finger), sidemenu, taster, lyde, talgitter, konfetti
   flights.js          flytyper, flydata, flypanel, højdeprofil, animation, træk/fortryd
   airport-card.js     lufthavnskortet: trafik, assistance ved landing, egne kontakter
   flyalong.js         "Flyv med flyet": flysimulator-visning (5 kameraer, eget ur, sol, trafik, lyd, instrumenter)
+  flight-events.js    hændelser pr. fly (GADSS med detaljer, omdirigering, assistance, afgang, landing) i flypanelet
   taxi-out.js         nye fly taxier fra en standplads ud til banen (kort og Flyv med flyet; OpenStreetMap eller simuleret)
   flyalong-3d.js      3D-flymodeller med bemaling, hjul og flaps, skyer, sol, stjerner og lys (WebGL)
   fa-gltf.js          laver 3D-flyet om til glTF (til den kommende Cesium-udgave af Flyv med flyet)
@@ -47,6 +49,7 @@ js/                 almindelige scripts, indlæst i denne rækkefølge fra index
   manual.js           manualen (dansk + engelsk)
   mobile.js           mobilens "Mere"-liste
   gadss.js            simulerede GADSS-advarsler
+  lite.js             Let tilstand til svagere computere (fast glas, 30 fps-fly, kort i 1x) og den automatiske måling
   startup.js          blød scroll og velkomstvindue
 lab/cesium.html         testside: Flyv med flyet i CesiumJS (terræn, luftfoto, 3D-bygninger) – til test på telefon, ikke en del af spillet endnu
 tools/build-single.js   samler alt til dist/bingo-watch.html
@@ -56,7 +59,8 @@ tools/airspace-sources.json  hvilken EASA-advarsel der dækker hvilket luftrum (
 tools/runways-build.js  bygger js/runways-data.js fra OurAirports (offentlige data); kør igen når der kommer nye lufthavne
 .github/workflows/airspace.yml  tjekker EASA hver dag og laver en pull request ved ændringer
 img/news/               billeder til nyhederne
-tests/run.js            134 automatiske tests i en rigtig browser
+tests/run.js            217 automatiske tests i en rigtig browser
+tests/perf.js           måler billeder pr. sekund, normal mod Let tilstand, på en neddroslet CPU (npm run perf)
 tests/net.js            styrer netværket i testene (gemte svar / live / offline)
 tests/record.js         henter rigtige svar fra vejrtjenesterne og gemmer dem
 tests/fixtures/         de gemte svar (network.json)
@@ -103,7 +107,7 @@ Luftrumsgrænserne (FIR) kommer fra [VATSIM vatspy-data-project](https://github.
 ```bash
 npm install
 npx playwright install chromium   # første gang
-npm test                          # kører de 202 tests mod index.html – uden internet
+npm test                          # kører de 217 tests mod index.html – uden internet
 npm run build                     # laver dist/bingo-watch.html
 npm run test:single               # bygger og tester den samlede fil
 npm run record                    # henter manglende svar fra vejrtjenesterne (sjældent)

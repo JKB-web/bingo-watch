@@ -436,6 +436,7 @@ function openFlightFocus(num) {
                     ${item('Lat', '–', 'lat')}${item('Lon', '–', 'lon')}
                 </div>
             </div>
+            ${flightEventsHtml(p)}
         </div>
         ${p.landed ? '' : `<button type="button" class="ff-btn ff-flyalong" onclick="event.stopPropagation(); startFlyAlong(${p.num})"><span class="material-icons-outlined">flight_takeoff</span>${L('Flyv med flyet', 'Fly along')}</button>`}
         <div class="ff-actions">
@@ -581,6 +582,7 @@ function updateFlightFocus() {
                 (p.gadss.ack ? `<em>${L('Kvitteret', 'Acknowledged')}</em>` : `<button type="button" onclick="event.stopPropagation(); ackGadss(${p.num})">${L('Kvittér', 'Acknowledge')}</button>`);
         } else { gb.dataset.sig = ''; gb.className = 'ff-gadss'; gb.innerHTML = ''; }
     }
+    renderFlightEvents(p);
 }
 
 // Vertical profile chart (single series: altitude over time). Planned = dashed, flown = solid, "now" = vertical line.
@@ -634,7 +636,7 @@ function renderProfileChart(p) {
     const svg = host.querySelector('svg'), tip = host.querySelector('.pf-tip');
     const cross = svg.querySelector('.pf-cross'), cdot = svg.querySelector('.pf-cross-dot');
     const hit = svg.querySelector('.pf-hit');
-    hit.addEventListener('mousemove', e => {
+    const scrub = e => {
         const r = svg.getBoundingClientRect(), mx = e.clientX - r.left;
         const f = Math.min(1, Math.max(0, (mx - m.l) / (W - m.l - m.r)));
         const t = t0 + f * (t1 - t0), alt = altAtNm(p, f * pr.D);
@@ -645,8 +647,10 @@ function renderProfileChart(p) {
         const tw = tip.offsetWidth;
         tip.style.left = Math.min(W - tw - 4, Math.max(4, mx + 12)) + 'px';
         tip.style.top = Math.max(4, y(alt / 100) - 46) + 'px';
-    });
-    hit.addEventListener('mouseleave', () => { cross.style.display = 'none'; cdot.style.display = 'none'; tip.style.display = 'none'; });
+    };
+    hit.addEventListener('pointermove', scrub);
+    hit.addEventListener('pointerdown', scrub);   // a tap shows the point at once
+    hit.addEventListener('pointerleave', () => { cross.style.display = 'none'; cdot.style.display = 'none'; tip.style.display = 'none'; });
 }
 function updateProfileProgress(p, st) {
     const host = document.getElementById('flight-profile-chart');
@@ -753,6 +757,8 @@ function clickFromPlanePress(ev) {
 }
 
 function animateActivePlanes(now) {
+    // light mode: move the aircraft 30 times a second (the fly-along keeps its full frame rate)
+    if (liteOn && now - lastAnimTime < LITE_FRAME_MS - 2 && !(typeof isFlyingAlong === 'function' && isFlyingAlong())) { requestAnimationFrame(animateActivePlanes); return; }
     const dtSec = Math.min(0.1, Math.max(0.001, (now - lastAnimTime) / 1000));
     lastAnimTime = now;
 
@@ -810,7 +816,7 @@ function animateActivePlanes(now) {
     }
 
     // Opdater selve GeoJSON-rutelinjen og det åbne telemetri-kort ~8 gange i sekundet (eller straks ved landing)
-    if ((anyMoved && (now - lastRouteGeoJsonSync > (focusedFlightNum !== null ? 100 : 250))) || anyLandedThisFrame) {
+    if ((anyMoved && (now - lastRouteGeoJsonSync > (focusedFlightNum !== null ? (liteOn ? 250 : 100) : (liteOn ? LITE_ROUTE_MS : 250)))) || anyLandedThisFrame) {
         lastRouteGeoJsonSync = now;
         try { updateFlightRoutesLayer(anyLandedThisFrame); } catch (e) { /* never let a map hiccup stop the animation loop */ }
         planes.forEach(p => {

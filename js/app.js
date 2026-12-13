@@ -46,7 +46,8 @@ function initRealMapAndWeather() {
         style: buildOccMapStyle('default'),
         center: [currentLon, currentLat],
         zoom: defaultMapZoom(),
-        attributionControl: false
+        attributionControl: false,
+        ...(isLite() ? { pixelRatio: 1 } : {})   // light mode: a quarter of the pixels on a high-DPI screen
     });
 
     map.on('mousemove', (e) => {

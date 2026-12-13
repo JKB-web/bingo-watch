@@ -256,6 +256,7 @@ const MANUAL = [
           <li><b>Advarselsbjælken</b> øverst på kortet viser alle aktive advarsler. Klik på en for at vælge flyet, eller tryk ✓ for at kvittere.</li>
           <li>I <b>flypanelet</b> står advarslen øverst med en <b>Kvittér</b>-knap. Kvitterede advarsler pulserer roligere.</li>
           <li>Når flyet melder sig igen, forsvinder advarslen stille.</li>
+          <li><b>Hændelser</b> i flypanelet viser alt, hvad der er sket med flyet, nyeste øverst og med flyets sim-tid: hvornår advarslen blev gul (med sidst kendte position og højde), hvornår den blev rød, hvornår du kvitterede, og hvornår rapporterne kom igen – og hvor længe de manglede i alt. Omdirigeringer, bestilt assistance, afgang og landing står der også. Klikker du på en advarsel i bjælken, åbner flyet med hændelserne i syne. Historikken gemmes med spillet.</li>
         </ul>
         <p>Slå simuleringen fra under Indstillinger → Generelt (eller Mere på mobil). 1 minut i simuleringen svarer til ca. 3 sekunder.</p>` },
       en: { t: 'GADSS warnings', h: `
@@ -267,6 +268,7 @@ const MANUAL = [
           <li>The <b>alert bar</b> at the top of the map lists every active alert. Click one to select the aircraft, or press ✓ to acknowledge.</li>
           <li>In the <b>flight panel</b> the alert is shown at the top with an <b>Acknowledge</b> button. Acknowledged alerts pulse more calmly.</li>
           <li>When the aircraft reports again, the alert quietly disappears.</li>
+          <li><b>Events</b> in the flight panel show everything that happened to the aircraft, newest first and in the flight's sim time: when the alert turned yellow (with the last known position and altitude), when it turned red, when you acknowledged it and when the reports came back – and how long they were missing in total. Diversions, requested assistance, take-off and landing are listed too. Clicking an alert in the bar opens the aircraft with its events in view. The history is saved with the game.</li>
         </ul>
         <p>Turn the simulation off under Settings → General (or More on mobile). One simulated minute is about 3 seconds.</p>` } },
     { id: 'weather', icon: 'cloud',
@@ -396,7 +398,7 @@ const MANUAL = [
         <ul>
           <li><b>Generelt</b>: GADSS-simulering, sprog, manuel tilstand, autopilot-interval og <b>Nulstil vindueslayout</b> (${K('L')}).</li>
           <li><b>Lyd</b>: lydstyrke og til/fra for kliklyd, ding-dong og fanfare. ${I('volume_up')} / ${K('M')} slår al lyd fra.</li>
-          <li><b>Udseende</b>: intro-animation (til/fra), sæson, bannertekst, tema (lys, nat, matrix), primær- og accentfarve.</li>
+          <li><b>Udseende</b>: intro-animation (til/fra), let tilstand (til svagere computere), sæson, bannertekst, tema (lys, nat, matrix), primær- og accentfarve.</li>
           <li><b>Genveje</b>: oversigt over tasterne.</li>
         </ul>
         <p>${I('dark_mode')} i topbjælken skifter hurtigt mellem lyst og mørkt. Vinduerne kan flyttes i titellinjen og gøres større i hjørnet nederst til højre – de lægger sig pænt på et usynligt gitter.</p>` },
@@ -404,7 +406,7 @@ const MANUAL = [
         <ul>
           <li><b>General</b>: GADSS simulation, language, manual mode, autopilot interval and <b>Reset window layout</b> (${K('L')}).</li>
           <li><b>Audio</b>: volume and on/off for click, chime and fanfare. ${I('volume_up')} / ${K('M')} mutes everything.</li>
-          <li><b>Visuals</b>: intro animation (on/off), season, banner text, theme (light, night, matrix), primary and accent colour.</li>
+          <li><b>Visuals</b>: intro animation (on/off), light mode (for less powerful computers), season, banner text, theme (light, night, matrix), primary and accent colour.</li>
           <li><b>Shortcuts</b>: list of the keys.</li>
         </ul>
         <p>${I('dark_mode')} in the top bar switches quickly between light and dark. Windows can be moved by their title bar and resized from the bottom-right corner – they snap neatly to an invisible grid.</p>` } },
@@ -452,7 +454,8 @@ const MANUAL = [
           <li><b>Pop op-vinduer</b>: opråber-skærm og print åbner nye vinduer – tillad pop op-vinduer for siden.</li>
           <li><b>Ny version vises ikke</b>: tryk ${K('Ctrl')}+${K('F5')} (Mac: ${K('Cmd')}+${K('Shift')}+${K('R')}).</li>
           <li><b>Vinduerne er rodet</b>: Indstillinger → Generelt → Nulstil vindueslayout, eller ${K('L')}.</li>
-          <li><b>Kører det tungt</b>: slå vindfaner og andre vejrlag fra.</li>
+          <li><b>Kører det tungt</b>: slå <b>Let tilstand</b> til under Indstillinger → Udseende (eller Mere på mobil). Glasset bliver fast i stedet for sløret, flyene flytter sig 30 gange i sekundet, ruterne opdateres én gang i sekundet, kortet tegnes i normal opløsning, vindpartiklerne bliver færre, og sæsonens sne er slået fra. Første gang måler appen selv computeren (kerner, hukommelse og billeder pr. sekund) og slår Let tilstand til, hvis den er svag – det står i en besked, og du kan slå den fra igen. Slå også vindfaner og andre vejrlag fra.</li>
+          <li><b>Touchskærm</b>: på en computer med touchskærm kan vinduerne flyttes med fingeren i overskriften og gøres større i hjørnet, knapperne har større trykflader, og højdeprofilen viser tid og højde, når du trækker fingeren hen over den. Musen virker som før ved siden af.</li>
           <li><b>Mindre bevægelse</b>: har computeren “reducér bevægelse” slået til, bliver animationer korte og effekter roligere, og de små overgange (rullende tal, bløde tekstskift, vinduer der vokser frem, opløsning ved Ryd) og intro-animationen er slået fra.</li>
         </ul>` },
       en: { t: 'Tips and troubleshooting', h: `
@@ -462,7 +465,8 @@ const MANUAL = [
           <li><b>Pop-ups</b>: the caller screen and printing open new windows – allow pop-ups for the page.</li>
           <li><b>New version not showing</b>: press ${K('Ctrl')}+${K('F5')} (Mac: ${K('Cmd')}+${K('Shift')}+${K('R')}).</li>
           <li><b>Windows are messy</b>: Settings → General → Reset window layout, or ${K('L')}.</li>
-          <li><b>Running slowly</b>: turn off wind barbs and other weather layers.</li>
+          <li><b>Running slowly</b>: turn on <b>Light mode</b> under Settings → Visuals (or More on mobile). The glass becomes solid instead of blurred, the aircraft move 30 times a second, the routes refresh once a second, the map is drawn at normal resolution, there are fewer wind particles and the season's snow is off. The first time, the app measures the computer itself (cores, memory and frames per second) and turns Light mode on if it is weak – a message says so, and you can turn it off again. Also turn off wind barbs and other weather layers.</li>
+          <li><b>Touchscreen</b>: on a computer with a touchscreen the windows can be moved with a finger on the title and made bigger at the corner, the buttons have bigger touch areas, and the vertical profile shows time and altitude as you drag a finger across it. The mouse works as before alongside.</li>
           <li><b>Less motion</b>: if the computer has “reduce motion” on, animations are short and effects calmer, and the small transitions (rolling numbers, soft text changes, windows growing in, dissolve on Clear) and the intro animation are off.</li>
         </ul>` } }
 ];

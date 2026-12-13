@@ -142,8 +142,10 @@ function startMission() {
     document.getElementById('start-overlay').style.display = 'none';
     markChangelogSeen();   // the news on the welcome card has now been seen
     playSound('chime');
-    // the very first time: set up the evening (how to play, plates, prizes)
-    if (typeof evening !== 'undefined' && !evening.done && !drawnNumbers.length && !winners.length) setTimeout(() => startEvening(true), 350);
+    // the very first time: set up the evening (how to play, plates, prizes) – after the intro, if it plays
+    const firstEvening = typeof evening !== 'undefined' && !evening.done && !drawnNumbers.length && !winners.length;
+    const next = () => { if (firstEvening && !document.querySelector('#gameSetup.open')) startEvening(true); };
+    if (!(typeof playIntro === 'function' && playIntro(next))) setTimeout(next, 350);
 }
 
 // Start layout: computed from the real window size, fixed 12px spacing, nothing overlaps

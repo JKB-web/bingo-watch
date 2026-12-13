@@ -242,6 +242,7 @@ function makeParticle(kind, fresh) {
     return p;
 }
 function startSnow(kind) {
+    if (isLite()) return;                     // light mode: no falling particles (js/lite.js)
     kind = kind || 'snow';
     if (snow.raf && snow.kind === kind) return;
     cancelAnimationFrame(snow.raf);

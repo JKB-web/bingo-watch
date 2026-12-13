@@ -12,13 +12,24 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-13.1', img: 'img/news/2026-12-13-1.webp',
+      da: { t: 'Hændelser på hvert fly, let tilstand og touchskærm', p: [
+          'Flypanelet har fået <b>Hændelser</b>: alt, hvad der er sket med flyet, nyeste øverst – GADSS-advarsler med sidst kendte position, hvornår de blev røde, kvitteret og løst, og omdirigeringer, assistance, afgang og landing.',
+          '<b>Let tilstand</b> under Indstillinger → Udseende gør spillet lettere for svagere computere: fast glas i stedet for sløret, færre opdateringer og ingen sne. Den slås selv til, hvis computeren er langsom.',
+          'På computere med <b>touchskærm</b> kan vinduer flyttes og gøres større med fingeren, og knapperne er lettere at ramme.',
+          'I <b>Tjek plade</b> står <b>Godkend gevinst</b> nu under pladen og dommen med mere luft.'] },
+      en: { t: 'Events on every flight, light mode and touchscreens', p: [
+          'The flight panel has <b>Events</b>: everything that happened to the aircraft, newest first – GADSS alerts with the last known position, when they turned red, were acknowledged and cleared, and diversions, assistance, take-off and landing.',
+          '<b>Light mode</b> under Settings → Visuals makes the game lighter for less powerful computers: solid glass instead of blur, fewer updates and no snow. It turns itself on if the computer is slow.',
+          'On computers with a <b>touchscreen</b>, windows can be moved and resized with a finger, and the buttons are easier to hit.',
+          'In <b>Verify Win</b>, <b>Approve win</b> now sits under the card and the verdict, with more room.'] } },
     { id: '2026-12-12.2',
       da: { t: 'En kort intro, og spillet glider frem', p: [
-          'Første gang appen åbnes, tænder radaren, sweepet finder tallene, og et fly letter, inden titlen lander. Det tager omkring tre sekunder.',
+          'Når du trykker <b>Start spillet</b>, kommer kortet frem med radarringe og fly, et glaskort vokser frem, og det store tal ruller, lander og letter som et nyt fly. Det tager omkring fire sekunder, og bagefter åbner aftenens trin.',
           'Når en aften startes, glider topbjælken, vinduerne og instrumenterne frem én efter én.',
           'Et klik eller en tast fjerner den med det samme, og den kan slås fra under Indstillinger → Udseende.'] },
       en: { t: 'A short intro, and the game slides in', p: [
-          'The first time the app opens, the radar comes on, the sweep finds the numbers and a plane takes off before the title lands. It takes about three seconds.',
+          'When you press <b>Start the game</b>, the map comes up with range rings and flights, a glass card grows in, and the big number rolls, lands and takes off as a new flight. It takes about four seconds, then the evening\'s steps open.',
           'When an evening starts, the top bar, the windows and the instruments slide in one after the other.',
           'A click or a key removes it at once, and it can be turned off under Settings → Visuals.'] } },
     { id: '2026-12-12.1',
@@ -302,8 +313,8 @@ function changelogSeen() { try { return localStorage.getItem(CHANGELOG_KEY); } c
 function markChangelogSeen() { try { localStorage.setItem(CHANGELOG_KEY, CHANGELOG[0].id); } catch (e) {} }
 // Visitors from before this feature have no "seen" mark yet; we recognise them by anything else Bingo Watch
 // has saved in this browser (game, settings, weather cache …). Checked once, before this visit saves anything.
-// a returning visitor has stored something before (the intro's own marks don't count)
-const CHANGELOG_RETURNING = (() => { try { return Object.keys(localStorage).some(k => k.startsWith('bingo') && ![CHANGELOG_KEY, 'bingoIntroSeen', 'bingoIntro'].includes(k)); } catch (e) { return false; } })();
+// a returning visitor has stored something before (the intro on/off setting doesn't count)
+const CHANGELOG_RETURNING = (() => { try { return Object.keys(localStorage).some(k => k.startsWith('bingo') && ![CHANGELOG_KEY, 'bingoIntro', 'bingoLite'].includes(k)); } catch (e) { return false; } })();
 // Entries the visitor has not seen. A first-time visitor gets none: to them everything is new.
 function unseenChangelog() {
     const seen = changelogSeen();

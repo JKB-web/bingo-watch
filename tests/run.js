@@ -17,7 +17,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const drawSettled = (pg, n) => pg.waitForFunction(n => !isSpinning && (n === undefined || drawnNumbers.length === n), n, { timeout: 15000 }).catch(() => {});
 let keepPopups = false;
 // a fresh browser opens the evening's steps after START; tests that are not about them close them
-const skipEvening = async pg => { await pg.waitForSelector('#gameSetup.open', { timeout: 3000 }).catch(() => {}); await pg.evaluate(() => typeof closeEvening === 'function' && closeEvening()); };   // the caller-screen test needs its popup window
+const skipIntro = pg => pg.evaluate(() => typeof stopIntro === 'function' && stopIntro());   // the intro after Start: skip it like a click would
+const skipEvening = async pg => { await skipIntro(pg); await pg.waitForSelector('#gameSetup.open', { timeout: 3000 }).catch(() => {}); await pg.evaluate(() => typeof closeEvening === 'function' && closeEvening()); };   // the caller-screen test needs its popup window
 async function setup(ctxOpts = { viewport: { width: 1440, height: 900 } }, label='desktop') {
   const ctx = await browser.newContext(ctxOpts);
   await net.attach(ctx);
@@ -33,21 +34,21 @@ let browser;
   let { ctx, pg } = await setup();
   let dialogAnswer = true; pg.on('dialog', d => dialogAnswer ? d.accept() : d.dismiss());
   await pg.goto(FILE); await sleep(3500);
-  await pg.evaluate(() => localStorage.clear()); await pg.reload();
-  // the very first visit plays the intro over the welcome card – it takes no clicks, and it goes away by itself
-  const intro1 = await pg.waitForSelector('#intro', { timeout: 4000 }).then(() => pg.evaluate(() => ({ pe: getComputedStyle(document.getElementById('intro')).pointerEvents,
-    title: document.querySelector('#intro .intro-brand').textContent.trim() })), () => null);
-  const intro1Gone = await pg.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 8000 }).then(() => true, () => false);
-  await sleep(1000);
+  await pg.evaluate(() => localStorage.clear()); await pg.reload(); await sleep(3500);
 
   // ---------- start / language ----------
   check('Start', 'Velkomstkort vises', await pg.isVisible('.briefing-card'));
-  check('Intro', 'Første besøg: intro-animationen spilles, tager ingen klik og forsvinder selv', !!intro1 && intro1.pe === 'none' && intro1.title === 'Bingo Watch' && intro1Gone, JSON.stringify(intro1));
+  check('Intro', 'Ingen intro før man har set velkomstkortet', await pg.evaluate(() => !document.getElementById('intro')));
   check('Start', 'Velkomstkort viser "Sådan kører du en aften" i 4 trin', await pg.evaluate(() => { const h = document.querySelector('.briefing-howto'); return !!h && h.offsetParent !== null && h.querySelectorAll('li').length === 4; }));
   check('Start', 'Ingen scroll i velkomstkort (desktop)', await pg.evaluate(() => { const c = document.querySelector('.briefing-card'); return getComputedStyle(c).overflowY === 'hidden' || c.scrollHeight <= c.clientHeight + 1; }));
   await pg.click('.lang-btn[data-set-lang="da"]').catch(async () => pg.evaluate(() => setLanguage('da')));
   check('Sprog', 'Dansk valgt', await pg.evaluate(() => currentLang === 'da' && document.querySelector('[data-lang="drawBtn"]').innerText.toUpperCase().includes('TRÆK')));
-  await pg.click('.start-btn'); await sleep(500);
+  await pg.click('.start-btn');
+  // after Start: the intro plays (it takes no clicks), and the evening's steps open when it has gone by itself
+  const intro1 = await pg.evaluate(() => { const el = document.getElementById('intro');
+    return el && { pe: getComputedStyle(el).pointerEvents, title: el.querySelector('.intro-brand').textContent.trim(), setupYet: !!document.querySelector('#gameSetup.open') }; });
+  const intro1Done = await pg.waitForFunction(() => !document.getElementById('intro') && document.querySelector('#gameSetup.open'), null, { timeout: 8000 }).then(() => true, () => false);
+  check('Intro', 'Start: intro-animationen spilles, tager ingen klik, og bagefter åbner aftenens trin', !!intro1 && intro1.pe === 'none' && intro1.title === 'Bingo Watch' && !intro1.setupYet && intro1Done, JSON.stringify(intro1));
   check('Start', 'Velkomst lukker', !(await pg.isVisible('.briefing-card')));
   // ---------- the evening's steps (first start) ----------
   await pg.waitForSelector('#gameSetup.open', { timeout: 5000 }).catch(() => {});
@@ -131,7 +132,7 @@ let browser;
   check('Gem', 'Tal gendannes efter genindlæsning', JSON.stringify(rest.d) === JSON.stringify(snap.d), `${snap.d.length} tal`);
   check('Gem', 'Samme ruter gendannes', rest.r === snap.r);
   check('Gem', 'Runde og sprog gendannes', rest.round === 2 && rest.lang === 'da');
-  await pg.click('.start-btn').catch(() => {}); await sleep(300);
+  await pg.click('.start-btn').catch(() => {}); await skipIntro(pg); await sleep(300);
 
   // ---------- cards / verify (the plates come from the evening's steps above) ----------
   check('Plader', '8 plader gemt (4 spillere × 2 spil)', await pg.evaluate(() => Object.keys(generatedCards).length === 8 && !!localStorage.getItem('bingoGeneratedCards') && JSON.parse(localStorage.getItem('bingoCardsMeta')).perGame === 1));
@@ -179,7 +180,9 @@ let browser;
     if (document.getElementById('panel-verify').style.display === 'none') toggleWindow('panel-verify');
     document.getElementById('verify-id').value = '2-1-1'; verifyWin();
     for (let i = 0; i < 100 && !document.querySelector('#verify-actions .va-ok'); i++) await new Promise(r => setTimeout(r, 50));   // wait for the check to finish
-    const ok = document.querySelector('#verify-actions .va-ok'); o.verifyBtn = !!ok; if (ok) ok.click();
+    const ok = document.querySelector('#verify-actions .va-ok'); o.verifyBtn = !!ok;
+    if (ok) { const b = ok.getBoundingClientRect(), st = document.getElementById('verify-status-text').getBoundingClientRect(), fr = document.getElementById('verify-frame').getBoundingClientRect();
+      o.approveGap = Math.round(Math.min(b.top - st.bottom, b.top - fr.bottom)); o.approveCentred = Math.abs((b.left + b.right) / 2 - (fr.left + fr.right) / 2) < 4; ok.click(); }
     o.won = winners.length === 1 && winners[0].game === 1 && winners[0].round === 1 && winners[0].id === '2-1-1';
     o.nextTxt = (document.querySelector('#bankoBar .bb-next') || {}).innerText || '';
     nextStep(); o.round2 = currentRound === 2 && drawnNumbers.length === 5;
@@ -194,6 +197,7 @@ let browser;
     return o; });
   check('Spil', 'Appen siger ikke selv til ved banko (ingen besked, autopilot kører videre)', bk.silent, JSON.stringify(bk));
   check('Spil', 'Tjek plade → Godkend gevinst sætter pladen på vinderlisten', bk.verifyBtn && bk.won && /Plade 2-1-1/.test(bk.list), bk.list);
+  check('Tjek plade', 'Godkend gevinst står under pladen og dommen, centreret og med luft', bk.approveGap >= 8 && bk.approveCentred, JSON.stringify({ gap: bk.approveGap, c: bk.approveCentred }));
   check('Spil', 'Videre til 2 rækker → beholder tallene', /Videre til 2 rækker/.test(bk.nextTxt) && bk.round2, bk.nextTxt);
   check('Spil', 'Egen plade kan godkendes med navn', bk.own && /Egen plade \(Hanne\)/.test(bk.list), bk.list);
   check('Spil', 'Vindere vises på storskærmen', bk.stage);
@@ -257,7 +261,7 @@ let browser;
     el.textContent = 'x'; swapText(el, 'Spil 2'); o.s1 = el.textContent; const n0 = el.getAnimations().length; swapText(el, 'Spil 2'); o.sameNoAnim = el.getAnimations().length === n0;
     el.textContent = 'andet'; swapText(el, 'Spil 2'); o.s2 = el.textContent; el.remove();
     const t = document.getElementById('toast'); showToast('En'); const id1 = toastTimer; showToast('To'); o.toast = toastTimer !== id1 && t.classList.contains('show') && t.innerText === 'To';
-    const win = document.getElementById('panel-prizes'); toggleWindow('panel-prizes'); o.grow = win.getAnimations().length; closeWindow('panel-prizes');
+    const win = document.getElementById('panel-prizes'); toggleWindow('panel-prizes'); o.grow = win.getAnimations().length; o.growWhat = win.getAnimations().map(a => a.animationName || a.transitionProperty || JSON.stringify(a.effect.getKeyframes()[0]).slice(0, 60)).join(); closeWindow('panel-prizes');
     openVerify(); const inp = document.getElementById('verify-id'); inp.value = '1-2-1'; clearVerify(true);
     o.clearNow = inp.value === ''; o.clones = document.querySelectorAll('.dissolving').length; o.gone = await until(() => !document.querySelector('.dissolving')) && !inp.classList.contains('ph-hide');
     setVerifyStatus('Gyldig gevinst – 1 række', 'win'); const vs = document.getElementById('verify-status-text');
@@ -275,14 +279,14 @@ let browser;
   await pg.emulateMedia({ reducedMotion: 'reduce' });
   const trr = await transit();
   await pg.emulateMedia({ reducedMotion: null });
-  check('Overgange', 'Reduceret bevægelse: ingen rullende cifre, ingen opløsning, vinduer åbner uden animation', trr.d1 === '10:0' && trr.clones === 0 && trr.grow === 0 && trr.clearNow, JSON.stringify(trr));
+  check('Overgange', 'Reduceret bevægelse: ingen rullende cifre, ingen opløsning, vinduer åbner uden animation', trr.d1 === '10:0' && trr.clones === 0 && trr.grow === 0 && trr.clearNow, JSON.stringify({ grow: trr.grow, what: trr.growWhat, clones: trr.clones, clear: trr.clearNow }));
   // the intro (first visit) can be skipped with a key and turned off; an evening start animates the game's parts in instead
   const itr = await pg.evaluate(async () => {
     const until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
-    const o = { played: playIntro() };
+    let done = 0; const o = { played: playIntro(() => done++) };
     const el = document.getElementById('intro');
     o.through = !!el && !el.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2));   // clicks go through to the app
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })); o.skipped = await until(() => !document.getElementById('intro'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })); o.skipped = await until(() => !document.getElementById('intro') && done === 1);
     setIntroEnabled(false); o.off = playIntro() === false && !document.getElementById('intro') && localStorage.getItem('bingoIntro') === '0';
     setIntroEnabled(true); o.on = localStorage.getItem('bingoIntro') === '1';
     o.reveal = revealGame(); o.revealIntro = !!document.getElementById('intro');
@@ -313,7 +317,7 @@ let browser;
   // game and winners survive a reload
   await pg.evaluate(() => saveGame()); await pg.reload(); await pg.waitForFunction(() => typeof gameNo !== 'undefined' && gameLoaded, null, { timeout: 15000 }).catch(() => {});
   check('Gem', 'Spilnummer, opsætning og vinderliste gendannes', await pg.evaluate(() => gameNo === 2 && winners.length === 4 && bankoState.candidates.length === 0 && playMode() === 'mix' && setsInPlay().join() === '2' && gameDraws[1] && gameDraws[1].drawn.length > 0), await pg.evaluate(() => `${gameNo} ${winners.length} ${Object.keys(gameDraws)}`));
-  await pg.click('.start-btn').catch(() => {}); await sleep(300);
+  await pg.click('.start-btn').catch(() => {}); await skipIntro(pg); await sleep(300);
 
   // ---------- the evening is fixed; a new evening: own plates, then printed plates only ----------
   const gs = await pg.evaluate(async () => { const o = {};
@@ -405,6 +409,19 @@ let browser;
   check('GADSS', 'Advarsel giver pulserende ring om flyet', gd.pulse === 'gadssRing', JSON.stringify(gd));
   check('GADSS', 'Afsluttet advarsel bliver stående i højdeprofilen', gd.kept && gd.drawn === 1, JSON.stringify(gd));
   check('Fly', 'Landede fly viser ikke deres spor (kun når de er valgt)', gd.hidden && gd.shownSel, JSON.stringify(gd));
+  // every event of a flight stays on it and is listed in the flight panel, GADSS with its details
+  const fe = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+    const p = Object.values(activePlaneMarkers).find(q => !q.landed && q.route); p.events = [];
+    selectFlightFromLog(p.num); await w(600);
+    startGadss(p); escalateGadss(p); ackGadss(p.num); endGadss(p); await w(200);
+    const items = [...document.querySelectorAll('#flight-focus .fe-item')].map(li => li.className.replace('fe-item ', '') + ':' + li.querySelector('b').innerText);
+    const caution = (p.events.find(e => e.level === 'caution') || {}).detail || [];
+    saveGame(); const saved = (JSON.parse(localStorage.getItem(GAME_KEY)).flights || {})[p.num] || {};
+    clearFlightSelection(); await w(300); p.gadssLog = [];
+    return { items, caution: caution[0], saved: (saved.events || []).length }; });
+  check('Fly', 'Hændelser: GADSS gul → rød → kvitteret → genoptaget står i flypanelet, nyeste øverst', fe.items.length === 5 && /^ok:Positionsrapporter genoptaget/.test(fe.items[0]) && /^info:GADSS kvitteret/.test(fe.items[1]) && /^warning:GADSS advarsel/.test(fe.items[2]) && /^caution:GADSS forsigtighed/.test(fe.items[3]) && /Afgang fra/.test(fe.items[4]), JSON.stringify(fe.items));
+  check('Fly', 'Hændelser: GADSS-forsigtighed viser sidst kendte position og højde', /Sidst kendt: .+FL\d{3}/.test(fe.caution || ''), fe.caution);
+  check('Fly', 'Hændelser gemmes med spillet', fe.saved === 4, String(fe.saved));
   // only the selected flight shows its route; airports in the flight panel open the airport card; divert via ACARS
   const dv = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
     const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 800)[0] || Object.values(activePlaneMarkers).find(q => !q.landed);
@@ -1047,7 +1064,7 @@ let browser;
   await pg.click('.start-btn'); await skipEvening(pg);
   check('Nyheder', 'Start gemmer seneste nyhed som set', await pg.evaluate(() => localStorage.getItem('bingoSeenChangelog') === CHANGELOG[0].id));
   await pg.evaluate(() => localStorage.setItem('bingoSeenChangelog', CHANGELOG[2].id)); await pg.reload(); await sleep(2500);
-  check('Intro', 'Intro-animationen spilles kun første gang', await pg.evaluate(() => !document.getElementById('intro')));
+  check('Intro', 'Ingen intro ved genindlæsning, før der trykkes Start', await pg.evaluate(() => !document.getElementById('intro')));
   const nw = await pg.evaluate(() => ({ vis: !document.getElementById('briefingNews').hidden, n: document.querySelectorAll('#briefingNews .news-entry').length }));
   check('Nyheder', 'Tilbagevendende bruger ser kun de nye opdateringer', nw.vis && nw.n === 2, JSON.stringify(nw));
   await pg.click('.news-all'); await sleep(500);
@@ -1064,6 +1081,78 @@ let browser;
   const lbOpen = await pg.isVisible('#news-lightbox img'); await pg.keyboard.press('Escape'); await sleep(200);
   check('Nyheder', 'Klik på billede viser det stort, Esc lukker (velkomsten bliver)', lbOpen && !(await pg.$('#news-lightbox')) && await pg.isVisible('#start-overlay'));
   check('Nyheder', 'Nyheds-id er sorteret nyeste først', await pg.evaluate(() => CHANGELOG.every((e, i) => i === 0 || CHANGELOG[i - 1].id > e.id)));
+  await ctx.close();
+
+  // ---------- light mode (weaker computers) ----------
+  ({ ctx, pg } = await setup({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 }, 'lite'));
+  await pg.goto(FILE); await sleep(2500);
+  await pg.click('.start-btn'); await skipEvening(pg);
+  const li = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+    const o = { auto: localStorage.getItem('bingoLite') === null && !isLite() };     // automated browsers skip the automatic check
+    o.blurBefore = getComputedStyle(document.querySelector('header')).backdropFilter; o.prBefore = map.getPixelRatio();
+    setLiteEnabled(true);
+    o.cls = document.documentElement.classList.contains('lite') && !document.documentElement.classList.contains('lg-refract');
+    o.blurAfter = getComputedStyle(document.querySelector('header')).backdropFilter; o.prAfter = map.getPixelRatio();
+    o.saved = localStorage.getItem('bingoLite'); o.toggle = [...document.querySelectorAll('.lite-toggle')].every(i => i.checked);
+    // aircraft at most 30 times a second, route lines about once a second
+    [5, 17, 33, 48, 62, 71].forEach(n => finalize(n)); await w(800);
+    const p = Object.values(activePlaneMarkers).find(q => !q.landed); let moves = 0; const set0 = p.marker.setLngLat.bind(p.marker); p.marker.setLngLat = ll => { moves++; return set0(ll); };
+    let routes = 0; const r0 = window.updateFlightRoutesLayer; window.updateFlightRoutesLayer = (...a) => { routes++; return r0(...a); };
+    await w(2000); p.marker.setLngLat = set0; window.updateFlightRoutesLayer = r0;
+    o.movesPerSec = moves / 2; o.routesPerSec = routes / 2;
+    // no falling season particles; they come back when light mode is turned off
+    setSeason('xmas', true); o.snowLite = !snow.raf; setLiteEnabled(false); o.snowBack = !!snow.raf; o.prOff = map.getPixelRatio(); setSeason('none', true);
+    o.refractBack = document.documentElement.classList.contains('lg-refract') === !!window.__lgRefract;
+    return o; });
+  check('Let tilstand', 'Slår glas-blur fra, tegner kortet i 1x og huskes', li.auto && li.cls && /blur/.test(li.blurBefore) && li.blurAfter === 'none' && li.prBefore === 2 && li.prAfter === 1 && li.saved === '1' && li.toggle, JSON.stringify(li));
+  check('Let tilstand', 'Fly flyttes højst 30 gange i sekundet, ruter ca. én gang i sekundet', li.movesPerSec > 3 && li.movesPerSec <= 32 && li.routesPerSec <= 1.5, JSON.stringify({ m: li.movesPerSec, r: li.routesPerSec }));
+  check('Let tilstand', 'Ingen faldende sne i let tilstand; slås den fra, kommer alt tilbage', li.snowLite && li.snowBack && li.prOff === 2 && li.refractBack, JSON.stringify(li));
+  const la = await pg.evaluate(async () => {
+    const o = { fast: liteVerdict({ cores: 8, mem: 8, frames: Array(120).fill(16.7) }).slow, slow: liteVerdict({ cores: 8, mem: 8, frames: Array(120).fill(40) }).slow,
+      cores: liteVerdict({ cores: 2, frames: [] }).slow, pauses: liteVerdict({ cores: 8, frames: [...Array(100).fill(16.7), ...Array(20).fill(900)] }).slow };
+    localStorage.removeItem('bingoLite'); liteSetting = null; setLiteEnabled(false, true); liteSetting = null; localStorage.removeItem('bingoLite');
+    await liteAutoCheck({ cores: 8, mem: 8, frames: Array(90).fill(45) });
+    o.autoOn = isLite() && localStorage.getItem('bingoLite') === 'a' && /Let tilstand|Light mode/.test(document.getElementById('toast').innerText);
+    return o; });
+  check('Let tilstand', 'Automatisk: slås til på en langsom computer (få kerner eller under 35 billeder/s), ikke på en hurtig', !la.fast && la.slow && la.cores && !la.pauses && la.autoOn, JSON.stringify(la));
+  await pg.reload(); await sleep(2500);
+  const lr = await pg.evaluate(() => ({ lite: document.documentElement.classList.contains('lite'), pr: map.getPixelRatio(), news: CHANGELOG_RETURNING }));
+  check('Let tilstand', 'Ved genindlæsning starter siden i let tilstand (ingen glas-blink), og en ny bruger ses ikke som tilbagevendende', lr.lite && lr.pr === 1, JSON.stringify(lr));
+  await ctx.close();
+
+  // ---------- touchscreen computer (finger next to the mouse) ----------
+  ({ ctx, pg } = await setup({ viewport: { width: 1280, height: 800 }, hasTouch: true }, 'touch'));
+  await pg.goto(FILE); await sleep(2500);
+  await pg.click('.start-btn'); await skipEvening(pg);
+  const tcdp = await ctx.newCDPSession(pg);
+  const touch = (type, x, y) => tcdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const fingerDrag = async (x0, y0, x1, y1) => { await touch('touchStart', x0, y0); for (let i = 1; i <= 8; i++) await touch('touchMove', x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8); await touch('touchEnd'); };
+  const winBox = () => pg.evaluate(() => { const w = document.getElementById('panel-grid'), h = w.querySelector('.window-header').getBoundingClientRect(), z = w.querySelector('.window-resizer').getBoundingClientRect();
+    return { l: w.offsetLeft, t: w.offsetTop, w: w.offsetWidth, h: w.offsetHeight, hx: h.left + 70, hy: h.top + h.height / 2, zx: z.left + z.width / 2, zy: z.top + z.height / 2, zw: Math.round(z.width) }; });
+  const tb0 = await winBox();
+  await fingerDrag(tb0.hx, tb0.hy, tb0.hx - 120, tb0.hy + 80);
+  const tb1 = await winBox();
+  check('Touch', 'Et vindue kan flyttes med fingeren', Math.abs(tb1.l - (tb0.l - 120)) <= 10 && Math.abs(tb1.t - (tb0.t + 80)) <= 10, JSON.stringify({ tb0, tb1 }));
+  await fingerDrag(tb1.zx, tb1.zy, tb1.zx + 60, tb1.zy + 40);
+  const tb2 = await winBox();
+  check('Touch', 'Et vindue kan gøres større med fingeren i hjørnet', Math.abs(tb2.w - (tb1.w + 60)) <= 10 && Math.abs(tb2.h - (tb1.h + 40)) <= 10, JSON.stringify({ tb1, tb2 }));
+  const th = await pg.evaluate(() => { const c = document.querySelector('#panel-grid .close-btn').getBoundingClientRect(), u = document.elementFromPoint(c.right + 6, c.top + c.height / 2);
+    return { coarse: matchMedia('(any-pointer: coarse)').matches, close: !!(u && u.closest('.close-btn')) }; });
+  check('Touch', 'Større trykflader til fingre: hjørnet og luk-knappen', th.coarse && tb0.zw >= 28 && th.close, JSON.stringify({ ...th, zw: tb0.zw }));
+  await touch('touchStart', 640, 760); await touch('touchEnd');
+  const tIn = await pg.evaluate(() => document.documentElement.classList.contains('touch-input'));
+  await pg.mouse.click(640, 760);
+  const mIn = await pg.evaluate(() => document.documentElement.classList.contains('touch-input'));
+  check('Touch', 'Efter et tryk med fingeren hænger hover-tooltips ikke fast; musen får dem igen', tIn && !mIn, JSON.stringify({ tIn, mIn }));
+  // the vertical profile: scrub with a finger
+  await pg.evaluate(async () => { [5, 17, 33].forEach(n => finalize(n)); await new Promise(r => setTimeout(r, 600)); selectFlightFromLog(Object.values(activePlaneMarkers).find(q => !q.landed).num); });
+  await pg.waitForFunction(() => document.getElementById('flight-profile').classList.contains('open') && document.querySelector('#flight-profile-chart .pf-hit'), null, { timeout: 5000 }).catch(() => {});
+  await sleep(400);
+  const pfr = await pg.evaluate(() => { const r = document.querySelector('#flight-profile-chart .pf-hit').getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height / 2, x2: r.left + r.width * 0.6 }; });
+  await touch('touchStart', pfr.x, pfr.y); await touch('touchMove', pfr.x2, pfr.y);
+  const tip = await pg.evaluate(() => { const t = document.querySelector('#flight-profile-chart .pf-tip'); return t.style.display === 'block' && /FL/.test(t.innerText); });
+  await touch('touchEnd');
+  check('Touch', 'Højdeprofilen viser tid og højde, når man trækker fingeren hen over den', tip);
   await ctx.close();
 
   // ---------- mobile ----------

@@ -774,3 +774,64 @@ body.evening-done .prize-set-btn { display: none; }
 @keyframes introCard { from { opacity: 0; transform: translate(-50%, -50%) scale(0.94); filter: blur(6px); } to { opacity: 1; transform: translate(-50%, -50%); filter: blur(0); } }
 @keyframes introText { from { opacity: 0; transform: translateY(6px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) { #intro { display: none; } }
+
+/* ===== Light mode (js/lite.js): solid surfaces instead of glass blur, for weaker computers ===== */
+html.lite {
+    --glass-fill: rgba(246,247,249,0.97);
+    --glass-fill-strong: rgba(250,251,252,0.98);
+    --glass-blur: none;
+    --glass-shadow: 0 4px 14px rgba(17,20,26,0.10);
+    --card-bg: rgba(17,20,26,0.035);
+    --card-hover: rgba(17,20,26,0.07);
+}
+html.lite[data-theme="dark"] {
+    --glass-fill: rgba(24,26,31,0.97);
+    --glass-fill-strong: rgba(28,30,36,0.98);
+    --glass-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    --card-bg: rgba(255,255,255,0.05);
+    --card-hover: rgba(255,255,255,0.09);
+}
+html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* the gradient rim is a masked layer on every surface: a plain border is enough here */
+html.lite .window::after, html.lite .ops-right-toolbar::after, html.lite .coord-pill::after, html.lite #hud-stats::after, html.lite .wx-menu::after,
+html.lite #track-pill::after, html.lite .briefing-card::after, html.lite .fab-btn::after, html.lite .sidebar-dock::after, html.lite .intro-card::after { display: none; }
+
+/* ===== Touchscreen computers: fingers work next to the mouse ===== */
+/* dragging a window header or its corner must not scroll or zoom the page */
+.window-header, .window-resizer { touch-action: none; }
+#flight-profile-chart, #flight-profile-chart svg { touch-action: pan-y; }   /* sideways finger = scrub the profile (SVG shapes ignore touch-action) */
+@media (any-pointer: coarse) {
+    .window-resizer { width: 30px; height: 30px; }
+    /* bigger hit areas without changing the layout */
+    .close-btn, .tool-btn, .right-tool-btn { position: relative; }
+    .close-btn::after { content: ''; position: absolute; inset: -9px; }
+    .tool-btn::after { content: ''; position: absolute; inset: -6px -2px; }
+    .right-tool-btn::after { content: ''; position: absolute; inset: -4px; }
+}
+/* a tap leaves :hover behind on touch screens: no tooltips that stay stuck after a tap */
+html.touch-input .right-tool-btn[data-tip]:hover::before { display: none; }
+.setting-hint { display: block; font-size: 11px; font-weight: 400; color: var(--text-muted); margin-top: 1px; }
+
+/* Tjek plade: the approve button sits under the verdict, centred, with the display's own spacing */
+.verify-display .verify-actions { justify-content: center; margin-top: 0; }
+
+/* ===== Flight panel: the flight's events (js/flight-events.js) ===== */
+.ff-events .fe-count { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; color: #8a6500; background: rgba(245,190,40,0.18); }
+[data-theme="dark"] .ff-events .fe-count { color: #f5be28; }
+.fe-list { list-style: none; margin: 0; padding: 0; }
+.fe-item { display: grid; grid-template-columns: 38px 8px 1fr; gap: 8px; padding: 7px 0; align-items: start; }
+.fe-item + .fe-item { border-top: 1px solid var(--border-light); }
+.fe-t { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--text-muted); line-height: 17px; }
+.fe-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; background: var(--text-muted); opacity: 0.6; }
+.fe-item.warning .fe-dot { background: rgb(232,60,60); opacity: 1; }
+.fe-item.caution .fe-dot { background: rgb(245,190,40); opacity: 1; }
+.fe-item.ok .fe-dot { background: var(--success-green); opacity: 1; }
+.fe-body { min-width: 0; }
+.fe-body b { display: block; font-size: 12.5px; font-weight: 600; line-height: 17px; }
+.fe-item.warning .fe-body b { color: rgb(200,45,45); }
+[data-theme="dark"] .fe-item.warning .fe-body b { color: rgb(255,120,115); }
+.fe-body small { display: block; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); margin-top: 1px; overflow-wrap: anywhere; }
+.fe-note { display: block; margin-top: 6px; font-size: 10.5px; color: var(--text-muted); }
+@keyframes feFlash { from { box-shadow: 0 0 0 2px rgba(245,190,40,0.7); } to { box-shadow: 0 0 0 2px rgba(245,190,40,0); } }
+.ff-events.fe-flash { animation: feFlash 1.4s var(--ease, ease-out); }
+@media (prefers-reduced-motion: reduce) { .ff-events.fe-flash { animation: none; } }
