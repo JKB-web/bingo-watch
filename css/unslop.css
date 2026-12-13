@@ -744,3 +744,33 @@ body.evening-done .prize-set-btn { display: none; }
 }
 @keyframes mMoreIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #m-more.open { animation: none; } }
+
+/* ---------- intro: the game's own map, flights, glass card and big number ---------- */
+#intro { position: fixed; inset: 0; z-index: 10000; pointer-events: none; overflow: hidden; background: var(--bg-color);
+    animation: introIn 0.35s var(--ease) both; transition: opacity 0.34s cubic-bezier(0.4, 0, 1, 1), filter 0.34s cubic-bezier(0.4, 0, 1, 1); }
+#intro.out { opacity: 0; filter: blur(4px); }
+#intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#intro .intro-planes { position: absolute; inset: 0; }
+#intro .intro-plane { position: absolute; left: 0; top: 0; opacity: 0; cursor: default; will-change: transform; }
+#intro .intro-plane .plane-rotator { width: 28px; height: 28px; border-radius: 50%; background: var(--window-bg, #fff); pointer-events: none; }
+#intro .intro-plane .plane-info-box { background: var(--glass-fill-strong); backdrop-filter: var(--glass-blur); border-radius: var(--r-xs); }
+/* the card: the same glass as the windows */
+#intro .intro-card { position: absolute; left: 50%; top: 50%; width: min(400px, calc(100vw - 32px)); padding: 22px 24px 20px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    background: var(--glass-fill-strong); border: 1px solid var(--glass-border); border-radius: var(--r-lg);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-shadow);
+    transform: translate(-50%, -50%); animation: introCard 0.6s cubic-bezier(0.2, 0, 0, 1) 0.35s both; }
+#intro .intro-card::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; background: var(--glass-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+#intro .intro-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; letter-spacing: 0.01em; color: var(--text-main); }
+#intro .intro-brand .brand-logo-circle { width: 24px; height: 24px; }
+#intro .intro-num { margin-top: 14px; font-family: 'Inter', system-ui, sans-serif; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+    font-size: clamp(88px, 16vw, 128px); line-height: 1; color: var(--accent); min-height: 1em; }
+#intro .intro-num.landed { animation: reelLand 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+#intro .intro-lingo { min-height: 20px; margin-top: 10px; color: var(--accent); font-weight: 600; font-size: 14px; }
+#intro .intro-sub { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); align-self: stretch; color: var(--text-muted); font-size: 13px;
+    animation: introText 0.6s cubic-bezier(0.2, 0, 0, 1) 1.9s both; }
+@keyframes introIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes introCard { from { opacity: 0; transform: translate(-50%, -50%) scale(0.94); filter: blur(6px); } to { opacity: 1; transform: translate(-50%, -50%); filter: blur(0); } }
+@keyframes introText { from { opacity: 0; transform: translateY(6px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@media (prefers-reduced-motion: reduce) { #intro { display: none; } }

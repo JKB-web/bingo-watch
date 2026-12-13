@@ -396,7 +396,7 @@ const MANUAL = [
         <ul>
           <li><b>Generelt</b>: GADSS-simulering, sprog, manuel tilstand, autopilot-interval og <b>Nulstil vindueslayout</b> (${K('L')}).</li>
           <li><b>Lyd</b>: lydstyrke og til/fra for kliklyd, ding-dong og fanfare. ${I('volume_up')} / ${K('M')} slår al lyd fra.</li>
-          <li><b>Udseende</b>: sæson, bannertekst, tema (lys, nat, matrix), primær- og accentfarve.</li>
+          <li><b>Udseende</b>: intro-animation (til/fra), sæson, bannertekst, tema (lys, nat, matrix), primær- og accentfarve.</li>
           <li><b>Genveje</b>: oversigt over tasterne.</li>
         </ul>
         <p>${I('dark_mode')} i topbjælken skifter hurtigt mellem lyst og mørkt. Vinduerne kan flyttes i titellinjen og gøres større i hjørnet nederst til højre – de lægger sig pænt på et usynligt gitter.</p>` },
@@ -404,7 +404,7 @@ const MANUAL = [
         <ul>
           <li><b>General</b>: GADSS simulation, language, manual mode, autopilot interval and <b>Reset window layout</b> (${K('L')}).</li>
           <li><b>Audio</b>: volume and on/off for click, chime and fanfare. ${I('volume_up')} / ${K('M')} mutes everything.</li>
-          <li><b>Visuals</b>: season, banner text, theme (light, night, matrix), primary and accent colour.</li>
+          <li><b>Visuals</b>: intro animation (on/off), season, banner text, theme (light, night, matrix), primary and accent colour.</li>
           <li><b>Shortcuts</b>: list of the keys.</li>
         </ul>
         <p>${I('dark_mode')} in the top bar switches quickly between light and dark. Windows can be moved by their title bar and resized from the bottom-right corner – they snap neatly to an invisible grid.</p>` } },
@@ -453,7 +453,7 @@ const MANUAL = [
           <li><b>Ny version vises ikke</b>: tryk ${K('Ctrl')}+${K('F5')} (Mac: ${K('Cmd')}+${K('Shift')}+${K('R')}).</li>
           <li><b>Vinduerne er rodet</b>: Indstillinger → Generelt → Nulstil vindueslayout, eller ${K('L')}.</li>
           <li><b>Kører det tungt</b>: slå vindfaner og andre vejrlag fra.</li>
-          <li><b>Mindre bevægelse</b>: har computeren “reducér bevægelse” slået til, bliver animationer korte og effekter roligere, og de små overgange (rullende tal, bløde tekstskift, vinduer der vokser frem, opløsning ved Ryd) er slået fra.</li>
+          <li><b>Mindre bevægelse</b>: har computeren “reducér bevægelse” slået til, bliver animationer korte og effekter roligere, og de små overgange (rullende tal, bløde tekstskift, vinduer der vokser frem, opløsning ved Ryd) og intro-animationen er slået fra.</li>
         </ul>` },
       en: { t: 'Tips and troubleshooting', h: `
         <ul>
@@ -463,7 +463,7 @@ const MANUAL = [
           <li><b>New version not showing</b>: press ${K('Ctrl')}+${K('F5')} (Mac: ${K('Cmd')}+${K('Shift')}+${K('R')}).</li>
           <li><b>Windows are messy</b>: Settings → General → Reset window layout, or ${K('L')}.</li>
           <li><b>Running slowly</b>: turn off wind barbs and other weather layers.</li>
-          <li><b>Less motion</b>: if the computer has “reduce motion” on, animations are short and effects calmer, and the small transitions (rolling numbers, soft text changes, windows growing in, dissolve on Clear) are off.</li>
+          <li><b>Less motion</b>: if the computer has “reduce motion” on, animations are short and effects calmer, and the small transitions (rolling numbers, soft text changes, windows growing in, dissolve on Clear) and the intro animation are off.</li>
         </ul>` } }
 ];
 let manualSection = 'start';

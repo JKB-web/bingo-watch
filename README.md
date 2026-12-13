@@ -103,7 +103,7 @@ Luftrumsgrænserne (FIR) kommer fra [VATSIM vatspy-data-project](https://github.
 ```bash
 npm install
 npx playwright install chromium   # første gang
-npm test                          # kører de 196 tests mod index.html – uden internet
+npm test                          # kører de 202 tests mod index.html – uden internet
 npm run build                     # laver dist/bingo-watch.html
 npm run test:single               # bygger og tester den samlede fil
 npm run record                    # henter manglende svar fra vejrtjenesterne (sjældent)

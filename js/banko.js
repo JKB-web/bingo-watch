@@ -364,6 +364,7 @@ function finishEvening() {
     resetGame(true); gameNo = 1; setRound(1, true);
     applyPlayMode(); updateVerifyEmptyState(); saveGame(); bankoRefresh(false);
     if (isMobileUI()) mobileSetTab('draw');   // on the phone: straight to the draw button
+    revealGame();                             // the game's parts animate in
     showToast(bT('Aftenen er klar – spil 1', 'The evening is ready – game 1') + (playMode() !== 'own' ? ' · ' + setupText() : ''));
 }
 function resetEvening() { startEvening(); }

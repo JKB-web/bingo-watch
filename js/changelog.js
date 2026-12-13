@@ -12,6 +12,15 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-12.2',
+      da: { t: 'En kort intro, og spillet glider frem', p: [
+          'Første gang appen åbnes, tænder radaren, sweepet finder tallene, og et fly letter, inden titlen lander. Det tager omkring tre sekunder.',
+          'Når en aften startes, glider topbjælken, vinduerne og instrumenterne frem én efter én.',
+          'Et klik eller en tast fjerner den med det samme, og den kan slås fra under Indstillinger → Udseende.'] },
+      en: { t: 'A short intro, and the game slides in', p: [
+          'The first time the app opens, the radar comes on, the sweep finds the numbers and a plane takes off before the title lands. It takes about three seconds.',
+          'When an evening starts, the top bar, the windows and the instruments slide in one after the other.',
+          'A click or a key removes it at once, and it can be turned off under Settings → Visuals.'] } },
     { id: '2026-12-12.1',
       da: { t: 'Roligere udseende og bløde overgange', p: [
           'Knapper og overskrifter er skrevet med almindelige bogstaver, og <b>Gavefordeling</b> har rolige kort i stedet for skinnende farver.',
@@ -293,7 +302,8 @@ function changelogSeen() { try { return localStorage.getItem(CHANGELOG_KEY); } c
 function markChangelogSeen() { try { localStorage.setItem(CHANGELOG_KEY, CHANGELOG[0].id); } catch (e) {} }
 // Visitors from before this feature have no "seen" mark yet; we recognise them by anything else Bingo Watch
 // has saved in this browser (game, settings, weather cache …). Checked once, before this visit saves anything.
-const CHANGELOG_RETURNING = (() => { try { return Object.keys(localStorage).some(k => k.startsWith('bingo') && k !== CHANGELOG_KEY); } catch (e) { return false; } })();
+// a returning visitor has stored something before (the intro's own marks don't count)
+const CHANGELOG_RETURNING = (() => { try { return Object.keys(localStorage).some(k => k.startsWith('bingo') && ![CHANGELOG_KEY, 'bingoIntroSeen', 'bingoIntro'].includes(k)); } catch (e) { return false; } })();
 // Entries the visitor has not seen. A first-time visitor gets none: to them everything is new.
 function unseenChangelog() {
     const seen = changelogSeen();

@@ -50,6 +50,7 @@ function renderMobileMore() {
         ${sec(T('Vejrlag', 'Weather layers'), wxRows)}
         ${sec(T('Udseende', 'Appearance'), [
             sw(wxIsDark(), T('Mørkt tema', 'Dark theme'), 'dark_mode', 'toggleLightDarkQuick()'),
+            sw(introOn, T('Intro-animation', 'Intro animation'), 'animation', 'setIntroEnabled(!introOn)'),
             `<label class="mm-row"><span class="material-icons-outlined">celebration</span><span class="mm-label">${T('Sæson', 'Season')}</span><select class="mm-select" onchange="setSeasonChoice(this.value); setTimeout(renderMobileMore, 250);">${seasonOpts}</select></label>`,
             `<label class="mm-row"><span class="material-icons-outlined">translate</span><span class="mm-label">${T('Sprog', 'Language')}</span><select class="mm-select" onchange="setLanguage(this.value); renderMobileMore();"><option value="da"${da ? ' selected' : ''}>Dansk</option><option value="en"${!da ? ' selected' : ''}>English</option></select></label>`])}
         ${sec(T('Mere', 'More'), [

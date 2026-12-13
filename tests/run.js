@@ -33,10 +33,16 @@ let browser;
   let { ctx, pg } = await setup();
   let dialogAnswer = true; pg.on('dialog', d => dialogAnswer ? d.accept() : d.dismiss());
   await pg.goto(FILE); await sleep(3500);
-  await pg.evaluate(() => localStorage.clear()); await pg.reload(); await sleep(3500);
+  await pg.evaluate(() => localStorage.clear()); await pg.reload();
+  // the very first visit plays the intro over the welcome card – it takes no clicks, and it goes away by itself
+  const intro1 = await pg.waitForSelector('#intro', { timeout: 4000 }).then(() => pg.evaluate(() => ({ pe: getComputedStyle(document.getElementById('intro')).pointerEvents,
+    title: document.querySelector('#intro .intro-brand').textContent.trim() })), () => null);
+  const intro1Gone = await pg.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 8000 }).then(() => true, () => false);
+  await sleep(1000);
 
   // ---------- start / language ----------
   check('Start', 'Velkomstkort vises', await pg.isVisible('.briefing-card'));
+  check('Intro', 'Første besøg: intro-animationen spilles, tager ingen klik og forsvinder selv', !!intro1 && intro1.pe === 'none' && intro1.title === 'Bingo Watch' && intro1Gone, JSON.stringify(intro1));
   check('Start', 'Velkomstkort viser "Sådan kører du en aften" i 4 trin', await pg.evaluate(() => { const h = document.querySelector('.briefing-howto'); return !!h && h.offsetParent !== null && h.querySelectorAll('li').length === 4; }));
   check('Start', 'Ingen scroll i velkomstkort (desktop)', await pg.evaluate(() => { const c = document.querySelector('.briefing-card'); return getComputedStyle(c).overflowY === 'hidden' || c.scrollHeight <= c.clientHeight + 1; }));
   await pg.click('.lang-btn[data-set-lang="da"]').catch(async () => pg.evaluate(() => setLanguage('da')));
@@ -270,6 +276,25 @@ let browser;
   const trr = await transit();
   await pg.emulateMedia({ reducedMotion: null });
   check('Overgange', 'Reduceret bevægelse: ingen rullende cifre, ingen opløsning, vinduer åbner uden animation', trr.d1 === '10:0' && trr.clones === 0 && trr.grow === 0 && trr.clearNow, JSON.stringify(trr));
+  // the intro (first visit) can be skipped with a key and turned off; an evening start animates the game's parts in instead
+  const itr = await pg.evaluate(async () => {
+    const until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
+    const o = { played: playIntro() };
+    const el = document.getElementById('intro');
+    o.through = !!el && !el.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2));   // clicks go through to the app
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })); o.skipped = await until(() => !document.getElementById('intro'));
+    setIntroEnabled(false); o.off = playIntro() === false && !document.getElementById('intro') && localStorage.getItem('bingoIntro') === '0';
+    setIntroEnabled(true); o.on = localStorage.getItem('bingoIntro') === '1';
+    o.reveal = revealGame(); o.revealIntro = !!document.getElementById('intro');
+    o.revealAnims = document.querySelector('header').getAnimations().length > 0 && document.getElementById('panel-control').getAnimations().length > 0;
+    document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });
+    return o; });
+  check('Intro', 'Intro: klik går igennem til appen, og en tast fjerner den', itr.played && itr.through && itr.skipped, JSON.stringify(itr));
+  check('Intro', 'Intro-animationen kan slås fra og til (huskes)', itr.off && itr.on, JSON.stringify(itr));
+  check('Intro', 'Ny aften: ingen intro, men topbjælke, vinduer og instrumenter glider frem', itr.reveal >= 3 && !itr.revealIntro && itr.revealAnims, JSON.stringify(itr));
+  await pg.emulateMedia({ reducedMotion: 'reduce' });
+  check('Intro', 'Reduceret bevægelse: ingen intro og ingen fremglidning', await pg.evaluate(() => playIntro() === false && !document.getElementById('intro') && revealGame() === 0));
+  await pg.emulateMedia({ reducedMotion: null });
   check('Talgitter', 'Talgitteret står 1–10, 11–20 … (10 tal pr. række)', await pg.evaluate(() => { const r = id => document.getElementById('cell-' + id).getBoundingClientRect();
     return Math.abs(r(1).top - r(10).top) < 2 && r(11).top > r(10).top + 2 && Math.abs(r(1).left - r(11).left) < 2; }));
   // the caller screen (popup) shows the game and the draw button; a plate is checked and approved in its check field
@@ -1022,6 +1047,7 @@ let browser;
   await pg.click('.start-btn'); await skipEvening(pg);
   check('Nyheder', 'Start gemmer seneste nyhed som set', await pg.evaluate(() => localStorage.getItem('bingoSeenChangelog') === CHANGELOG[0].id));
   await pg.evaluate(() => localStorage.setItem('bingoSeenChangelog', CHANGELOG[2].id)); await pg.reload(); await sleep(2500);
+  check('Intro', 'Intro-animationen spilles kun første gang', await pg.evaluate(() => !document.getElementById('intro')));
   const nw = await pg.evaluate(() => ({ vis: !document.getElementById('briefingNews').hidden, n: document.querySelectorAll('#briefingNews .news-entry').length }));
   check('Nyheder', 'Tilbagevendende bruger ser kun de nye opdateringer', nw.vis && nw.n === 2, JSON.stringify(nw));
   await pg.click('.news-all'); await sleep(500);
