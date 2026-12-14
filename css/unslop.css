@@ -745,13 +745,6 @@ body.evening-done .prize-set-btn { display: none; }
 @keyframes mMoreIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #m-more.open { animation: none; } }
 
-/* ---------- intro: the game's own radar sweeping once, then fading into the game (js/intro.js) ---------- */
-#intro { position: fixed; inset: 0; z-index: 10000; pointer-events: none; overflow: hidden; animation: introIn 0.35s var(--ease) backwards; }   /* backwards: it must not hold opacity after it, or the fade-out cannot show */
-#intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#intro .intro-planes { position: absolute; inset: 0; }
-#intro .intro-plane { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
-@keyframes introIn { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { #intro { display: none; } }
 
 /* ===== Light mode (js/lite.js): solid surfaces instead of glass blur, for weaker computers ===== */
 html.lite {

@@ -376,9 +376,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 
-function playSound(type) {
+// setting: the switch under Settings → Sound that this sound follows. A season swaps the draw sound and the
+// Banko fanfare for its own, and those still follow "Ding-dong" and "Banko fanfare".
+function playSound(type, setting = type) {
     if(isMuted) return;
-    if(!soundConfig[type]) return;
+    if(!soundConfig[setting] || !soundConfig[type]) return;
     
     try {
         if(audioCtx.state === 'suspended') audioCtx.resume();
@@ -443,9 +445,9 @@ function playSound(type) {
             const notes = [[523.25, 0], [659.25, 0.15], [783.99, 0.3], [1046.5, 0.45], [783.99, 0.75], [1046.5, 0.9]];
             notes.forEach(([f, t]) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(masterGain);
                 g.gain.setValueAtTime(0, now + t); g.gain.linearRampToValueAtTime(0.25, now + t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, now + t + 0.6); o.start(now + t); o.stop(now + t + 0.65); });
-            setTimeout(() => playSound('pop'), 1150); setTimeout(() => playSound('pop'), 1450);
+            setTimeout(() => playSound('pop', 'fanfare'), 1150); setTimeout(() => playSound('pop', 'fanfare'), 1450);
         } else if (type === 'jingle-fanfare') {
-            playSound('fanfare-xmas');
+            playSound('fanfare-xmas', 'fanfare');
         } else if (type === 'fanfare-xmas') {
             // "Jingle Bells" opening phrase (public-domain melody, 1857)
             const E = 659.25, G = 783.99, C = 523.25, D = 587.33, q = 0.22;
@@ -527,7 +529,7 @@ function triggerConfetti(info) {
     if (autopilotInterval) {
         clearInterval(autopilotInterval); autopilotInterval = null; document.getElementById('fab-auto').classList.remove('active');
     }
-    playSound(season !== 'none' ? SEASONS[season].fanfare : 'fanfare');
+    playSound(season !== 'none' ? SEASONS[season].fanfare : 'fanfare', 'fanfare');   // a season's own fanfare follows the Banko fanfare switch
     const overlay = document.getElementById('banko-overlay');
     const da = currentLang === 'da';
     const sub = info ? [info.game ? (da ? 'Spil ' : 'Game ') + info.game : '', info.round ? roundName(info.round) : '', info.who || ''].filter(Boolean).join(' · ') : '';

@@ -17,8 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const drawSettled = (pg, n) => pg.waitForFunction(n => !isSpinning && (n === undefined || drawnNumbers.length === n), n, { timeout: 15000 }).catch(() => {});
 let keepPopups = false;
 // a fresh browser opens the evening's steps after START; tests that are not about them close them
-const skipIntro = pg => pg.evaluate(() => typeof stopIntro === 'function' && stopIntro());   // the intro after Start: skip it like a click would
-const skipEvening = async pg => { await skipIntro(pg); await pg.waitForSelector('#gameSetup.open', { timeout: 3000 }).catch(() => {}); await pg.evaluate(() => typeof closeEvening === 'function' && closeEvening()); };   // the caller-screen test needs its popup window
+const skipEvening = async pg => { await pg.waitForSelector('#gameSetup.open', { timeout: 3000 }).catch(() => {}); await pg.evaluate(() => typeof closeEvening === 'function' && closeEvening()); };   // the caller-screen test needs its popup window
 async function setup(ctxOpts = { viewport: { width: 1440, height: 900 } }, label='desktop') {
   const ctx = await browser.newContext(ctxOpts);
   await net.attach(ctx);
@@ -38,15 +37,11 @@ let browser;
 
   // ---------- start / language ----------
   check('Start', 'Velkomstkort vises', await pg.isVisible('.briefing-card'));
-  check('Intro', 'Ingen intro før man har set velkomstkortet', await pg.evaluate(() => !document.getElementById('intro')));
   check('Start', 'Velkomstkort viser "Sådan kører du en aften" i 4 trin', await pg.evaluate(() => { const h = document.querySelector('.briefing-howto'); return !!h && h.offsetParent !== null && h.querySelectorAll('li').length === 4; }));
   check('Start', 'Ingen scroll i velkomstkort (desktop)', await pg.evaluate(() => { const c = document.querySelector('.briefing-card'); return getComputedStyle(c).overflowY === 'hidden' || c.scrollHeight <= c.clientHeight + 1; }));
   await pg.click('.lang-btn[data-set-lang="da"]').catch(async () => pg.evaluate(() => setLanguage('da')));
   check('Sprog', 'Dansk valgt', await pg.evaluate(() => currentLang === 'da' && document.querySelector('[data-lang="drawBtn"]').innerText.toUpperCase().includes('TRÆK')));
   await pg.click('.start-btn');
-  // a new evening: Start opens the evening's steps straight away – the intro waits for "Start game 1"
-  const intro1 = await pg.waitForFunction(() => document.querySelector('#gameSetup.open'), null, { timeout: 3000 }).then(() => true, () => false);
-  check('Intro', 'Ny aften: Start åbner aftenens trin med det samme, uden intro', intro1 && await pg.evaluate(() => !document.getElementById('intro')));
   check('Start', 'Velkomst lukker', !(await pg.isVisible('.briefing-card')));
   // ---------- the evening's steps (first start) ----------
   await pg.waitForSelector('#gameSetup.open', { timeout: 5000 }).catch(() => {});
@@ -60,17 +55,13 @@ let browser;
   await pg.fill('#ev-small', '5'); await pg.click('#ev-next');
   const ev3 = await pg.evaluate(() => ({ sum: document.querySelector('.ev-list').innerText, cards: Object.keys(generatedCards).length }));
   await pg.click('#ev-next');
-  // "Start game 1": now the radar intro plays (it takes no clicks, and there are no flights yet), and it goes by itself
-  const intro2 = await pg.evaluate(() => { const el = document.getElementById('intro');
-    return el && { pe: getComputedStyle(el).pointerEvents, radar: !!el.querySelector('canvas.intro-base') && !!el.querySelector('canvas.intro-beam'), planes: el.querySelectorAll('.intro-plane').length }; });
-  const intro2Done = await pg.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 8000 }).then(() => true, () => false);
-  check('Intro', 'Ny aften: radar-introen spilles ved "Start spil 1", tager ingen klik og går af sig selv', !!intro2 && intro2.pe === 'none' && intro2.radar && intro2Done, JSON.stringify(intro2));
-  check('Intro', 'Ny aften: radaren viser ingen fly (der er ingen endnu)', !!intro2 && intro2.planes === 0, JSON.stringify(intro2));
+  const ev4slide = await pg.evaluate(() => document.querySelector('header').getAnimations().length > 0);   // "Start game 1": the game slides in
   await sleep(300);
   const ev4 = await pg.evaluate(() => ({ done: evening.done, mode: evening.mode, n: Object.keys(generatedCards).length, small: prizePools.small.length, open: !!document.querySelector('#gameSetup.open'), game: gameNo, sets: setsInPlay().join() }));
   check('Aften', 'Plader skal laves, før man kan gå videre', ev2);
   check('Aften', 'Pladerne tages først i brug ved "Start spil 1"', ev3.cards === 0 && /8 plader/.test(ev3.sum), JSON.stringify(ev3));
   check('Aften', 'Aftenen er klar: begge dele, 8 plader, 5 små gaver, spil 1 på SPIL 1', ev4.done && ev4.mode === 'mix' && ev4.n === 8 && ev4.small === 5 && !ev4.open && ev4.game === 1 && ev4.sets === '1', JSON.stringify(ev4));
+  check('Aften', 'Ved "Start spil 1" glider spillet frem', ev4slide);
   check('Kort', 'MapLibre-kort oprettet', await pg.evaluate(() => !!map && map.loaded !== undefined));
 
   // ---------- drawing ----------
@@ -138,8 +129,8 @@ let browser;
   check('Gem', 'Samme ruter gendannes', rest.r === snap.r);
   check('Gem', 'Runde og sprog gendannes', rest.round === 2 && rest.lang === 'da');
   await pg.click('.start-btn').catch(() => {});
-  check('Intro', 'Aften i gang: radar-introen spilles efter Start spillet (ingen aftentrin)', await pg.evaluate(() => !!document.getElementById('intro') && !document.querySelector('#gameSetup.open')));
-  await skipIntro(pg); await sleep(300);
+  check('Start', 'Aften i gang: efter Start glider spillet frem, uden aftenens trin', await pg.evaluate(() => document.querySelector('header').getAnimations().length > 0 && !document.querySelector('#gameSetup.open')));
+  await sleep(300);
 
   // ---------- cards / verify (the plates come from the evening's steps above) ----------
   check('Plader', '8 plader gemt (4 spillere × 2 spil)', await pg.evaluate(() => Object.keys(generatedCards).length === 8 && !!localStorage.getItem('bingoGeneratedCards') && JSON.parse(localStorage.getItem('bingoCardsMeta')).perGame === 1));
@@ -287,32 +278,26 @@ let browser;
   const trr = await transit();
   await pg.emulateMedia({ reducedMotion: null });
   check('Overgange', 'Reduceret bevægelse: ingen rullende cifre, ingen opløsning, vinduer åbner uden animation', trr.d1 === '10:0' && trr.clones === 0 && trr.grow === 0 && trr.clearNow, JSON.stringify({ grow: trr.grow, what: trr.growWhat, clones: trr.clones, clear: trr.clearNow }));
-  // the intro (first visit) can be skipped with a key and turned off; an evening start animates the game's parts in instead
-  const itr = await pg.evaluate(async () => {
-    const until = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
-    const frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
-    const px = () => { const c = document.querySelector('#intro .intro-base'); const d = c.getContext('2d').getImageData(2, 2, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`; };
-    const bgOf = () => { const t = document.createElement('div'); t.style.color = getComputedStyle(document.documentElement).getPropertyValue('--bg-color'); document.body.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; };
-    let done = 0; const o = { played: playIntro(() => done++) };
-    const el = document.getElementById('intro');
-    await frames(3); o.bgLight = px() === bgOf();
-    o.through = !!el && !el.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2));   // clicks go through to the app
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })); o.skipped = await until(() => !document.getElementById('intro') && done === 1);
-    // dark mode: the radar is drawn on the dark background
-    document.documentElement.setAttribute('data-theme', 'dark'); playIntro(); await frames(3);
-    o.bgDark = px() === bgOf() && bgOf() !== 'rgb(236, 238, 241)'; stopIntro(true); document.documentElement.removeAttribute('data-theme');
-    setIntroEnabled(false); o.off = playIntro() === false && !document.getElementById('intro') && localStorage.getItem('bingoIntro') === '0';
-    setIntroEnabled(true); o.on = localStorage.getItem('bingoIntro') === '1';
-    o.reveal = revealGame(); o.revealIntro = !!document.getElementById('intro');
-    o.revealAnims = document.querySelector('header').getAnimations().length > 0 && document.getElementById('panel-control').getAnimations().length > 0;
+  // an evening start animates the game's parts in (not with reduced motion)
+  // a season's own sounds follow the Settings → Sound switches: the draw sound follows Ding-dong, the fanfare Banko fanfare
+  const ssn = await pg.evaluate(() => {
+    let n = 0; const make = audioCtx.createOscillator.bind(audioCtx); audioCtx.createOscillator = () => { n++; return make(); };
+    const plays = f => { n = 0; f(); return n > 0; }, was = season, o = {};
+    setSeason('xmas', true);
+    soundConfig.chime = false; o.drawOff = plays(() => playSound(drawSoundName(), 'chime'));
+    soundConfig.chime = true; o.drawOn = plays(() => playSound(drawSoundName(), 'chime'));
+    soundConfig.fanfare = false; o.fanOff = plays(() => playSound(SEASONS[season].fanfare, 'fanfare'));
+    soundConfig.fanfare = true; o.fanOn = plays(() => playSound(SEASONS[season].fanfare, 'fanfare'));
+    o.wired = /drawSoundName\(\), 'chime'\)/.test(finalize.toString()) && /SEASONS\[season\]\.fanfare : 'fanfare', 'fanfare'\)/.test(triggerConfetti.toString());
+    audioCtx.createOscillator = make; setSeason(was, true); return o; });
+  check('Lyd', 'Sæson: trække-lyden følger Ding-dong, og banko-fanfaren følger Banko-fanfare', !ssn.drawOff && ssn.drawOn && !ssn.fanOff && ssn.fanOn && ssn.wired, JSON.stringify(ssn));
+  const rv = await pg.evaluate(() => { const o = { n: revealGame() };
+    o.anims = document.querySelector('header').getAnimations().length > 0 && document.getElementById('panel-control').getAnimations().length > 0;
     document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });
     return o; });
-  check('Intro', 'Intro: klik går igennem til appen, og en tast fjerner den', itr.played && itr.through && itr.skipped, JSON.stringify(itr));
-  check('Intro', 'Intro-animationen kan slås fra og til (huskes)', itr.off && itr.on, JSON.stringify(itr));
-  check('Intro', 'Radaren følger lys og mørk tilstand (spillets baggrund)', itr.bgLight && itr.bgDark, JSON.stringify(itr));
-  check('Intro', 'Intro slået fra: topbjælke, vinduer og instrumenter glider frem i stedet', itr.reveal >= 3 && !itr.revealIntro && itr.revealAnims, JSON.stringify(itr));
+  check('Start', 'Når aftenen starter, glider topbjælke, vinduer og instrumenter frem', rv.n >= 3 && rv.anims, JSON.stringify(rv));
   await pg.emulateMedia({ reducedMotion: 'reduce' });
-  check('Intro', 'Reduceret bevægelse: ingen intro og ingen fremglidning', await pg.evaluate(() => playIntro() === false && !document.getElementById('intro') && revealGame() === 0));
+  check('Start', 'Reduceret bevægelse: ingen fremglidning', await pg.evaluate(() => revealGame() === 0));
   await pg.emulateMedia({ reducedMotion: null });
   check('Talgitter', 'Talgitteret står 1–10, 11–20 … (10 tal pr. række)', await pg.evaluate(() => { const r = id => document.getElementById('cell-' + id).getBoundingClientRect();
     return Math.abs(r(1).top - r(10).top) < 2 && r(11).top > r(10).top + 2 && Math.abs(r(1).left - r(11).left) < 2; }));
@@ -332,7 +317,7 @@ let browser;
   // game and winners survive a reload
   await pg.evaluate(() => saveGame()); await pg.reload(); await pg.waitForFunction(() => typeof gameNo !== 'undefined' && gameLoaded, null, { timeout: 15000 }).catch(() => {});
   check('Gem', 'Spilnummer, opsætning og vinderliste gendannes', await pg.evaluate(() => gameNo === 2 && winners.length === 4 && bankoState.candidates.length === 0 && playMode() === 'mix' && setsInPlay().join() === '2' && gameDraws[1] && gameDraws[1].drawn.length > 0), await pg.evaluate(() => `${gameNo} ${winners.length} ${Object.keys(gameDraws)}`));
-  await pg.click('.start-btn').catch(() => {}); await skipIntro(pg); await sleep(300);
+  await pg.click('.start-btn').catch(() => {}); await sleep(300);
 
   // ---------- the evening is fixed; a new evening: own plates, then printed plates only ----------
   const gs = await pg.evaluate(async () => { const o = {};
@@ -437,14 +422,6 @@ let browser;
   check('Fly', 'Hændelser: GADSS gul → rød → kvitteret → genoptaget står i flypanelet, nyeste øverst', fe.items.length === 5 && /^ok:Positionsrapporter genoptaget/.test(fe.items[0]) && /^info:GADSS kvitteret/.test(fe.items[1]) && /^warning:GADSS advarsel/.test(fe.items[2]) && /^caution:GADSS forsigtighed/.test(fe.items[3]) && /Afgang fra/.test(fe.items[4]), JSON.stringify(fe.items));
   check('Fly', 'Hændelser: GADSS-forsigtighed viser sidst kendte position og højde', /Sidst kendt: .+FL\d{3}/.test(fe.caution || ''), fe.caution);
   check('Fly', 'Hændelser gemmes med spillet', fe.saved === 4, String(fe.saved));
-  // the intro with an evening under way: every flight on the map is in the radar, with its own tag, flying in to where it is
-  const ifl = await pg.evaluate(() => { playIntro(); const el = document.getElementById('intro');
-    const live = Object.values(activePlaneMarkers).filter(p => p.el && !p.landed && p.el.isConnected);
-    const o = { flights: live.length, copies: el.querySelectorAll('.intro-plane').length,
-      sameTags: live.every(p => [...el.querySelectorAll('.intro-plane .plane-info-box')].some(b => b.textContent === p.el.querySelector('.plane-info-box').textContent)),
-      noSelected: !el.querySelector('.intro-plane.selected-plane') };
-    stopIntro(true); return o; });
-  check('Intro', 'Aften i gang: alle aftenens fly er med i radaren, med deres egne skilte', ifl.flights > 0 && ifl.copies === ifl.flights && ifl.sameTags && ifl.noSelected, JSON.stringify(ifl));
   // only the selected flight shows its route; airports in the flight panel open the airport card; divert via ACARS
   const dv = await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
     const p = Object.values(activePlaneMarkers).filter(q => !q.landed && q.route.total > 800)[0] || Object.values(activePlaneMarkers).find(q => !q.landed);
@@ -1087,7 +1064,6 @@ let browser;
   await pg.click('.start-btn'); await skipEvening(pg);
   check('Nyheder', 'Start gemmer seneste nyhed som set', await pg.evaluate(() => localStorage.getItem('bingoSeenChangelog') === CHANGELOG[0].id));
   await pg.evaluate(() => localStorage.setItem('bingoSeenChangelog', CHANGELOG[2].id)); await pg.reload(); await sleep(2500);
-  check('Intro', 'Ingen intro ved genindlæsning, før der trykkes Start', await pg.evaluate(() => !document.getElementById('intro')));
   const nw = await pg.evaluate(() => ({ vis: !document.getElementById('briefingNews').hidden, n: document.querySelectorAll('#briefingNews .news-entry').length }));
   check('Nyheder', 'Tilbagevendende bruger ser kun de nye opdateringer', nw.vis && nw.n === 2, JSON.stringify(nw));
   await pg.click('.news-all'); await sleep(500);
@@ -1191,8 +1167,7 @@ let browser;
   await pg.tap('#m-nav button[data-tab="draw"]'); await sleep(200); await pg.tap('.btn-draw'); await drawSettled(pg, 1);
   check('Mobil', 'Træk virker på mobil', await pg.evaluate(() => drawnNumbers.length === 1));
   // the evening is ready on the phone: straight to the draw button, and the message does not cover it
-  const mf = await pg.evaluate(async () => { startEvening(); evSet('mode', 'own'); evGo(1); evGo(1); finishEvening(); stopIntro(true);   // the message comes when the intro has gone
-    for (let i = 0; i < 40 && !/klar/.test(document.getElementById('toast').innerText); i++) await new Promise(r => setTimeout(r, 50));
+  const mf = await pg.evaluate(() => { startEvening(); evSet('mode', 'own'); evGo(1); evGo(1); finishEvening();
     const t = document.getElementById('toast').getBoundingClientRect(), b = document.querySelector('.btn-draw').getBoundingClientRect();
     return { tab: (document.querySelector('#m-nav button.active') || {}).dataset?.tab, deck: document.getElementById('panel-control').style.display, overlap: !(t.bottom <= b.top || t.top >= b.bottom) }; });
   check('Mobil', 'Efter "Start spil 1" står telefonen på Træk, og beskeden dækker ikke knappen', mf.tab === 'draw' && mf.deck === 'flex' && !mf.overlap, JSON.stringify(mf));

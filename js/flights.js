@@ -891,7 +891,7 @@ function finalize(presetNum) {
         addRadarPlane(flight);
         if (typeof taxiOutStart === 'function') taxiOutStart(flight);   // starts at a stand and taxis out to its runway
         updateLog(flight);
-        playSound(drawSoundName());
+        playSound(drawSoundName(), 'chime');   // a season's own draw sound follows the Ding-dong switch
         saveGame();
         if (typeof bankoRefresh === 'function') bankoRefresh();
     } finally {

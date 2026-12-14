@@ -29,7 +29,7 @@ js/                 almindelige scripts, indlæst i denne rækkefølge fra index
   layout.js           startlayout, mobil-faneblade
   tools.js            animationer, konfliktløsning, sprog, gaver, plader og Tjek plade
   metar.js            vejrsøgning og METAR
-  intro.js            radar-introen (spillets egen radar, dagens vejr, aftenens fly): ny aften ved Start spil 1, aften i gang efter Start spillet; ellers glider spillet frem
+  reveal.js           spillet glider frem, når aftenen starter (Start spil 1) eller en aften i gang åbnes med Start
   ui.js               vinduer (flyt og størrelse med mus, pen eller finger), sidemenu, taster, lyde, talgitter, konfetti
   flights.js          flytyper, flydata, flypanel, højdeprofil, animation, træk/fortryd
   airport-card.js     lufthavnskortet: trafik, assistance ved landing, egne kontakter
@@ -59,7 +59,7 @@ tools/airspace-sources.json  hvilken EASA-advarsel der dækker hvilket luftrum (
 tools/runways-build.js  bygger js/runways-data.js fra OurAirports (offentlige data); kør igen når der kommer nye lufthavne
 .github/workflows/airspace.yml  tjekker EASA hver dag og laver en pull request ved ændringer
 img/news/               billeder til nyhederne
-tests/run.js            222 automatiske tests i en rigtig browser
+tests/run.js            215 automatiske tests i en rigtig browser
 tests/perf.js           måler billeder pr. sekund, normal mod Let tilstand, på en neddroslet CPU (npm run perf)
 tests/net.js            styrer netværket i testene (gemte svar / live / offline)
 tests/record.js         henter rigtige svar fra vejrtjenesterne og gemmer dem

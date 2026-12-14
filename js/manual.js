@@ -12,7 +12,7 @@ const MANUAL = [
         <p>Bingo Watch er en banko-opråber med et levende flykort. Hvert trukket tal bliver til et fly, der letter fra en lufthavn og flyver en realistisk rute hen over kortet.</p>
         <h4>Sådan kører du et spil</h4>
         <ol>
-          <li>Vælg <b>Dansk</b> eller <b>English</b> i velkomstvinduet og tryk <b>Bekræft &amp; start</b>. Er det en ny aften, åbner aftenens trin med det samme. Radaren tænder, når aftenen starter (<b>Start spil 1</b>) – eller lige efter Start, hvis du fortsætter en aften: en stråle går én gang rundt om din lufthavn og viser dagens nedbør, lufthavnene og aftenens fly (en ny aften har ingen endnu). Så toner spillet frem under den. Et klik eller en tast springer den over.</li>
+          <li>Vælg <b>Dansk</b> eller <b>English</b> i velkomstvinduet og tryk <b>Bekræft &amp; start</b>. Er det en ny aften, åbner aftenens trin. Når aftenen starter (<b>Start spil 1</b>) – eller lige efter Start, hvis du fortsætter en aften – glider topbjælke, vinduer og instrumenter frem.</li>
           <li>Vælg hvad der spilles om øverst i <b>Flight Deck-kontrol</b>: <i>1 række</i>, <i>2 rækker</i> eller <i>Fuld plade</i>.</li>
           <li>Tryk <b>Træk nummer</b> eller ${K('Mellemrum')}. Tallet ruller, lander og et nyt fly letter.</li>
           <li>Når nogen råber banko: tryk <b>Banko</b> i topbjælken (eller ${K('B')}). <b>Tjek plade</b> åbner med feltet klar – skriv plade-ID'et og tryk <b>Godkend gevinst</b>. Bagefter trykker du <b>Videre til …</b>.</li>
@@ -32,7 +32,7 @@ const MANUAL = [
         <p>Bingo Watch is a bingo caller with a live flight map. Every number drawn becomes an aircraft that takes off from an airport and flies a realistic route across the map.</p>
         <h4>Running a game</h4>
         <ol>
-          <li>Choose <b>English</b> or <b>Dansk</b> in the welcome window and press <b>Confirm &amp; launch</b>. For a new evening, the evening's steps open straight away. The radar comes on when the evening starts (<b>Start game 1</b>) – or right after Start if you continue an evening: a beam sweeps once around your airport and shows today's precipitation, the airports and the evening's flights (a new evening has none yet). Then the game fades in under it. A click or a key skips it.</li>
+          <li>Choose <b>English</b> or <b>Dansk</b> in the welcome window and press <b>Confirm &amp; launch</b>. For a new evening, the evening's steps open. When the evening starts (<b>Start game 1</b>) – or right after Start if you continue an evening – the top bar, windows and instruments slide in.</li>
           <li>Choose what is being played for at the top of <b>Flight Deck Control</b>: <i>1 row</i>, <i>2 rows</i> or <i>Full card</i>.</li>
           <li>Press <b>Draw number</b> or ${K('Space')}. The number rolls, lands and a new aircraft takes off.</li>
           <li>When someone calls bingo: press <b>Banko</b> in the top bar (or ${K('B')}). <b>Verify Win</b> opens with the field ready – type the card ID and press <b>Approve win</b>. Then press <b>On to …</b>.</li>
@@ -397,16 +397,16 @@ const MANUAL = [
       da: { t: 'Indstillinger', h: `
         <ul>
           <li><b>Generelt</b>: GADSS-simulering, sprog, manuel tilstand, autopilot-interval og <b>Nulstil vindueslayout</b> (${K('L')}).</li>
-          <li><b>Lyd</b>: lydstyrke og til/fra for kliklyd, ding-dong og fanfare. ${I('volume_up')} / ${K('M')} slår al lyd fra.</li>
-          <li><b>Udseende</b>: intro-animation (radaren når aftenen starter, til/fra), let tilstand (til svagere computere), sæson, bannertekst, tema (lys, nat, matrix), primær- og accentfarve.</li>
+          <li><b>Lyd</b>: lydstyrke og til/fra for kliklyd, ding-dong og fanfare – også sæsonens egne lyde ved træk og banko. ${I('volume_up')} / ${K('M')} slår al lyd fra.</li>
+          <li><b>Udseende</b>: let tilstand (til svagere computere), sæson, bannertekst, tema (lys, nat, matrix), primær- og accentfarve.</li>
           <li><b>Genveje</b>: oversigt over tasterne.</li>
         </ul>
         <p>${I('dark_mode')} i topbjælken skifter hurtigt mellem lyst og mørkt. Vinduerne kan flyttes i titellinjen og gøres større i hjørnet nederst til højre – de lægger sig pænt på et usynligt gitter.</p>` },
       en: { t: 'Settings', h: `
         <ul>
           <li><b>General</b>: GADSS simulation, language, manual mode, autopilot interval and <b>Reset window layout</b> (${K('L')}).</li>
-          <li><b>Audio</b>: volume and on/off for click, chime and fanfare. ${I('volume_up')} / ${K('M')} mutes everything.</li>
-          <li><b>Visuals</b>: intro animation (the radar when the evening starts, on/off), light mode (for less powerful computers), season, banner text, theme (light, night, matrix), primary and accent colour.</li>
+          <li><b>Audio</b>: volume and on/off for click, chime and fanfare – also the season’s own sounds for a draw and a bingo. ${I('volume_up')} / ${K('M')} mutes everything.</li>
+          <li><b>Visuals</b>: light mode (for less powerful computers), season, banner text, theme (light, night, matrix), primary and accent colour.</li>
           <li><b>Shortcuts</b>: list of the keys.</li>
         </ul>
         <p>${I('dark_mode')} in the top bar switches quickly between light and dark. Windows can be moved by their title bar and resized from the bottom-right corner – they snap neatly to an invisible grid.</p>` } },
@@ -456,7 +456,7 @@ const MANUAL = [
           <li><b>Vinduerne er rodet</b>: Indstillinger → Generelt → Nulstil vindueslayout, eller ${K('L')}.</li>
           <li><b>Kører det tungt</b>: slå <b>Let tilstand</b> til under Indstillinger → Udseende (eller Mere på mobil). Glasset bliver fast i stedet for sløret, flyene flytter sig 30 gange i sekundet, ruterne opdateres én gang i sekundet, kortet tegnes i normal opløsning, vindpartiklerne bliver færre, og sæsonens sne er slået fra. Første gang måler appen selv computeren (kerner, hukommelse og billeder pr. sekund) og slår Let tilstand til, hvis den er svag – det står i en besked, og du kan slå den fra igen. Slå også vindfaner og andre vejrlag fra.</li>
           <li><b>Touchskærm</b>: på en computer med touchskærm kan vinduerne flyttes med fingeren i overskriften og gøres større i hjørnet, knapperne har større trykflader, og højdeprofilen viser tid og højde, når du trækker fingeren hen over den. Musen virker som før ved siden af.</li>
-          <li><b>Mindre bevægelse</b>: har computeren “reducér bevægelse” slået til, bliver animationer korte og effekter roligere, og de små overgange (rullende tal, bløde tekstskift, vinduer der vokser frem, opløsning ved Ryd) og intro-animationen er slået fra.</li>
+          <li><b>Mindre bevægelse</b>: har computeren “reducér bevægelse” slået til, bliver animationer korte og effekter roligere, og de små overgange (rullende tal, bløde tekstskift, vinduer der vokser frem, opløsning ved Ryd) er slået fra – også fremglidningen, når aftenen starter.</li>
         </ul>` },
       en: { t: 'Tips and troubleshooting', h: `
         <ul>
@@ -467,7 +467,7 @@ const MANUAL = [
           <li><b>Windows are messy</b>: Settings → General → Reset window layout, or ${K('L')}.</li>
           <li><b>Running slowly</b>: turn on <b>Light mode</b> under Settings → Visuals (or More on mobile). The glass becomes solid instead of blurred, the aircraft move 30 times a second, the routes refresh once a second, the map is drawn at normal resolution, there are fewer wind particles and the season's snow is off. The first time, the app measures the computer itself (cores, memory and frames per second) and turns Light mode on if it is weak – a message says so, and you can turn it off again. Also turn off wind barbs and other weather layers.</li>
           <li><b>Touchscreen</b>: on a computer with a touchscreen the windows can be moved with a finger on the title and made bigger at the corner, the buttons have bigger touch areas, and the vertical profile shows time and altitude as you drag a finger across it. The mouse works as before alongside.</li>
-          <li><b>Less motion</b>: if the computer has “reduce motion” on, animations are short and effects calmer, and the small transitions (rolling numbers, soft text changes, windows growing in, dissolve on Clear) and the intro animation are off.</li>
+          <li><b>Less motion</b>: if the computer has “reduce motion” on, animations are short and effects calmer, and the small transitions (rolling numbers, soft text changes, windows growing in, dissolve on Clear) are off – also the slide-in when the evening starts.</li>
         </ul>` } }
 ];
 let manualSection = 'start';

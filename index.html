@@ -172,7 +172,6 @@
                             <option value="party" data-lang="seasonParty">Party / birthday</option>
                         </select></div>
                     <div class="setting-row" id="partyRow"><span class="setting-label" data-lang="partyText">Banner text</span><input type="text" id="partyText" class="gen-input" style="margin:0; max-width:190px;" maxlength="60" oninput="setPartyText(this.value)"></div>
-                    <div class="setting-row"><span class="setting-label" data-lang="introLabel">Intro animation</span><label class="switch"><input type="checkbox" class="intro-toggle" checked onchange="setIntroEnabled(this.checked)"><span class="slider"></span></label></div>
                     <div class="setting-row"><span class="setting-label"><span data-lang="liteLabel">Let tilstand</span><small class="setting-hint" data-lang="liteHint">Til svagere computere</small></span><label class="switch"><input type="checkbox" class="lite-toggle" onchange="setLiteEnabled(this.checked)"><span class="slider"></span></label></div>
                     <div class="setting-row"><span class="setting-label" data-lang="theme">Tema Preset</span><select class="select-input" id="themeSelectDropdown" onchange="applyThemePreset(this.value)"><option value="default" data-lang="thLight">OCC Tactical Light</option><option value="dark" data-lang="thNight">OCC Tactical Night</option><option value="matrix" data-lang="thMatrix">OCC Matrix Radar</option></select></div>
                     <hr style="border:0; border-top:1px solid var(--border-light); margin:10px 0;">
@@ -553,7 +552,7 @@
     <script src="js/tools.js"></script>
     <script src="js/metar.js"></script>
     <script src="js/ui.js"></script>
-    <script src="js/intro.js"></script>
+    <script src="js/reveal.js"></script>
     <script src="js/flights.js"></script>
     <script src="js/airport-card.js"></script>
     <script src="js/divert.js"></script>

@@ -12,17 +12,6 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
-    { id: '2026-12-13.2', img: 'img/news/2026-12-13-2.webp',
-      da: { t: 'Ny intro: radaren tænder', p: [
-          'Når aftenen starter, tænder spillets radar – for en ny aften ved <b>Start spil 1</b>, og fortsætter du en aften, lige efter <b>Start spillet</b>. En stråle går én langsom omgang rundt om din lufthavn med de samme ringe, det samme kors og de samme lufthavne som på kortet.',
-          'Strålen viser <b>dagens rigtige nedbør</b> fra nedbørsradaren, og fortsætter du en aften, flyver <b>aftenens fly</b> ind til deres plads. En ny aften har ingen fly endnu, så der viser den kun vejr og lufthavne.',
-          'Når omgangen er færdig, toner spillet frem under radaren – vejret, ringene og flyene bliver liggende, hvor de er. Den følger lys og mørk tilstand.',
-          'Et klik eller en tast springer den over, og den kan slås fra under Indstillinger → Udseende.'] },
-      en: { t: 'New intro: the radar comes on', p: [
-          'When the evening starts, the game’s radar comes on – for a new evening at <b>Start game 1</b>, and if you continue an evening, right after <b>Start the game</b>. A beam sweeps once, slowly, around your airport with the same rings, cross and airports as on the map.',
-          'The beam shows <b>today’s real precipitation</b> from the precipitation radar, and if you continue an evening, <b>the evening’s flights</b> fly in to their places. A new evening has no flights yet, so then it shows only the weather and the airports.',
-          'When the sweep is done, the game fades in under the radar – the weather, rings and flights stay where they are. It follows light and dark mode.',
-          'A click or a key skips it, and it can be turned off under Settings → Visuals.'] } },
     { id: '2026-12-13.1', img: 'img/news/2026-12-13-1.webp',
       da: { t: 'Hændelser på hvert fly, let tilstand og touchskærm', p: [
           'Flypanelet har fået <b>Hændelser</b>: alt, hvad der er sket med flyet, nyeste øverst – GADSS-advarsler med sidst kendte position, hvornår de blev røde, kvitteret og løst, og omdirigeringer, assistance, afgang og landing.',
@@ -35,14 +24,10 @@ const CHANGELOG = [
           'On computers with a <b>touchscreen</b>, windows can be moved and resized with a finger, and the buttons are easier to hit.',
           'In <b>Verify Win</b>, <b>Approve win</b> now sits under the card and the verdict, with more room.'] } },
     { id: '2026-12-12.2',
-      da: { t: 'En kort intro, og spillet glider frem', p: [
-          'Når du trykker <b>Start spillet</b>, kommer kortet frem med radarringe og fly, et glaskort vokser frem, og det store tal ruller, lander og letter som et nyt fly. Det tager omkring fire sekunder, og bagefter åbner aftenens trin.',
-          'Når en aften startes, glider topbjælken, vinduerne og instrumenterne frem én efter én.',
-          'Et klik eller en tast fjerner den med det samme, og den kan slås fra under Indstillinger → Udseende.'] },
-      en: { t: 'A short intro, and the game slides in', p: [
-          'When you press <b>Start the game</b>, the map comes up with range rings and flights, a glass card grows in, and the big number rolls, lands and takes off as a new flight. It takes about four seconds, then the evening\'s steps open.',
-          'When an evening starts, the top bar, the windows and the instruments slide in one after the other.',
-          'A click or a key removes it at once, and it can be turned off under Settings → Visuals.'] } },
+      da: { t: 'Spillet glider frem', p: [
+          'Når en aften startes, glider topbjælken, vinduerne og instrumenterne frem én efter én.'] },
+      en: { t: 'The game slides in', p: [
+          'When an evening starts, the top bar, the windows and the instruments slide in one after the other.'] } },
     { id: '2026-12-12.1',
       da: { t: 'Roligere udseende og bløde overgange', p: [
           'Knapper og overskrifter er skrevet med almindelige bogstaver, og <b>Gavefordeling</b> har rolige kort i stedet for skinnende farver.',
@@ -324,7 +309,7 @@ function changelogSeen() { try { return localStorage.getItem(CHANGELOG_KEY); } c
 function markChangelogSeen() { try { localStorage.setItem(CHANGELOG_KEY, CHANGELOG[0].id); } catch (e) {} }
 // Visitors from before this feature have no "seen" mark yet; we recognise them by anything else Bingo Watch
 // has saved in this browser (game, settings, weather cache …). Checked once, before this visit saves anything.
-// a returning visitor has stored something before (the intro on/off setting doesn't count)
+// a returning visitor has stored something before (an old intro on/off setting doesn't count)
 const CHANGELOG_RETURNING = (() => { try { return Object.keys(localStorage).some(k => k.startsWith('bingo') && ![CHANGELOG_KEY, 'bingoIntro', 'bingoLite'].includes(k)); } catch (e) { return false; } })();
 // Entries the visitor has not seen. A first-time visitor gets none: to them everything is new.
 function unseenChangelog() {

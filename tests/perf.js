@@ -17,7 +17,6 @@ async function measure(browser, lite) {
   await pg.goto(FILE);
   await pg.waitForFunction(() => typeof map !== 'undefined' && map && map.loaded && map.loaded(), null, { timeout: 30000 });
   await pg.click('.start-btn');
-  await pg.evaluate(() => { if (typeof stopIntro === 'function') stopIntro(true); });
   await pg.waitForSelector('#gameSetup.open', { timeout: 5000 }).catch(() => {});
   await pg.evaluate(n => { if (typeof closeEvening === 'function') closeEvening();
     const nums = Array.from({ length: 90 }, (_, i) => i + 1).sort(() => Math.random() - 0.5).slice(0, n); nums.forEach(x => finalize(x)); }, PLANES);

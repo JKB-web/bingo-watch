@@ -142,11 +142,11 @@ function startMission() {
     document.getElementById('start-overlay').style.display = 'none';
     markChangelogSeen();   // the news on the welcome card has now been seen
     playSound('chime');
-    // a new evening: its steps open at once (how to play, plates, prizes), and the intro plays when it starts
-    // ("Start game 1", js/banko.js finishEvening). An evening under way: the intro plays now.
+    // a new evening: its steps open (how to play, plates, prizes), and the game slides in when it starts
+    // ("Start game 1", js/banko.js finishEvening). An evening under way: the game slides in now.
     const firstEvening = typeof evening !== 'undefined' && !evening.done && !drawnNumbers.length && !winners.length;
     if (firstEvening) { setTimeout(() => { if (!document.querySelector('#gameSetup.open')) startEvening(true); }, 350); return; }
-    if (typeof playIntro === 'function') playIntro();
+    revealGame();
 }
 
 // Start layout: computed from the real window size, fixed 12px spacing, nothing overlaps
