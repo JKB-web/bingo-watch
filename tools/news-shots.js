@@ -3,7 +3,7 @@
 //   node tools/news-shots.js            -> all pictures
 //   node tools/news-shots.js 2026-11-23.2  -> only that update
 // Pictures are written to img/news/<id>.webp. Data comes from the saved test answers (tests/fixtures);
-// map tiles and radar come from the internet, so the pictures look like the real site.
+// map tiles and the radar (also its list of frames) come from the internet, so the pictures look like the real site.
 // To add a picture for a new update: add a scene below with the update's id, and `img` in js/changelog.js.
 const { chromium, devices } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -24,7 +24,7 @@ async function open(browser, opts, seen) {
     const u = route.request().url();
     if (u.includes('maplibre-gl.js')) return route.fulfill({ path: path.join(LOCAL_ML, 'maplibre-gl.js'), contentType: 'application/javascript' });
     if (u.includes('maplibre-gl.css')) return route.fulfill({ path: path.join(LOCAL_ML, 'maplibre-gl.css'), contentType: 'text/css' });
-    const e = fixtures[keyOf(u)];
+    const e = !u.includes('rainviewer') && fixtures[keyOf(u)];   // the radar is always live: saved radar frames expire
     if (e) return route.fulfill({ status: 200, contentType: e.contentType, body: e.text !== undefined ? e.text : Buffer.from(e.base64, 'base64'), headers: { 'access-control-allow-origin': '*' } });
     return route.continue();
   });
@@ -44,6 +44,22 @@ const draw = (pg, n) => pg.evaluate(n => { for (let i = 0; i < n; i++) finalize(
 
 // one function per update id; each returns a PNG buffer
 const SCENES = {
+  '2026-12-13.2': async (b) => {
+    // the radar intro half way round: today's precipitation, the rings and airports, and an evening's flights flying in
+    const { ctx, pg } = await open(b, DESK);
+    await start(pg);
+    await pg.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+      [41, 9, 75, 44, 35, 67, 12, 58, 23, 81, 5, 17].forEach(n => finalize(n)); await w(800);
+      const o = map.getContainer().getBoundingClientRect();   // put each flight where its own route crosses the view
+      Object.values(activePlaneMarkers).forEach((p, i) => { if (!p.route) return; if (p.taxiOut) p.taxiOut.state = 'done';
+        const ok = []; for (let n = 30; n < p.route.total - 30; n += 15) { const q = map.project(planeRoutePos(p, n)), x = q.x + o.left, y = q.y + o.top; if (x > 160 && x < innerWidth - 160 && y > 110 && y < innerHeight - 90) ok.push(n); }
+        if (ok.length) p.flownDistNm = ok[Math.floor(ok.length * (0.25 + 0.5 * ((i * 0.618) % 1)))]; });
+      await w(2000); });
+    await pg.waitForFunction(() => !liveWeatherState.radar || (map.getLayer('layer-rainviewer-radar') && map.areTilesLoaded()), null, { timeout: 30000 }).catch(() => {});
+    await sleep(1500);
+    await pg.evaluate(() => playIntro()); await sleep(2300);
+    const png = await pg.screenshot(); await ctx.close(); return png;
+  },
   '2026-12-13.1': async (b) => {
     // the flight panel with the flight's events: a whole GADSS episode with the last known position, and assistance
     const { ctx, pg } = await open(b, DESK);

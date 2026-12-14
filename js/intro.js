@@ -1,17 +1,23 @@
 // Bingo Watch – intro.js
 // Plain script (not a module): all files share one global scope and are loaded in order from index.html.
 //
-// A short intro animation made of the game's own parts: the map comes up with its dashed range rings, flights
-// cross it with their callsign tags, a glass card grows in, the big number rolls and lands – and that number
-// takes off as a new flight. It follows the light or dark theme.
-// It plays when "Start" on the welcome card is pressed; the evening's steps open when it is over (or skipped).
-// When an evening starts, the game's parts animate in instead (revealGame).
+// The intro is the game's own radar coming on: one slow sweep around the selected airport. It is drawn from the
+// game's live data, so it lands exactly on the game underneath when it fades:
+//   - the same dashed 50/100/200 NM rings and cross, and the airports, in the same places;
+//   - today's precipitation radar (the radar layer's own tiles), shown where the beam has been;
+//   - the evening's flights (only when an evening is under way – a new evening has none yet), each flying in
+//     along its own heading to where it is on the map;
+//   - the light or dark theme.
+// When the sweep is done the radar fades and the game is there under it: the weather, rings, airports and
+// flights stay in place, only the background and the beam go.
+// When it plays: a new evening – when the evening starts ("Start game 1" in its steps); an evening under way –
+// when "Start" on the welcome card is pressed. With the intro off, the game's parts animate in instead (revealGame).
 // It never blocks anything: it takes no clicks, and any click or key fades it out at once.
 // Off for "reduce motion", and it can be turned off under Settings → Appearance.
 
 let introOn = true;
 try { introOn = localStorage.getItem('bingoIntro') !== '0'; } catch (e) { /* private mode */ }
-let introRun = null;   // the intro on screen: { el, raf, timer }
+let introRun = null;   // the intro on screen: { el, raf, timer, onDone }
 
 function setIntroEnabled(on) {
     introOn = !!on;
@@ -25,145 +31,164 @@ const introEase = {
     inOut: x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2,
     clamp: x => Math.max(0, Math.min(1, x)),
 };
-const INTRO_LOGO = '<svg viewBox="0 0 24 24"><path d="M21,16V14L13,9V3.5A1.5,1.5 0 0,0 11.5,2A1.5,1.5 0 0,0 10,3.5V9L2,14V16L10,13.5V19L8,20.5V22L11.5,21L15,22V20.5L13,19V13.5L21,16Z" transform="rotate(45 12 12)"/></svg>';
+// seconds: the beam turns once from SWEEP0 to SWEEP1, then the radar fades from FADE0 (and the flights arrive at FADE1)
+const INTRO_T = { SWEEP0: 0.3, SWEEP1: 3.9, FADE0: 4.7, FADE1: 5.4 };
+const INTRO_PLANE_SPEED = 14;   // px a second, along each flight's own heading
 
-// a flight like the ones on the map: the ringed plane and its callsign tag
-function introPlaneEl(code, cat) {
-    const ac = { code, cat }, ic = typeof acIcon === 'function' ? acIcon(ac) : { svg: '', size: 18 };
-    const w = document.createElement('div');
-    w.className = 'radar-plane intro-plane';
-    w.innerHTML = `<div class="plane-rotator"><svg class="plane-icon ac-${cat}" viewBox="0 0 24 24" style="--ac-size:${ic.size}px">${ic.svg}</svg></div><div class="plane-info-box"></div>`;
-    return w;
+// the radar layer's tiles for the current view, as the map uses them (raster, 256 px, rounded zoom)
+function introRadarTiles() {
+    if (!map || isGlobeMode || !liveWeatherState.radar || !cachedRainViewerData) return [];
+    const past = cachedRainViewerData.radar && cachedRainViewerData.radar.past;
+    if (!past || !past.length) return [];
+    const host = cachedRainViewerData.host || 'https://tilecache.rainviewer.com';
+    const tmpl = `${host}${past[past.length - 1].path}/256/{z}/{x}/{y}/2/1_1.png`;
+    const z = Math.max(0, Math.min(7, Math.round(map.getZoom() + 1))), n = 2 ** z;
+    const b = map.getBounds(), lonX = lon => Math.floor((lon + 180) / 360 * n);
+    const latY = lat => { const r = Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+    const x0 = lonX(b.getWest()), x1 = lonX(b.getEast()), y0 = Math.max(0, latY(b.getNorth())), y1 = Math.min(n - 1, latY(b.getSouth()));
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 120) return [];   // a very wide view: not worth it
+    const tileLon = x => x / n * 360 - 180, tileLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+    const tiles = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const img = new Image(); img.crossOrigin = 'anonymous'; img.src = tmpl.replace('{z}', z).replace('{x}', ((x % n) + n) % n).replace('{y}', y);
+        tiles.push({ img, nw: [tileLon(x), tileLat(y)], se: [tileLon(x + 1), tileLat(y + 1)] });
+    }
+    return tiles;
 }
 
 // onDone: called once when the intro has gone (played to the end, skipped, or removed)
 function playIntro(onDone) {
-    if (!introOn || prefersReducedMotion()) return false;
+    if (!introOn || prefersReducedMotion() || !map) return false;
     stopIntro(true);
-    const da = currentLang === 'da';
-    const DUR = 3.8;                                         // seconds on screen before it fades
-    const n = 1 + Math.floor(Math.random() * 90);            // the number that lands and takes off
+    const { out, inOut, clamp } = introEase, T = INTRO_T;
     const el = document.createElement('div');
     el.id = 'intro'; el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `<canvas></canvas><div class="intro-planes"></div>
-        <div class="intro-card"><div class="intro-brand"><span class="brand-logo-circle">${INTRO_LOGO}</span><span>Bingo Watch</span></div>
-        <div class="intro-num">--</div><div class="intro-lingo"></div><div class="intro-sub"></div></div>`;
-    el.querySelector('.intro-sub').textContent = da ? 'Hvert tal bliver et fly på kortet' : 'Every number becomes a plane on the map';
+    el.innerHTML = '<canvas class="intro-base"></canvas><div class="intro-planes"></div><canvas class="intro-beam"></canvas>';
     document.body.appendChild(el);
+    const base = el.querySelector('.intro-base'), bctx = base.getContext('2d');
+    const beam = el.querySelector('.intro-beam'), mctx = beam.getContext('2d'), layer = el.querySelector('.intro-planes');
 
-    const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), layer = el.querySelector('.intro-planes');
-    const card = el.querySelector('.intro-card'), numEl = el.querySelector('.intro-num'), lingoEl = el.querySelector('.intro-lingo');
+    // the game's colours, as the map draws them (js/map.js)
     const css = getComputedStyle(document.documentElement);
-    const accent = (css.getPropertyValue('--accent-rgb') || '30, 58, 110').trim();
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const bg = css.getPropertyValue('--bg-color').trim() || (dark ? '#0c0d10' : '#eceef1');
+    const accent = (css.getPropertyValue('--accent-rgb') || '30, 58, 110').trim();
+    const lineCol = currentThemeMode === 'matrix' ? '#00ff00' : (dark ? '#388bfd' : '#1b365d');
+    const showRings = liveWeatherState.rings;
+    const rings = [50, 100, 200].map(nm => createGeoCircle(currentLon, currentLat, nm));
+    const cross = [[[currentLon - 6, currentLat], [currentLon + 6, currentLat]], [[currentLon, currentLat - 3.5], [currentLon, currentLat + 3.5]]];
+    const tiles = introRadarTiles();
 
-    // flights crossing the map, each on a gentle curve (fractions of the screen), and the one the number becomes
-    const types = [['A320', 'narrow'], ['B738', 'narrow'], ['AT76', 'prop'], ['E190', 'rj'], ['B789', 'wide'], ['A321', 'narrow']];
-    const pick = () => types[Math.floor(Math.random() * types.length)];
-    const cs = () => 'BNG' + String(1 + Math.floor(Math.random() * 90)).padStart(3, '0');
-    const flights = [
-        { t0: 0.15, dur: 3.6, p: [[-0.06, 0.78], [0.25, 0.7], [0.55, 0.92], [1.06, 0.84]], fl: [80, 140] },
-        { t0: 0.3,  dur: 3.4, p: [[1.06, 0.2], [0.72, 0.1], [0.4, 0.26], [-0.06, 0.12]], fl: [310, 330] },
-        { t0: 0.5,  dur: 3.2, p: [[0.12, 1.06], [0.16, 0.7], [0.06, 0.4], [0.02, -0.06]], fl: [40, 120] },
-        { t0: 1.75, dur: 2.2, launch: true, p: [[0.5, 0.5], [0.62, 0.42], [0.8, 0.26], [1.08, 0.02]], fl: [0, 90] },
-    ].map(f => { const [code, cat] = pick(); f.code = code; f.cs = f.launch ? 'BNG' + String(n).padStart(3, '0') : cs();
-        f.el = introPlaneEl(code, cat); f.tag = f.el.querySelector('.plane-info-box'); f.rot = f.el.querySelector('.plane-rotator'); layer.appendChild(f.el); return f; });
+    // the evening's flights: a copy of each marker, which flies in to where the real one is
+    const flights = Object.values(activePlaneMarkers).filter(p => p.el && !p.landed && p.el.isConnected).map(p => {
+        const c = p.el.cloneNode(true); c.removeAttribute('id'); c.classList.add('intro-plane'); c.classList.remove('selected-plane');
+        layer.appendChild(c); return { p, el: c };
+    });
 
-    // the airports on the map, as faint dots
-    const dots = Array.from({ length: 70 }, () => [Math.random(), Math.random(), Math.random()]);
-
-    // the number rolls, slowing down, and lands
-    const rolls = []; for (let k = 0, at = 0.75; at < 1.6; k++) { rolls.push(at); at += 0.045 + k * 0.007; }
-    let shown = -1;
-
-    const t0 = performance.now();
+    const t0 = performance.now(), lite = isLite();
     const run = { el, raf: 0, timer: 0, onDone };
     introRun = run;
     const frame = () => {
         if (!run.el.isConnected) return;
         const t = (performance.now() - t0) / 1000;
-        const dpr = Math.min(2, window.devicePixelRatio || 1), W = el.clientWidth, H = el.clientHeight;
-        if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, W, H);
-        drawIntroMap(ctx, W, H, t, dots, accent, dark);
-        flights.forEach(f => moveIntroFlight(ctx, f, W, H, t, accent));
-        // the number: roll, then land with the same pop as the real draw
-        let k = -1; rolls.forEach((at, i) => { if (t >= at) k = i; });
-        if (k !== shown && k >= 0) {
-            shown = k; const last = k === rolls.length - 1;
-            numEl.textContent = last ? n : 1 + Math.floor(Math.random() * 90);
-            if (last) { numEl.classList.add('landed'); swapText(lingoEl, typeof lingoFor === 'function' ? lingoFor(n) : ''); }
+        const dpr = lite ? 1 : Math.min(2, window.devicePixelRatio || 1), W = el.clientWidth, H = el.clientHeight;
+        [base, beam].forEach(c => { if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } });
+        // everything in screen pixels, from the live map
+        const o = map.getContainer().getBoundingClientRect();
+        const P = ll => { const q = map.project(ll); return [q.x + o.left, q.y + o.top]; };
+        const [cx, cy] = P([currentLon, currentLat]), far = Math.hypot(W, H);
+        const ang = (x, y) => ((Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90) % 360 + 360) % 360;   // 0 = north, clockwise
+        const sweep = 360 * inOut(clamp((t - T.SWEEP0) / (T.SWEEP1 - T.SWEEP0)));
+        const ringPts = rings.map(r => r.map(P));
+        const r200 = ringPts[2].reduce((m, [x, y]) => Math.max(m, Math.hypot(x - cx, y - cy)), 0) || Math.min(W, H) * 0.3;
+
+        // the radar: background, today's weather where the beam has been, the rings, cross and airports
+        const g = bctx; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        if (tiles.length && sweep > 0) {
+            g.save(); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, far, -Math.PI / 2, (sweep - 90) * Math.PI / 180); g.closePath(); g.clip();
+            g.globalAlpha = 0.65; g.imageSmoothingEnabled = true;
+            tiles.forEach(tl => { if (!tl.img.complete || !tl.img.naturalWidth) return; const [x0, y0] = P(tl.nw), [x1, y1] = P(tl.se); g.drawImage(tl.img, x0, y0, x1 - x0, y1 - y0); });
+            g.restore();
         }
-        if (t < DUR + 0.6) run.raf = requestAnimationFrame(frame);
+        if (showRings) {
+            g.save(); g.setLineDash([4, 4]); g.strokeStyle = lineCol;
+            ringPts.forEach((pts, i) => { const k = out(clamp((t - 0.05 * i) / 0.6)); if (k <= 0) return;
+                g.globalAlpha = (dark ? 0.7 : 0.45) * k; g.lineWidth = 1.1; g.beginPath();
+                pts.forEach(([x, y], j) => { const X = cx + (x - cx) * (0.85 + 0.15 * k), Y = cy + (y - cy) * (0.85 + 0.15 * k); j ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); });
+            g.globalAlpha = (dark ? 0.7 : 0.45) * out(clamp(t / 0.7)); g.lineWidth = 0.7;
+            cross.forEach(([a, b]) => { const [x0, y0] = P(a), [x1, y1] = P(b); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); });
+            g.setLineDash([]); g.lineWidth = 1; g.strokeStyle = dark ? '#101820' : '#ffffff';
+            AIRPORT_DB.forEach(ap => { const prim = ap.code === currentICAO, [x, y] = P([ap.lon, ap.lat]); if (x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
+                const since = sweep - ang(x, y); if (since < 0 && !prim) return;
+                const k = prim ? out(clamp(t / 0.7)) : out(clamp(since / 20));
+                g.globalAlpha = 0.85 * k; g.fillStyle = prim ? '#2f5aa8' : lineCol;
+                g.beginPath(); g.arc(x, y, (prim ? 5 : 3) * (1.8 - 0.8 * k), 0, Math.PI * 2); g.fill(); g.stroke(); });
+            g.restore();
+        }
+
+        // the flights: hidden until the beam finds them, then flying in along their heading; a ring where each was found
+        const at = flights.map(f => {                                   // where each aircraft is drawn now (read all first)
+            const icon = (f.p.rot || f.p.el.querySelector('.plane-rotator') || f.p.el).getBoundingClientRect(), r = f.p.el.getBoundingClientRect();
+            return icon.width ? [r.left, r.top] : null; });   // the marker's own point; a hidden marker has no size
+        flights.forEach((f, i) => {
+            if (!at[i]) { f.el.style.opacity = 0; return; }
+            const [x1, y1] = at[i], moving = !(f.p.el.classList.contains('taxi-wait'));
+            const h = (f.p.headingDeg || 0) * Math.PI / 180, back = moving ? INTRO_PLANE_SPEED * Math.max(0, T.FADE1 - t) : 0;
+            const x = x1 - Math.sin(h) * back, y = y1 + Math.cos(h) * back, since = sweep - ang(x, y);
+            if (since < 0 || x < -200 || x > W + 200 || y < -80 || y > H + 80) { f.el.style.opacity = 0; return; }
+            const k = out(clamp(since / 18)), pp = clamp(since / 45);
+            f.el.style.opacity = k.toFixed(3);
+            f.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(0.7 + 0.3 * k).toFixed(3)})`;
+            if (pp < 1) { g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.strokeStyle = `rgba(${accent}, ${((1 - pp) * 0.75).toFixed(3)})`; g.lineWidth = 1.5;
+                g.beginPath(); g.arc(x, y, 10 + 18 * pp, 0, Math.PI * 2); g.stroke(); g.restore(); }
+        });
+
+        // the beam: bright inside the 200 NM ring, faint out to the edge; it fades when the turn is done
+        const m = mctx; m.setTransform(dpr, 0, 0, dpr, 0, 0); m.clearRect(0, 0, W, H);
+        const sweepA = 1 - clamp((t - T.SWEEP1) / 0.35);
+        if (sweepA > 0 && t > T.SWEEP0 - 0.2) {
+            const steps = lite ? 12 : 26, step = 41.6 / steps;
+            for (let k = 0; k < steps; k++) { const a1 = (sweep - k * step - 90) * Math.PI / 180, a0 = (sweep - (k + 1) * step - 90) * Math.PI / 180, q = (1 - k / steps) * sweepA;
+                m.fillStyle = `rgba(${accent}, ${(0.15 * q).toFixed(3)})`; m.beginPath(); m.moveTo(cx, cy); m.arc(cx, cy, r200, a0, a1); m.closePath(); m.fill();
+                m.fillStyle = `rgba(${accent}, ${(0.06 * q).toFixed(3)})`; m.beginPath(); m.arc(cx, cy, far, a0, a1); m.arc(cx, cy, r200, a1, a0, true); m.closePath(); m.fill(); }
+            const a = (sweep - 90) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); m.lineWidth = 2;
+            m.strokeStyle = `rgba(${accent}, ${(0.7 * sweepA).toFixed(3)})`; m.beginPath(); m.moveTo(cx, cy); m.lineTo(cx + ca * r200, cy + sa * r200); m.stroke();
+            m.strokeStyle = `rgba(${accent}, ${(0.25 * sweepA).toFixed(3)})`; m.beginPath(); m.moveTo(cx + ca * r200, cy + sa * r200); m.lineTo(cx + ca * far, cy + sa * far); m.stroke();
+        }
+        beam.style.transformOrigin = `${cx.toFixed(0)}px ${cy.toFixed(0)}px`;
+        // the fade: slow at the end of the sweep (the beam also zooms out a little and goes soft), quick on a skip
+        if (run.fade) {
+            const f = clamp((performance.now() - run.fade.at) / run.fade.ms), e = run.fade.slow ? inOut(f) : f;
+            el.style.opacity = (1 - e).toFixed(3);
+            if (run.fade.slow) { beam.style.transform = `scale(${(1 + 0.06 * e).toFixed(4)})`; if (!lite) beam.style.filter = `blur(${(6 * e).toFixed(2)}px)`; }
+            else if (!lite) el.style.filter = `blur(${(4 * e).toFixed(2)}px)`;
+        }
+        run.raf = requestAnimationFrame(frame);
     };
     run.raf = requestAnimationFrame(frame);
-    run.timer = setTimeout(() => stopIntro(), DUR * 1000);
+    run.timer = setTimeout(() => stopIntro(false, true), T.FADE0 * 1000);
     window.addEventListener('pointerdown', introSkip, true);
     window.addEventListener('keydown', introSkip, true);
     return true;
 }
 function introSkip() { stopIntro(); }
 
-// fade out (quicker than it came) and remove; instant: remove at once
-function stopIntro(instant) {
+// fade out and remove; instant: remove at once. At the end of the sweep (ended) it fades slowly, so the game
+// comes up under the radar; a skip fades it quicker.
+function stopIntro(instant, ended) {
     const run = introRun; if (!run) return;
     introRun = null;
     window.removeEventListener('pointerdown', introSkip, true);
     window.removeEventListener('keydown', introSkip, true);
     clearTimeout(run.timer);
     // after the click or key that skipped it has been handled, so that key does not land in what opens next
-    if (run.onDone) setTimeout(run.onDone, 120);
+    if (run.onDone) setTimeout(run.onDone, ended ? 720 : 120);
     const gone = () => { cancelAnimationFrame(run.raf); run.el.remove(); };
     if (instant) return gone();
-    run.el.classList.add('out');                              // it keeps drawing while it fades
-    setTimeout(gone, 380);
-}
-
-// the map under it all: faint airports, the dashed range rings and their cross, drawn open from the middle
-function drawIntroMap(ctx, W, H, t, dots, accent, dark) {
-    const { out, clamp } = introEase, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46;
-    const fade = out(clamp(t / 0.5));
-    ctx.fillStyle = `rgba(${accent}, ${(dark ? 0.55 : 0.4) * fade})`;
-    dots.forEach(([x, y, s]) => { ctx.beginPath(); ctx.arc(x * W, y * H, 1.2 + s, 0, Math.PI * 2); ctx.fill(); });
-    ctx.setLineDash([4, 4]); ctx.lineWidth = 1.1;
-    [0.3, 0.62, 1].forEach((f, i) => {
-        const p = out(clamp((t - 0.1 - i * 0.12) / 0.9)); if (p <= 0) return;
-        ctx.strokeStyle = `rgba(${accent}, ${(dark ? 0.35 : 0.25) * p})`;
-        ctx.beginPath(); ctx.arc(cx, cy, R * f, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); ctx.stroke();
-    });
-    const pc = out(clamp((t - 0.35) / 0.8));
-    if (pc > 0) {
-        ctx.lineWidth = 0.7; ctx.strokeStyle = `rgba(${accent}, ${(dark ? 0.3 : 0.2) * pc})`;
-        ctx.beginPath(); ctx.moveTo(cx - R * pc, cy); ctx.lineTo(cx + R * pc, cy); ctx.moveTo(cx, cy - R * pc); ctx.lineTo(cx, cy + R * pc); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-}
-
-// one flight: its flown track on the map, the plane turned along its way, and the tag with a climbing flight level
-function moveIntroFlight(ctx, f, W, H, t, accent) {
-    const { out, inOut, clamp } = introEase;
-    const pr = clamp((t - f.t0) / f.dur);
-    if (pr <= 0) { f.el.style.opacity = 0; return; }
-    const u = f.launch ? out(pr) * 0.98 : inOut(pr) * 0.98 + 0.01;
-    const P = f.p.map(([x, y]) => [x * W, y * H]);
-    const bz = (s, i) => { const v = 1 - s; return v * v * v * P[0][i] + 3 * v * v * s * P[1][i] + 3 * v * s * s * P[2][i] + s * s * s * P[3][i]; };
-    const dz = (s, i) => { const v = 1 - s; return 3 * v * v * (P[1][i] - P[0][i]) + 6 * v * s * (P[2][i] - P[1][i]) + 3 * s * s * (P[3][i] - P[2][i]); };
-    // flown track, like the map's: solid and fading out behind the plane
-    ctx.lineWidth = 2; ctx.lineCap = 'round';
-    const from = Math.max(0, u - 0.45);
-    for (let k = 0; k < 20; k++) {
-        const s1 = from + (u - from) * (k / 20), s2 = from + (u - from) * ((k + 1) / 20);
-        ctx.strokeStyle = `rgba(${accent}, ${0.5 * ((k + 1) / 20)})`;
-        ctx.beginPath(); ctx.moveTo(bz(s1, 0), bz(s1, 1)); ctx.lineTo(bz(s2, 0), bz(s2, 1)); ctx.stroke();
-    }
-    const x = bz(u, 0), y = bz(u, 1), hdg = Math.atan2(dz(u, 0), -dz(u, 1)) * 180 / Math.PI;   // a bearing: 0 = up
-    const appear = out(clamp((t - f.t0) / 0.35));
-    f.el.style.opacity = appear;
-    f.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(0.6 + 0.4 * appear).toFixed(3)})`;
-    f.rot.style.transform = `rotate(${hdg.toFixed(1)}deg)`;
-    const fl = Math.round((f.fl[0] + (f.fl[1] - f.fl[0]) * pr) / 10) * 10;
-    f.tag.textContent = `${f.cs} ${f.code} FL${String(fl).padStart(3, '0')}`;
+    run.fade = { at: performance.now(), ms: ended ? 700 : 340, slow: !!ended };   // drawn by the intro's own frames
+    run.el.classList.add('out');
+    setTimeout(gone, ended ? 720 : 380);
 }
 
 document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.intro-toggle').forEach(i => { i.checked = introOn; }));

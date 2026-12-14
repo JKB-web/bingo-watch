@@ -12,6 +12,17 @@
 // the manual chapter "Nyheder / What's new" lists them all.
 // =====================================================================
 const CHANGELOG = [
+    { id: '2026-12-13.2', img: 'img/news/2026-12-13-2.webp',
+      da: { t: 'Ny intro: radaren tænder', p: [
+          'Når aftenen starter, tænder spillets radar – for en ny aften ved <b>Start spil 1</b>, og fortsætter du en aften, lige efter <b>Start spillet</b>. En stråle går én langsom omgang rundt om din lufthavn med de samme ringe, det samme kors og de samme lufthavne som på kortet.',
+          'Strålen viser <b>dagens rigtige nedbør</b> fra nedbørsradaren, og fortsætter du en aften, flyver <b>aftenens fly</b> ind til deres plads. En ny aften har ingen fly endnu, så der viser den kun vejr og lufthavne.',
+          'Når omgangen er færdig, toner spillet frem under radaren – vejret, ringene og flyene bliver liggende, hvor de er. Den følger lys og mørk tilstand.',
+          'Et klik eller en tast springer den over, og den kan slås fra under Indstillinger → Udseende.'] },
+      en: { t: 'New intro: the radar comes on', p: [
+          'When the evening starts, the game’s radar comes on – for a new evening at <b>Start game 1</b>, and if you continue an evening, right after <b>Start the game</b>. A beam sweeps once, slowly, around your airport with the same rings, cross and airports as on the map.',
+          'The beam shows <b>today’s real precipitation</b> from the precipitation radar, and if you continue an evening, <b>the evening’s flights</b> fly in to their places. A new evening has no flights yet, so then it shows only the weather and the airports.',
+          'When the sweep is done, the game fades in under the radar – the weather, rings and flights stay where they are. It follows light and dark mode.',
+          'A click or a key skips it, and it can be turned off under Settings → Visuals.'] } },
     { id: '2026-12-13.1', img: 'img/news/2026-12-13-1.webp',
       da: { t: 'Hændelser på hvert fly, let tilstand og touchskærm', p: [
           'Flypanelet har fået <b>Hændelser</b>: alt, hvad der er sket med flyet, nyeste øverst – GADSS-advarsler med sidst kendte position, hvornår de blev røde, kvitteret og løst, og omdirigeringer, assistance, afgang og landing.',
